@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Source-grounded extraction, Q&A and comparison of corporate ESG reports."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "httpx>=0.29.0",
     "mlflow>=3.18.0",
+    "pypdf>=7.2.0",
+    "pyyaml>=6.0.4",
 ]
 
 [build-system]
@@ -28,6 +31,7 @@ addopts = "-q"
 [dependency-groups]
 dev = [
     "dvc>=3.67.1",
+    "fpdf2>=2.9.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
