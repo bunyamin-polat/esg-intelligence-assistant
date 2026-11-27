@@ -1,0 +1,126 @@
+---
+config:
+  layout: elk
+  theme: base
+  themeVariables:
+    fontSize: "15px"
+    lineColor: "#555555"
+---
+flowchart TB
+    subgraph LEG["Legend"]
+        L1["Code · deterministic"]
+        L2["ML model · non-LLM"]
+        L3["LLM node · fixed prompt + schema"]
+        L4["Agent · LLM chooses tools"]
+        L5["Human in the loop"]
+        L6[("Storage")]
+    end
+
+    subgraph SRC["Data Sources"]
+        PDF["ESG PDF Reports<br/>5 companies · FY2021–2025<br/>official company sites"]
+        UP["User Upload<br/>form metadata · duplicate check"]
+    end
+
+    subgraph ING["1 · Processing Pipeline (DVC DAG · pilot first, then all reports)"]
+        DOC["IBM Docling<br/>text · tables · layout · page + bbox"]
+        FIL["Noise Filter<br/>drop headers, footers, pictures, captions, TOC"]
+        META["Metadata<br/>manifest.csv · upload form"]
+        KPIA["KPI Extraction<br/>LLM node · agent only if needed"]
+        VAL{"KPI Validation<br/>units · totals · YoY range"}
+        HR["Human Review<br/>Streamlit data editor"]
+        NER["Entity Extraction<br/>GLiNER / GLiNER2 + regex"]
+        SUM["Summarizer<br/>map-reduce over sections"]
+        CHK["Chunking + Embeddings<br/>Sentence Transformers"]
+    end
+
+    subgraph KB["Knowledge Base"]
+        DB[("SQLite · esg.db<br/>documents · metrics<br/>entities · summaries")]
+        VDB[("ChromaDB<br/>+ BM25 index")]
+    end
+
+    subgraph QRY["2 · Query Graph (LangGraph)"]
+        Q["User Question"]
+        RT["Router<br/>intent · company · year · metric"]
+        MT["get_metric<br/>typed SQL query"]
+        RET["Hybrid Retrieval<br/>BM25 + dense + reranker"]
+        GEN["Answer Generation<br/>medium LLM + citations"]
+        QAA["QA Agent<br/>get_metric · search_reports · make_chart"]
+        CV{"Citation<br/>Verifier"}
+        CH["Chart Builder<br/>Plotly"]
+    end
+
+    subgraph UI["3 · Streamlit UI"]
+        P1["Chat<br/>answers · sources · charts"]
+        P2["Compare Dashboard<br/>KPI charts"]
+        P3["Report Explorer<br/>summary · KPIs · entities · review queue"]
+    end
+
+    subgraph OPS["4 · Evaluation and MLOps"]
+        SL["Strong LLM<br/>GT candidates"]
+        GT[("Golden Set<br/>manually verified")]
+        JD["LLM Judge<br/>different model family"]
+        EV["Eval Runner · make eval<br/>numeric EM · citation acc. · recall@k · Ragas"]
+        MLF["MLflow<br/>experiments + tracing"]
+        CI["GitHub Actions<br/>lint + unit tests"]
+        DVC["DVC<br/>data + pipeline versions"]
+    end
+
+    PDF --> DOC
+    UP --> DOC
+    DOC --> FIL --> META
+    META --> KPIA & NER & SUM & CHK
+    KPIA --> VAL
+    VAL -->|pass| DB
+    VAL -.->|"fail: retry"| KPIA
+    VAL -->|"flagged after limit"| HR
+    HR -->|approved| DB
+    NER --> DB
+    SUM --> DB
+    CHK --> VDB
+
+    Q --> RT
+    RT -->|simple metric| MT
+    RT -->|narrative| RET
+    RT -->|"compare / trend / mixed"| QAA
+    DB --> MT
+    VDB --> RET
+    MT --> GEN
+    RET --> GEN
+    QAA -.->|tool| MT
+    QAA -.->|tool| RET
+    QAA -.->|tool| CH
+    GEN --> CV
+    QAA --> CV
+    CV -.->|retry| RET
+    CV -->|verified| P1
+    CH --> P1
+
+    DB --> P2
+    DB --> P3
+
+    SL -->|manual check| GT --> EV
+    JD -.-> EV
+    CV -.->|answers| EV
+    EV --> MLF
+
+    classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
+    classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
+    classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
+    classDef cAgent fill:#FFE2BF,stroke:#D9822B,color:#4A2600,stroke-width:2.5px
+    classDef cHuman fill:#E3F4E8,stroke:#3B8A5A,color:#0F3320
+    classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
+
+    class L1,PDF,UP,DOC,FIL,META,VAL,Q,MT,CV,CH,P1,P2,P3,EV,MLF,CI,DVC cCode
+    class L2,NER,CHK,RET cModel
+    class L3,KPIA,SUM,RT,GEN,SL,JD cLLM
+    class L4,QAA cAgent
+    class L5,HR cHuman
+    class L6,DB,VDB,GT cStore
+
+    style LEG fill:#FAFAFA,stroke:#BDBDBD
+    style SRC fill:#F7F7F7,stroke:#BDBDBD
+    style ING fill:#F7F7F7,stroke:#9E9E9E
+    style KB fill:#F7F7F7,stroke:#9E9E9E
+    style QRY fill:#F7F7F7,stroke:#9E9E9E
+    style UI fill:#F7F7F7,stroke:#9E9E9E
+    style OPS fill:#F7F7F7,stroke:#9E9E9E

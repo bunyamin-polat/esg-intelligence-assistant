@@ -1,0 +1,45 @@
+---
+config:
+  layout: elk
+  theme: base
+  themeVariables:
+    fontSize: "15px"
+    lineColor: "#555555"
+---
+flowchart TD
+    subgraph LEG["Legend"]
+        L1["Code"]
+        L2["ML model"]
+        L3["LLM node"]
+        L4["Agent"]
+    end
+
+    S(["START"]) --> CLS["classify_intent + extract_filters<br/>small LLM · structured output"]
+    CLS -->|out of scope| REF["polite_refusal"]
+    CLS -->|"simple metric<br/>one company · one year"| QM["query_metrics<br/>get_metric → SQLite"]
+    CLS -->|narrative| RET["retrieve<br/>BM25 + Chroma → rerank"]
+    CLS -->|"compare / trend / mixed"| AG["qa_agent<br/>ReAct · max 8 tool calls"]
+    AG -.->|tool call| TL["tools<br/>get_metric · search_reports · make_chart"]
+    TL -.->|result| AG
+    QM --> GEN["generate_answer<br/>medium LLM + citations"]
+    RET --> GEN
+    GEN --> VER{"verify_citations"}
+    AG --> VER
+    VER -->|"fail · workflow path"| RW["rewrite_query"] --> RET
+    VER -.->|"fail · agent path<br/>with feedback"| AG
+    VER -->|"fail · no retry left"| ABS["abstain<br/>not found in reports"]
+    VER -->|pass| E(["END"])
+    ABS --> E
+    REF --> E
+
+    classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
+    classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
+    classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
+    classDef cAgent fill:#FFE2BF,stroke:#D9822B,color:#4A2600,stroke-width:2.5px
+
+    class L1,S,E,REF,QM,VER,ABS,TL cCode
+    class L2,RET cModel
+    class L3,CLS,GEN,RW cLLM
+    class L4,AG cAgent
+
+    style LEG fill:#FAFAFA,stroke:#BDBDBD
