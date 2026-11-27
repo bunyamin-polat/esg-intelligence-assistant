@@ -1,0 +1,25 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets
+.env
+
+# Data: produced by the DVC pipeline; only the curated catalogue lives in git
+/data/*
+!/data/manifest.csv
+
+# MLflow
+mlflow.db
+mlruns/
+mlartifacts/
+
+# Notebooks / OS / IDE
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
