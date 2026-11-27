@@ -1,0 +1,49 @@
+# Target companies and report sources (verified 2026-11-27; per-report URLs in data/manifest.csv).
+# fiscal_year is the company's own label; its period differs per company (see fiscal_year_end).
+target_fiscal_years: [2021, 2022, 2023, 2024, 2025]
+
+companies:
+  microsoft:
+    name: Microsoft
+    fiscal_year_end: "June 30"
+    report: Environmental Sustainability Report (environment only)
+    title_year_vs_fiscal_year: "irregular: 2021→FY21, 2022→FY22, no 2023 title, 2024→FY23, 2025→FY24, 2026→FY25"
+    official_reports_url: https://www.microsoft.com/en-us/corporate-responsibility/reports-hub
+    aliases: [msft]
+
+  alphabet:
+    name: Alphabet (Google)
+    fiscal_year_end: "December 31"
+    report: Environmental Report (environment only)
+    title_year_vs_fiscal_year: "title year = fiscal year + 1"
+    official_reports_url: https://about.google/company-info/reports/
+    aliases: [google, googl]
+    data_boundary: "Alphabet Inc. globally incl. Google and Other Bets (ER 2025 p.98, p.112); the report itself is Google-branded"
+
+  apple:
+    name: Apple
+    fiscal_year_end: "last Saturday of September"
+    report: Environmental Progress Report (environment only)
+    title_year_vs_fiscal_year: "title year = fiscal year + 1"
+    official_reports_url: https://www.apple.com/environment/
+    aliases: [aapl]
+
+  amazon:
+    name: Amazon
+    fiscal_year_end: "December 31"
+    report: Sustainability Report (E, S and G)
+    title_year_vs_fiscal_year: "title year = fiscal year"
+    official_reports_url: https://sustainability.aboutamazon.com/reports
+    aliases: [amzn, aws]
+
+  nvidia:
+    name: NVIDIA
+    fiscal_year_end: "last Sunday of January"
+    report: Sustainability / Corporate Responsibility Report (E, S and G)
+    title_year_vs_fiscal_year: "title uses the fiscal year label (FY25 ≈ Feb 2024 – Jan 2025)"
+    official_reports_url: https://www.nvidia.com/en-us/foundation/archives/
+    aliases: [nvda]
+
+# Fallback discovery source only. Its robots.txt disallows automated access to the PDFs
+# (/HostedData/, /Click/): download from it by hand, never by script.
+fallback_source: https://www.responsibilityreports.com
