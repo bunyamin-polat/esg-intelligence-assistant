@@ -57,26 +57,32 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 	@export $(AIRFLOW_ENV); \
 	mkdir -p "$(AIRFLOW_HOME)"; \
 	printf '{"admin": "admin"}\n' > "$(AIRFLOW_HOME)/simple_auth_manager_passwords.json.generated"; \
-	if ! nc -z 127.0.0.1 8080 >/dev/null 2>&1; then \
-		: > "$(AIRFLOW_LOG)"; \
+	if curl -fsS -m 5 http://127.0.0.1:8080/api/v2/monitor/health >/dev/null 2>&1; then \
+		echo "Airflow is already running."; \
+	elif nc -z 127.0.0.1 8080 >/dev/null 2>&1; then \
+		echo "Port 8080 is in use by another program, not Airflow." >&2; exit 1; \
+	else \
 		nohup "$(AIRFLOW_VENV)/bin/airflow" standalone > "$(AIRFLOW_LOG)" 2>&1 < /dev/null & \
 		echo $$! > "$(AIRFLOW_PID)"; \
 		echo "Starting Airflow in the background (PID $$(cat "$(AIRFLOW_PID)"))..."; \
-		for _ in $$(seq 1 60); do \
-			if grep -q "Airflow is ready" "$(AIRFLOW_LOG)" 2>/dev/null; then break; fi; \
+		for _ in $$(seq 1 120); do \
+			if grep -q "Airflow is ready" "$(AIRFLOW_LOG)"; then break; fi; \
 			if ! kill -0 $$(cat "$(AIRFLOW_PID)") 2>/dev/null; then \
 				cat "$(AIRFLOW_LOG)" >&2; exit 1; \
 			fi; \
 			sleep 1; \
 		done; \
+		if ! grep -q "Airflow is ready" "$(AIRFLOW_LOG)"; then \
+			echo "Airflow is not ready after 120 s; see $(AIRFLOW_LOG)" >&2; exit 1; \
+		fi; \
 	fi; \
-	"$(AIRFLOW_VENV)/bin/airflow" dags reserialize >/dev/null 2>&1; \
-	"$(AIRFLOW_VENV)/bin/airflow" dags unpause esg_pipeline >/dev/null 2>&1; \
-	"$(AIRFLOW_VENV)/bin/airflow" dags trigger esg_pipeline >/dev/null 2>&1
+	for cmd in "dags reserialize" "dags unpause esg_pipeline" "dags trigger esg_pipeline"; do \
+		out=$$("$(AIRFLOW_VENV)/bin/airflow" $$cmd 2>&1) || { echo "$$out" >&2; exit 1; }; \
+	done
+	@echo "Triggered  : esg_pipeline"
 	@echo "Airflow UI : http://localhost:8080/dags/esg_pipeline"
 	@echo "Credentials: admin / admin"
-	@echo "Logs       : $(AIRFLOW_LOG) (PID $$(cat $(AIRFLOW_PID) 2>/dev/null || echo running))"
-	@echo "Triggered  : esg_pipeline"
+	@echo "Logs       : $(AIRFLOW_LOG)"
 
 # --- Quality ----------------------------------------------------------------
 mlflow:  ## MLflow UI on http://localhost:5001 (5000 is taken by macOS AirPlay)
