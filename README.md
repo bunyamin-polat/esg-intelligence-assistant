@@ -75,7 +75,7 @@ Each report records the fiscal year it covers and the year it was published as s
 
 ## Project structure
 
-```
+```text
 ├── configs/          company metadata: fiscal calendars, aliases, report sources
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
