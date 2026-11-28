@@ -2,9 +2,8 @@
 
 Each task runs one stage module in the project environment (`uv run python -m ...`), the
 same command `make pipeline` uses. Airflow only orchestrates and shows the runs; the work
-and its dependencies stay in the project. The DAG runs once automatically on initial setup
-(`schedule="@once"`) and is re-triggered whenever `make airflow` is run after code or data
-changes.
+and its dependencies stay in the project. The DAG has no schedule: `make airflow` triggers a
+run, e.g. after code or data changes.
 """
 
 from pathlib import Path
@@ -23,7 +22,7 @@ STAGES = {
 
 with DAG(
     dag_id="esg_pipeline",
-    schedule="@once",
+    schedule=None,
     max_active_runs=1,  # stages write shared files under data/
     tags=["esg", "build"],
     doc_md=__doc__,

@@ -72,9 +72,7 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 	fi; \
 	"$(AIRFLOW_VENV)/bin/airflow" dags reserialize >/dev/null 2>&1; \
 	"$(AIRFLOW_VENV)/bin/airflow" dags unpause esg_pipeline >/dev/null 2>&1; \
-	if [ "$$(sqlite3 -noheader -batch -list "$(AIRFLOW_HOME)/airflow.db" "SELECT COUNT(*) FROM dag_run WHERE dag_id='esg_pipeline' AND state IN ('queued','running');")" = "0" ]; then \
-		"$(AIRFLOW_VENV)/bin/airflow" dags trigger esg_pipeline >/dev/null 2>&1; \
-	fi
+	"$(AIRFLOW_VENV)/bin/airflow" dags trigger esg_pipeline >/dev/null 2>&1
 	@echo "Airflow UI : http://localhost:8080/dags/esg_pipeline"
 	@echo "Credentials: admin / admin"
 	@echo "Logs       : $(AIRFLOW_LOG) (PID $$(cat $(AIRFLOW_PID) 2>/dev/null || echo running))"
