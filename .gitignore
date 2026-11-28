@@ -18,6 +18,9 @@ mlflow.db
 mlruns/
 mlartifacts/
 
+# Airflow: local venv, SQLite metadata DB, logs and generated password
+.airflow/
+
 # Notebooks / OS / IDE
 .ipynb_checkpoints/
 .DS_Store
