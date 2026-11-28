@@ -61,14 +61,13 @@ make help       # list every command
 
 ## Pipeline UI (Airflow)
 
-The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. Airflow is installed into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
+The same stages also run as an Airflow DAG, `esg_pipeline` (`schedule="@once"`), with a live view of every run. `make setup` installs Airflow into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
 
 ```bash
-make airflow-setup  # once: install Airflow 3.4 into .airflow/ (~1-2 min)
-make airflow        # start Airflow on http://localhost:8080
+make airflow  # start Airflow in the background (if needed) and trigger esg_pipeline
 ```
 
-Log in as `admin` with the password printed on the first start (also saved in `.airflow/simple_auth_manager_passwords.json.generated`). Trigger `esg_pipeline` with ▶, watch the tasks in the **Graph** view, compare past runs in the **Grid** view and click a task to read its logs. The DAG has no schedule; it runs when you trigger it.
+`make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. Run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs.
 
 ## Data
 
