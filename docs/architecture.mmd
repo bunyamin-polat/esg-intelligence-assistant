@@ -21,7 +21,7 @@ flowchart TB
         UP["User Upload<br/>form metadata · duplicate check"]
     end
 
-    subgraph ING["1 · Processing Pipeline (DVC DAG · pilot first, then all reports)"]
+    subgraph ING["1 · Processing Pipeline (Airflow DAG · pilot first, then all reports)"]
         DOC["IBM Docling<br/>text · tables · layout · page + bbox"]
         FIL["Noise Filter<br/>drop headers, footers, pictures, captions, TOC"]
         META["Metadata<br/>manifest.csv · upload form"]
@@ -62,7 +62,7 @@ flowchart TB
         EV["Eval Runner · make eval<br/>numeric EM · citation acc. · recall@k · Ragas"]
         MLF["MLflow<br/>experiments + tracing"]
         CI["GitHub Actions<br/>lint + unit tests"]
-        DVC["DVC<br/>data + pipeline versions"]
+        AF["Airflow<br/>pipeline runs + UI"]
     end
 
     PDF --> DOC
@@ -110,7 +110,7 @@ flowchart TB
     classDef cHuman fill:#E3F4E8,stroke:#3B8A5A,color:#0F3320
     classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
 
-    class L1,PDF,UP,DOC,FIL,META,VAL,Q,MT,CV,CH,P1,P2,P3,EV,MLF,CI,DVC cCode
+    class L1,PDF,UP,DOC,FIL,META,VAL,Q,MT,CV,CH,P1,P2,P3,EV,MLF,CI,AF cCode
     class L2,NER,CHK,RET cModel
     class L3,KPIA,SUM,RT,GEN,SL,JD cLLM
     class L4,QAA cAgent
