@@ -91,16 +91,18 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 # ignores. So: find every standalone of this project (also ones left by earlier starts),
 # record its whole process tree, SIGTERM the components (again after 10 s, which makes the
 # scheduler stop waiting for tasks), SIGKILL whatever is left after 20 s, then stop standalone.
+# standalone never reaps its exited components, so zombies (state Z) count as stopped.
 airflow-stop:  ## Stop the background Airflow started by make airflow
 	@parents=$$(pgrep -f "$(AIRFLOW_STANDALONE)"); \
 	if [ -z "$$parents" ]; then echo "Airflow is not running."; exit 0; fi; \
 	tree() { for p in "$$@"; do c=$$(pgrep -P $$p); if [ -n "$$c" ]; then echo $$c; tree $$c; fi; done; }; \
+	running() { s=$$(ps -o stat= -p $$1 2>/dev/null | tr -d ' '); [ -n "$$s" ] && [ "$${s#Z}" = "$$s" ]; }; \
 	procs=$$(tree $$parents); \
 	components=$$(for p in $$parents; do pgrep -P $$p; done); \
 	if [ -n "$$components" ]; then kill -TERM $$components 2>/dev/null; fi; \
 	alive=; \
 	for i in $$(seq 1 20); do \
-		alive=$$(for p in $$procs; do kill -0 $$p 2>/dev/null && echo $$p; done); \
+		alive=$$(for p in $$procs; do running $$p && echo $$p; done); \
 		if [ -z "$$alive" ]; then break; fi; \
 		if [ $$i = 10 ]; then kill -TERM $$alive 2>/dev/null; fi; \
 		sleep 1; \
