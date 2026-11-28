@@ -1,0 +1,14 @@
+"""Project paths. Every stage resolves files through this module."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+DATA = ROOT / "data"
+RAW = DATA / "raw"
+INTERIM = DATA / "interim"
+MANIFEST = DATA / "manifest.csv"
+REGISTRY = INTERIM / "registry.csv"
+
+PARAMS = ROOT / "params.yaml"
+COMPANIES = ROOT / "configs" / "companies.yaml"
