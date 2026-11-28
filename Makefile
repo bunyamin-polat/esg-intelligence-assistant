@@ -1,12 +1,15 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data airflow-setup airflow mlflow
+.PHONY: help setup lint format test check pipeline validate-data airflow mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
 # --- Code -------------------------------------------------------------------
-setup:  ## Create the Python 3.12 env and install all dependencies
+setup:  ## Create the project Python 3.12 env and the isolated Airflow env
 	uv sync
+	uv venv --python 3.12 --allow-existing $(AIRFLOW_VENV)
+	uv pip install --python $(AIRFLOW_VENV) "apache-airflow==$(AIRFLOW_VERSION)" \
+		--constraint $(AIRFLOW_CONSTRAINTS)
 
 lint:  ## Ruff lint + format check
 	uv run ruff check .
@@ -38,21 +41,43 @@ validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are 
 AIRFLOW_VERSION := 3.4.0
 AIRFLOW_HOME := $(CURDIR)/.airflow
 AIRFLOW_VENV := $(AIRFLOW_HOME)/venv
+AIRFLOW_LOG := $(AIRFLOW_HOME)/standalone.log
+AIRFLOW_PID := $(AIRFLOW_HOME)/standalone.pid
 AIRFLOW_CONSTRAINTS := https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-3.12.txt
-AIRFLOW_ENV := PATH=$(AIRFLOW_VENV)/bin:$$PATH \
-	AIRFLOW_HOME=$(AIRFLOW_HOME) \
-	AIRFLOW__CORE__DAGS_FOLDER=$(CURDIR)/orchestration/airflow/dags \
+AIRFLOW_ENV := PATH="$(AIRFLOW_VENV)/bin:$$PATH" \
+	AIRFLOW_HOME="$(AIRFLOW_HOME)" \
+	AIRFLOW__CORE__DAGS_FOLDER="$(CURDIR)/orchestration/airflow/dags" \
+	AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False \
 	AIRFLOW__CORE__LOAD_EXAMPLES=False \
 	AIRFLOW__USAGE_DATA_COLLECTION__ENABLED=False \
 	SCARF_ANALYTICS=false
 
-airflow-setup:  ## Install Airflow into its own venv under .airflow/ (once, ~1-2 min)
-	uv venv --python 3.12 --allow-existing $(AIRFLOW_VENV)
-	uv pip install --python $(AIRFLOW_VENV) "apache-airflow==$(AIRFLOW_VERSION)" \
-		--constraint $(AIRFLOW_CONSTRAINTS)
-
-airflow:  ## Airflow UI on http://localhost:8080 (login: admin, password printed on start)
-	$(AIRFLOW_ENV) $(AIRFLOW_VENV)/bin/airflow standalone
+airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipeline on http://localhost:8080
+	@export $(AIRFLOW_ENV); \
+	mkdir -p "$(AIRFLOW_HOME)"; \
+	printf '{"admin": "admin"}\n' > "$(AIRFLOW_HOME)/simple_auth_manager_passwords.json.generated"; \
+	if ! nc -z 127.0.0.1 8080 >/dev/null 2>&1; then \
+		: > "$(AIRFLOW_LOG)"; \
+		nohup "$(AIRFLOW_VENV)/bin/airflow" standalone > "$(AIRFLOW_LOG)" 2>&1 < /dev/null & \
+		echo $$! > "$(AIRFLOW_PID)"; \
+		echo "Starting Airflow in the background (PID $$(cat "$(AIRFLOW_PID)"))..."; \
+		for _ in $$(seq 1 60); do \
+			if grep -q "Airflow is ready" "$(AIRFLOW_LOG)" 2>/dev/null; then break; fi; \
+			if ! kill -0 $$(cat "$(AIRFLOW_PID)") 2>/dev/null; then \
+				cat "$(AIRFLOW_LOG)" >&2; exit 1; \
+			fi; \
+			sleep 1; \
+		done; \
+	fi; \
+	"$(AIRFLOW_VENV)/bin/airflow" dags reserialize >/dev/null 2>&1; \
+	"$(AIRFLOW_VENV)/bin/airflow" dags unpause esg_pipeline >/dev/null 2>&1; \
+	if [ "$$(sqlite3 -noheader -batch -list "$(AIRFLOW_HOME)/airflow.db" "SELECT COUNT(*) FROM dag_run WHERE dag_id='esg_pipeline' AND state IN ('queued','running');")" = "0" ]; then \
+		"$(AIRFLOW_VENV)/bin/airflow" dags trigger esg_pipeline >/dev/null 2>&1; \
+	fi
+	@echo "Airflow UI : http://localhost:8080/dags/esg_pipeline"
+	@echo "Credentials: admin / admin"
+	@echo "Logs       : $(AIRFLOW_LOG) (PID $$(cat $(AIRFLOW_PID) 2>/dev/null || echo running))"
+	@echo "Triggered  : esg_pipeline"
 
 # --- Quality ----------------------------------------------------------------
 mlflow:  ## MLflow UI on http://localhost:5001 (5000 is taken by macOS AirPlay)
