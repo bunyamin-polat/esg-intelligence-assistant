@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data status dag mlflow
+.PHONY: help setup lint format test check pipeline validate-data airflow-setup airflow mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -22,18 +22,37 @@ test:  ## Run unit tests
 check: lint test  ## Everything CI runs
 
 # --- Pipeline ---------------------------------------------------------------
-pipeline:  ## Run the DVC pipeline (dvc repro), then validate the data
-	uv run dvc repro
+pipeline:  ## Run the stages in order without Airflow: download, register, validate
+	uv run python -m esg.ingestion.download
+	uv run python -m esg.ingestion.register
 	uv run python -m esg.ingestion.validate
 
 validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are listed)
 	uv run python -m esg.ingestion.validate
 
-status:  ## Show which DVC stages / data are out of date
-	uv run dvc status
+# --- Orchestration ----------------------------------------------------------
+# Airflow lives in its own venv under .airflow/, installed with the official constraints
+# file, so its pinned packages never mix with the project environment. Its tasks call
+# `uv run` in the project environment. The venv's bin/ goes on PATH because `standalone`
+# starts its components as `airflow ...` subprocesses.
+AIRFLOW_VERSION := 3.4.0
+AIRFLOW_HOME := $(CURDIR)/.airflow
+AIRFLOW_VENV := $(AIRFLOW_HOME)/venv
+AIRFLOW_CONSTRAINTS := https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-3.12.txt
+AIRFLOW_ENV := PATH=$(AIRFLOW_VENV)/bin:$$PATH \
+	AIRFLOW_HOME=$(AIRFLOW_HOME) \
+	AIRFLOW__CORE__DAGS_FOLDER=$(CURDIR)/orchestration/airflow/dags \
+	AIRFLOW__CORE__LOAD_EXAMPLES=False \
+	AIRFLOW__USAGE_DATA_COLLECTION__ENABLED=False \
+	SCARF_ANALYTICS=false
 
-dag:  ## Show the pipeline DAG
-	uv run dvc dag
+airflow-setup:  ## Install Airflow into its own venv under .airflow/ (once, ~1-2 min)
+	uv venv --python 3.12 --allow-existing $(AIRFLOW_VENV)
+	uv pip install --python $(AIRFLOW_VENV) "apache-airflow==$(AIRFLOW_VERSION)" \
+		--constraint $(AIRFLOW_CONSTRAINTS)
+
+airflow:  ## Airflow UI on http://localhost:8080 (login: admin, password printed on start)
+	$(AIRFLOW_ENV) $(AIRFLOW_VENV)/bin/airflow standalone
 
 # --- Quality ----------------------------------------------------------------
 mlflow:  ## MLflow UI on http://localhost:5001 (5000 is taken by macOS AirPlay)

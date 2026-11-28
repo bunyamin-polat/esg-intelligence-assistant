@@ -25,7 +25,7 @@ Two layers: an offline **build** pipeline turns reports into versioned artifacts
 
 ```mermaid
 flowchart LR
-    subgraph build["Build · offline · DVC pipeline"]
+    subgraph build["Build · offline · Airflow DAG"]
         M["Report catalogue"] --> D["Download"] --> R["Register + validate"] --> P["Parse · Docling"] --> C["Clean"]
         C --> N["Entities · GLiNER"]
         C --> K["KPIs · LLM"]
@@ -57,7 +57,18 @@ make pipeline   # download, register and validate the 25 reports (~1 min)
 make help       # list every command
 ```
 
-`make pipeline` is incremental: a second run skips every stage whose inputs have not changed.
+`make pipeline` runs the stages in order from the terminal. Reports already on disk are not downloaded again, so a second run takes seconds.
+
+## Pipeline UI (Airflow)
+
+The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. Airflow is installed into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
+
+```bash
+make airflow-setup  # once: install Airflow 3.4 into .airflow/ (~1-2 min)
+make airflow        # start Airflow on http://localhost:8080
+```
+
+Log in as `admin` with the password printed on the first start (also saved in `.airflow/simple_auth_manager_passwords.json.generated`). Trigger `esg_pipeline` with ▶, watch the tasks in the **Graph** view, compare past runs in the **Grid** view and click a task to read its logs. The DAG has no schedule; it runs when you trigger it.
 
 ## Data
 
@@ -79,10 +90,10 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── configs/          company metadata: fiscal calendars, aliases, report sources
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
+├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   └── ingestion/    manifest schema, download, register and validate stages
 ├── tests/            unit tests
-├── dvc.yaml          pipeline definition (DAG)
 ├── params.yaml       pipeline parameters
 └── Makefile          entry point for every command
 ```
@@ -92,8 +103,6 @@ Each report records the fiscal year it covers and the year it was published as s
 ```bash
 make check          # lint (ruff) and unit tests (pytest), the same checks CI runs
 make validate-data  # cross-check catalogue, downloaded PDFs and registry
-make status         # show which pipeline stages are out of date
-make dag            # print the pipeline DAG
 ```
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI runs `make check` on every push and pull request.
@@ -103,7 +112,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Area | Tools |
 | --- | --- |
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
-| Data pipeline | DVC, httpx, pypdf |
+| Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence *(planned)* | Docling, GLiNER |
 | LLM and retrieval *(planned)* | Qwen3.5 (local, via Ollama), LangChain, LangGraph, ChromaDB, BM25, SQLite |
 | App and operations *(planned)* | Streamlit, Plotly, MLflow, Docker, Google Cloud Run |

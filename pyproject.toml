@@ -30,7 +30,6 @@ addopts = "-q"
 
 [dependency-groups]
 dev = [
-    "dvc>=3.67.1",
     "fpdf2>=2.9.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
