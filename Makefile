@@ -46,6 +46,7 @@ AIRFLOW_PID := $(AIRFLOW_HOME)/standalone.pid
 AIRFLOW_CONSTRAINTS := https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-3.12.txt
 AIRFLOW_ENV := PATH="$(AIRFLOW_VENV)/bin:$$PATH" \
 	AIRFLOW_HOME="$(AIRFLOW_HOME)" \
+	AIRFLOW__API__HOST=127.0.0.1 \
 	AIRFLOW__CORE__DAGS_FOLDER="$(CURDIR)/orchestration/airflow/dags" \
 	AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False \
 	AIRFLOW__CORE__LOAD_EXAMPLES=False \
