@@ -21,7 +21,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 
 ## How it works
 
-Two layers: an offline **build** pipeline turns reports into versioned artifacts, and the **serve** layer answers questions from those artifacts at request time. Uploaded reports go through the same pipeline functions, one document at a time.
+Two layers: an offline **build** pipeline turns reports into rebuildable artifacts, and the **serve** layer answers questions from those artifacts at request time. Uploaded reports go through the same pipeline functions, one document at a time.
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
-make setup      # create the Python 3.12 environment and install dependencies
+make setup      # create the Python 3.12 environment and the separate Airflow environment
 make pipeline   # download, register and validate the 25 reports (~1 min)
 make help       # list every command
 ```
@@ -61,13 +61,14 @@ make help       # list every command
 
 ## Pipeline UI (Airflow)
 
-The same stages also run as an Airflow DAG, `esg_pipeline` (`schedule="@once"`), with a live view of every run. `make setup` installs Airflow into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
+The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. `make setup` installs Airflow into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
 
 ```bash
-make airflow  # start Airflow in the background (if needed) and trigger esg_pipeline
+make airflow       # start Airflow in the background (if needed) and trigger esg_pipeline
+make airflow-stop  # stop the background Airflow
 ```
 
-`make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. Run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs.
+`make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. The DAG has no schedule, so run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs. The UI listens on localhost only.
 
 ## Data
 
