@@ -1,4 +1,4 @@
-# Documents the DVC pipeline processes.
+# Documents the pipeline processes.
 # Pilot phase: one document. Scale-up (ROADMAP Phase 8): every doc_id in data/manifest.csv.
 active_docs:
   - nvidia_fy2025_sr

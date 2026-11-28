@@ -1,5 +1,0 @@
-[core]
-    autostage = true
-    remote = localstore
-['remote "localstore"']
-    url = /Users/bunyamin/dvc-storage/esg-intelligence-assistant

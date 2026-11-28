@@ -1,7 +1,6 @@
 """Stage `download`: fetch every official report in the manifest into data/raw/official/.
 
-PDFs already on disk are kept (the stage output is persistent in dvc.yaml), so adding a
-manifest row downloads only the new report.
+PDFs already on disk are skipped, so adding a manifest row downloads only the new report.
 """
 
 from __future__ import annotations

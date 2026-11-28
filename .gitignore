@@ -9,7 +9,7 @@ __pycache__/
 # Secrets
 .env
 
-# Data: produced by the DVC pipeline; only the curated catalogue lives in git
+# Data: produced by the pipeline; only the curated catalogue lives in git
 /data/*
 !/data/manifest.csv
 
