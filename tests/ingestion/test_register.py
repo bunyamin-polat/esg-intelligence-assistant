@@ -10,6 +10,7 @@ from esg.ingestion.register import (
     pdf_date,
     register_pdf,
     text_fingerprint,
+    write_registry,
 )
 
 PAGES = ["NVIDIA Sustainability Report Fiscal Year 2025", "Scope 1 emissions", "Water"]
@@ -63,3 +64,18 @@ def test_main_writes_a_sorted_registry(make_pdf, tmp_path: Path) -> None:
         rows = list(csv.DictReader(f))
     assert tuple(rows[0]) == FIELDS
     assert [r["doc_id"] for r in rows] == ["a_fy2025_x", "b_fy2025_x"]
+    assert [p.name for p in out.parent.iterdir()] == ["registry.csv"]  # no .part left behind
+
+
+def test_failed_write_keeps_the_previous_registry(tmp_path: Path, monkeypatch) -> None:
+    out = tmp_path / "registry.csv"
+    out.write_text("previous registry\n", encoding="utf-8")
+
+    def fail(self, rows) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(csv.DictWriter, "writerows", fail)
+    with pytest.raises(OSError):
+        write_registry([{"doc_id": "a_fy2025_x"}], out)
+    assert out.read_text(encoding="utf-8") == "previous registry\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["registry.csv"]
