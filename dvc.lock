@@ -1,0 +1,48 @@
+schema: '2.0'
+stages:
+  download:
+    cmd: uv run python -m esg.ingestion.download
+    deps:
+    - path: data/manifest.csv
+      hash: md5
+      md5: 990c217aa402c5da3df4b511b8f74923
+      size: 5851
+    - path: src/esg/ingestion/download.py
+      hash: md5
+      md5: 0e23538a591cebba6525d1324c06b8f5
+      size: 3491
+    - path: src/esg/ingestion/manifest.py
+      hash: md5
+      md5: 8218ab84b96dafda18e173dad0517bf7
+      size: 3874
+    - path: src/esg/paths.py
+      hash: md5
+      md5: 23f7df4343494f031547dc2867ff29c1
+      size: 355
+    outs:
+    - path: data/raw/official
+      hash: md5
+      md5: 68915716ca6d14e0c227a44a3ba8000b.dir
+      size: 340746807
+      nfiles: 25
+  register:
+    cmd: uv run python -m esg.ingestion.register
+    deps:
+    - path: data/raw/official
+      hash: md5
+      md5: 68915716ca6d14e0c227a44a3ba8000b.dir
+      size: 340746807
+      nfiles: 25
+    - path: src/esg/ingestion/register.py
+      hash: md5
+      md5: 2bdd8689ffed41872f6fca27200d16a9
+      size: 3587
+    - path: src/esg/paths.py
+      hash: md5
+      md5: 23f7df4343494f031547dc2867ff29c1
+      size: 355
+    outs:
+    - path: data/interim/registry.csv
+      hash: md5
+      md5: 0e3fc6082f74742947377f41dd233a95
+      size: 5177

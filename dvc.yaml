@@ -1,0 +1,22 @@
+stages:
+  download:
+    cmd: uv run python -m esg.ingestion.download
+    deps:
+      - data/manifest.csv
+      - src/esg/ingestion/download.py
+      - src/esg/ingestion/manifest.py
+      - src/esg/paths.py
+    outs:
+      # Persistent: PDFs already on disk are kept, so a new manifest row downloads only
+      # the new report instead of all of them.
+      - data/raw/official:
+          persist: true
+
+  register:
+    cmd: uv run python -m esg.ingestion.register
+    deps:
+      - data/raw/official
+      - src/esg/ingestion/register.py
+      - src/esg/paths.py
+    outs:
+      - data/interim/registry.csv
