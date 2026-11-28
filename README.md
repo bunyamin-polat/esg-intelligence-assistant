@@ -118,3 +118,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [ ] Query graph with LangGraph
 - [ ] Streamlit app: single- and multi-report modes
 - [ ] Deployment on Google Cloud Run
+
+## License
+
+[MIT](LICENSE). The reports in the corpus remain the property of their publishers and are not covered by this license.
