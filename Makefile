@@ -42,7 +42,9 @@ AIRFLOW_VERSION := 3.4.0
 AIRFLOW_HOME := $(CURDIR)/.airflow
 AIRFLOW_VENV := $(AIRFLOW_HOME)/venv
 AIRFLOW_LOG := $(AIRFLOW_HOME)/standalone.log
-AIRFLOW_PID := $(AIRFLOW_HOME)/standalone.pid
+# pgrep pattern for this project's standalone process; [a] keeps it from matching the recipe's
+# own shell, whose command line contains the pattern text.
+AIRFLOW_STANDALONE := $(AIRFLOW_VENV)/bin/[a]irflow standalone
 AIRFLOW_CONSTRAINTS := https://raw.githubusercontent.com/apache/airflow/constraints-$(AIRFLOW_VERSION)/constraints-3.12.txt
 AIRFLOW_ENV := PATH="$(AIRFLOW_VENV)/bin:$$PATH" \
 	AIRFLOW_HOME="$(AIRFLOW_HOME)" \
@@ -59,17 +61,17 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 	printf '{"admin": "admin"}\n' > "$(AIRFLOW_HOME)/simple_auth_manager_passwords.json.generated"; \
 	if curl -fsS -m 5 http://127.0.0.1:8080/api/v2/monitor/health >/dev/null 2>&1; then \
 		echo "Airflow is already running."; \
+	elif pgrep -f "$(AIRFLOW_STANDALONE)" >/dev/null; then \
+		echo "Airflow is running but not healthy; run make airflow-stop first." >&2; exit 1; \
 	elif nc -z 127.0.0.1 8080 >/dev/null 2>&1; then \
 		echo "Port 8080 is in use by another program, not Airflow." >&2; exit 1; \
 	else \
 		nohup "$(AIRFLOW_VENV)/bin/airflow" standalone > "$(AIRFLOW_LOG)" 2>&1 < /dev/null & \
-		echo $$! > "$(AIRFLOW_PID)"; \
-		echo "Starting Airflow in the background (PID $$(cat "$(AIRFLOW_PID)"))..."; \
+		pid=$$!; \
+		echo "Starting Airflow in the background (PID $$pid)..."; \
 		for _ in $$(seq 1 120); do \
 			if grep -q "Airflow is ready" "$(AIRFLOW_LOG)"; then break; fi; \
-			if ! kill -0 $$(cat "$(AIRFLOW_PID)") 2>/dev/null; then \
-				cat "$(AIRFLOW_LOG)" >&2; exit 1; \
-			fi; \
+			if ! kill -0 $$pid 2>/dev/null; then tail -50 "$(AIRFLOW_LOG)" >&2; exit 1; fi; \
 			sleep 1; \
 		done; \
 		if ! grep -q "Airflow is ready" "$(AIRFLOW_LOG)"; then \
@@ -85,22 +87,30 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 	@echo "Logs       : $(AIRFLOW_LOG)"
 	@echo "Stop       : make airflow-stop"
 
-# `standalone` stops its components only on Ctrl+C (SIGINT), and a process started in the
-# background ignores SIGINT. So stop the components first (SIGTERM), then standalone itself.
+# `standalone` stops its components only on Ctrl+C (SIGINT), which a background process
+# ignores. So: find every standalone of this project (also ones left by earlier starts),
+# record its whole process tree, SIGTERM the components (again after 10 s, which makes the
+# scheduler stop waiting for tasks), SIGKILL whatever is left after 20 s, then stop standalone.
 airflow-stop:  ## Stop the background Airflow started by make airflow
-	@pid=$$(cat "$(AIRFLOW_PID)" 2>/dev/null); \
-	if [ -z "$$pid" ] || ! ps -p $$pid -o command= 2>/dev/null | grep -q "airflow standalone"; then \
-		echo "No Airflow started by make airflow is running."; rm -f "$(AIRFLOW_PID)"; exit 0; \
-	fi; \
-	children=$$(pgrep -P $$pid); \
-	if [ -n "$$children" ]; then kill -TERM $$children; fi; \
-	for _ in $$(seq 1 30); do \
-		alive=; for c in $$children; do kill -0 $$c 2>/dev/null && alive=1; done; \
+	@parents=$$(pgrep -f "$(AIRFLOW_STANDALONE)"); \
+	if [ -z "$$parents" ]; then echo "Airflow is not running."; exit 0; fi; \
+	tree() { for p in "$$@"; do c=$$(pgrep -P $$p); if [ -n "$$c" ]; then echo $$c; tree $$c; fi; done; }; \
+	procs=$$(tree $$parents); \
+	components=$$(for p in $$parents; do pgrep -P $$p; done); \
+	if [ -n "$$components" ]; then kill -TERM $$components 2>/dev/null; fi; \
+	alive=; \
+	for i in $$(seq 1 20); do \
+		alive=$$(for p in $$procs; do kill -0 $$p 2>/dev/null && echo $$p; done); \
 		if [ -z "$$alive" ]; then break; fi; \
+		if [ $$i = 10 ]; then kill -TERM $$alive 2>/dev/null; fi; \
 		sleep 1; \
 	done; \
-	kill -TERM $$pid 2>/dev/null; rm -f "$(AIRFLOW_PID)"; \
-	if [ -n "$$alive" ]; then echo "Airflow components still stopping: $$children" >&2; exit 1; fi; \
+	if [ -n "$$alive" ]; then \
+		echo "Forcing stop of:"; \
+		for p in $$alive; do ps -o pid=,command= -p $$p | cut -c1-90; done; \
+		kill -KILL $$alive 2>/dev/null; \
+	fi; \
+	kill -TERM $$parents 2>/dev/null; \
 	echo "Airflow stopped."
 
 # --- Quality ----------------------------------------------------------------
