@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data airflow mlflow
+.PHONY: help setup lint format test check pipeline validate-data airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -83,6 +83,25 @@ airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipelin
 	@echo "Airflow UI : http://localhost:8080/dags/esg_pipeline"
 	@echo "Credentials: admin / admin"
 	@echo "Logs       : $(AIRFLOW_LOG)"
+	@echo "Stop       : make airflow-stop"
+
+# `standalone` stops its components only on Ctrl+C (SIGINT), and a process started in the
+# background ignores SIGINT. So stop the components first (SIGTERM), then standalone itself.
+airflow-stop:  ## Stop the background Airflow started by make airflow
+	@pid=$$(cat "$(AIRFLOW_PID)" 2>/dev/null); \
+	if [ -z "$$pid" ] || ! ps -p $$pid -o command= 2>/dev/null | grep -q "airflow standalone"; then \
+		echo "No Airflow started by make airflow is running."; rm -f "$(AIRFLOW_PID)"; exit 0; \
+	fi; \
+	children=$$(pgrep -P $$pid); \
+	if [ -n "$$children" ]; then kill -TERM $$children; fi; \
+	for _ in $$(seq 1 30); do \
+		alive=; for c in $$children; do kill -0 $$c 2>/dev/null && alive=1; done; \
+		if [ -z "$$alive" ]; then break; fi; \
+		sleep 1; \
+	done; \
+	kill -TERM $$pid 2>/dev/null; rm -f "$(AIRFLOW_PID)"; \
+	if [ -n "$$alive" ]; then echo "Airflow components still stopping: $$children" >&2; exit 1; fi; \
+	echo "Airflow stopped."
 
 # --- Quality ----------------------------------------------------------------
 mlflow:  ## MLflow UI on http://localhost:5001 (5000 is taken by macOS AirPlay)
