@@ -84,11 +84,17 @@ def register_pdf(path: Path, source: str) -> dict[str, str | int]:
 
 
 def write_registry(rows: list[dict[str, str | int]], out: Path) -> None:
+    """Write to a .part file first, so an interrupted run never leaves a half-written registry."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows(sorted(rows, key=lambda row: str(row["doc_id"])))
+    tmp = out.with_name(out.name + ".part")
+    try:
+        with tmp.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(sorted(rows, key=lambda row: str(row["doc_id"])))
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def main(raw_dir: Path = paths.RAW / "official", out: Path = paths.REGISTRY) -> int:
