@@ -4,16 +4,19 @@ Reads data/processed/docling/<doc_id>.json for every doc_id in params.yaml `acti
 given with `--docs`) and writes three files to data/processed/clean/:
 
 - `<doc_id>.jsonl`: one element per line in reading order (headings, paragraphs, list items,
-  footnotes, captions, tables, text inside data figures), each with its original PDF page,
+  footnotes, captions, tables, text inside data figures and on large photos), each with its
+  original PDF page,
   bounding box (top-left origin, PDF points), page size, section path and Docling reference
 - `<doc_id>.figures.jsonl`: the data figures (charts, flow charts, maps) with page, box, class
   and caption; no pixels are stored
 - `<doc_id>.md`: the kept elements as Markdown with page markers, for reading
 
 Dropped: page headers and footers (the navigation menu lives there), the table of contents,
-decorative pictures (photos, logos, icons and other small images) with the text inside them,
-and table rows inside the navigation band. Captions stay even when their picture is dropped,
-because a signature's caption holds the CEO's name and title. Pages are never renumbered.
+decorative pictures (photos, logos, icons and other small images), and table rows inside the
+navigation band. Text set on a large photo or full-page image stays as `picture_text`, because
+reports put KPI callouts and certificates there; the text inside logos, signatures, icons and
+small pictures is dropped. Captions stay even when their picture is dropped, because a
+signature's caption holds the CEO's name and title. Pages are never renumbered.
 """
 
 from __future__ import annotations
@@ -60,6 +63,9 @@ DATA_FIGURE_CLASSES = frozenset(
     }
 )
 MIN_FIGURE_AREA = 0.02  # share of the page: charts take 11-19 % in the pilot, icons 0.1 %
+# Pictures whose inner text is a label, not content: a brand name, a scribbled name (the
+# caption holds it) or an icon's word.
+LABEL_PICTURE_CLASSES = frozenset({"logo", "signature", "icon"})
 HEADER_ZONE = 0.15  # page headers that define the navigation band sit in the top 15 %
 BAND_TOLERANCE = 2.0  # points
 MAX_TITLE_CHARS = 60  # a longer full-width first row is merged table rows, not a heading
@@ -170,15 +176,20 @@ def area_share(doc: DoclingDocument, item: DocItem) -> float:
 
 
 def clean_text(text: str) -> str:
-    """Drop control characters (the pilot's table of contents holds stray backspaces) and the
-    space PDFs leave before a superscript mark ("NVIDIA DRIVE ™" -> "NVIDIA DRIVE™")."""
-    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
-    return re.sub(r"\s+([™®©])", r"\1", text)
+    """Drop control characters (the pilot's table of contents holds stray backspaces) and
+    private-use characters (symbol-font glyphs such as Wingdings bullets or a logo, which mean
+    nothing as text), and the space PDFs leave before a superscript mark ("NVIDIA DRIVE ™" ->
+    "NVIDIA DRIVE™")."""
+    text = "".join(
+        ch for ch in text if ch in "\n\t" or unicodedata.category(ch) not in ("Cc", "Co")
+    )
+    text = re.sub(r" {2,}", " ", text)
+    return re.sub(r"\s+([™®©])", r"\1", text).strip()
 
 
-# Bullet glyphs that reports set as text (the pilot uses ">"). An asterisk is not among them:
-# at the start of a footnote it is the footnote's marker.
-BULLETS = "•▪►»◦·○■□➢➤✓>–—"
+# Bullet glyphs that reports set as text (the pilot uses ">", Apple "♦"). An asterisk is not
+# among them: at the start of a footnote it is the footnote's marker.
+BULLETS = "•▪►»◦·○■□➢➤✓✔>–—♦◆●❖‣⁃∙"
 LEADING_BULLET = re.compile(rf"^[{re.escape(BULLETS)}]\s+")
 LIST_BULLET = re.compile(rf"^[{re.escape(BULLETS)}*-]\s+")
 
@@ -258,6 +269,10 @@ class _Cleaner:
             self.section.pop()
 
     def text(self, item: TextItem) -> None:
+        if not clean_text(item.text):  # e.g. a lone logo glyph from a symbol font
+            self.emitted.add(item.self_ref)
+            self.result.dropped["empty_text"] += 1
+            return
         label = item.label.value
         if label in ("title", "section_header"):
             level = 0 if label == "title" else getattr(item, "level", 1)
@@ -270,7 +285,7 @@ class _Cleaner:
     def captions(self, item: PictureItem | TableItem) -> None:
         for ref in item.captions:
             caption = ref.resolve(self.doc)
-            if isinstance(caption, TextItem) and caption.prov and caption.text.strip():
+            if isinstance(caption, TextItem) and caption.prov and clean_text(caption.text):
                 self.add(caption, "caption", caption.text, caption_of=item.self_ref)
 
     def table(self, table: TableItem) -> None:
@@ -337,7 +352,7 @@ class _Cleaner:
             )
             if isinstance(child, TextItem)
             and child.prov
-            and child.text.strip()
+            and clean_text(child.text)
             and child.self_ref not in caption_refs
         ]
         if cls in DATA_FIGURE_CLASSES and share >= MIN_FIGURE_AREA:
@@ -359,11 +374,21 @@ class _Cleaner:
                 self.add(child, "figure_text", child.text, figure_id=picture.self_ref)
         else:
             self.result.dropped[f"picture_{cls}"] += 1
-            self.result.dropped["text_chars_in_dropped_pictures"] += sum(
-                len(child.text) for child in inner
-            )
-            self.emitted.update(child.self_ref for child in inner)
             self.captions(picture)
+            if share >= MIN_FIGURE_AREA and cls not in LABEL_PICTURE_CLASSES:
+                for child in inner:  # text set on a photo: a KPI callout, a certificate
+                    self.add(
+                        child,
+                        "picture_text",
+                        child.text,
+                        picture_id=picture.self_ref,
+                        picture_class=cls,
+                    )
+            else:
+                self.result.dropped["text_chars_in_dropped_pictures"] += sum(
+                    len(child.text) for child in inner
+                )
+                self.emitted.update(child.self_ref for child in inner)
 
 
 def clean_document(doc: DoclingDocument, doc_id: str) -> Result:
