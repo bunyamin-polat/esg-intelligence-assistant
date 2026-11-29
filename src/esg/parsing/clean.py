@@ -170,15 +170,20 @@ def area_share(doc: DoclingDocument, item: DocItem) -> float:
 
 
 def clean_text(text: str) -> str:
-    """Drop control characters (the pilot's table of contents holds stray backspaces) and the
-    space PDFs leave before a superscript mark ("NVIDIA DRIVE ™" -> "NVIDIA DRIVE™")."""
-    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
-    return re.sub(r"\s+([™®©])", r"\1", text)
+    """Drop control characters (the pilot's table of contents holds stray backspaces) and
+    private-use characters (symbol-font glyphs such as Wingdings bullets or a logo, which mean
+    nothing as text), and the space PDFs leave before a superscript mark ("NVIDIA DRIVE ™" ->
+    "NVIDIA DRIVE™")."""
+    text = "".join(
+        ch for ch in text if ch in "\n\t" or unicodedata.category(ch) not in ("Cc", "Co")
+    )
+    text = re.sub(r" {2,}", " ", text)
+    return re.sub(r"\s+([™®©])", r"\1", text).strip()
 
 
-# Bullet glyphs that reports set as text (the pilot uses ">"). An asterisk is not among them:
-# at the start of a footnote it is the footnote's marker.
-BULLETS = "•▪►»◦·○■□➢➤✓>–—"
+# Bullet glyphs that reports set as text (the pilot uses ">", Apple "♦"). An asterisk is not
+# among them: at the start of a footnote it is the footnote's marker.
+BULLETS = "•▪►»◦·○■□➢➤✓✔>–—♦◆●❖‣⁃∙"
 LEADING_BULLET = re.compile(rf"^[{re.escape(BULLETS)}]\s+")
 LIST_BULLET = re.compile(rf"^[{re.escape(BULLETS)}*-]\s+")
 
@@ -258,6 +263,10 @@ class _Cleaner:
             self.section.pop()
 
     def text(self, item: TextItem) -> None:
+        if not clean_text(item.text):  # e.g. a lone logo glyph from a symbol font
+            self.emitted.add(item.self_ref)
+            self.result.dropped["empty_text"] += 1
+            return
         label = item.label.value
         if label in ("title", "section_header"):
             level = 0 if label == "title" else getattr(item, "level", 1)
@@ -270,7 +279,7 @@ class _Cleaner:
     def captions(self, item: PictureItem | TableItem) -> None:
         for ref in item.captions:
             caption = ref.resolve(self.doc)
-            if isinstance(caption, TextItem) and caption.prov and caption.text.strip():
+            if isinstance(caption, TextItem) and caption.prov and clean_text(caption.text):
                 self.add(caption, "caption", caption.text, caption_of=item.self_ref)
 
     def table(self, table: TableItem) -> None:
@@ -337,7 +346,7 @@ class _Cleaner:
             )
             if isinstance(child, TextItem)
             and child.prov
-            and child.text.strip()
+            and clean_text(child.text)
             and child.self_ref not in caption_refs
         ]
         if cls in DATA_FIGURE_CLASSES and share >= MIN_FIGURE_AREA:
