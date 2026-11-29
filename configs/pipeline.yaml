@@ -7,3 +7,7 @@ stages:
     module: esg.ingestion.register
   - name: validate
     module: esg.ingestion.validate
+  - name: parse
+    module: esg.parsing.parse
+  - name: clean
+    module: esg.parsing.clean
