@@ -12,3 +12,4 @@ REGISTRY = INTERIM / "registry.csv"
 
 PARAMS = ROOT / "params.yaml"
 COMPANIES = ROOT / "configs" / "companies.yaml"
+PIPELINE = ROOT / "configs" / "pipeline.yaml"

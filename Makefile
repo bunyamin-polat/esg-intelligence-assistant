@@ -25,10 +25,8 @@ test:  ## Run unit tests
 check: lint test  ## Everything CI runs
 
 # --- Pipeline ---------------------------------------------------------------
-pipeline:  ## Run the stages in order without Airflow: download, register, validate
-	uv run python -m esg.ingestion.download
-	uv run python -m esg.ingestion.register
-	uv run python -m esg.ingestion.validate
+pipeline:  ## Run the stages in configs/pipeline.yaml in order, without Airflow
+	uv run python -m esg.pipeline
 
 validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are listed)
 	uv run python -m esg.ingestion.validate

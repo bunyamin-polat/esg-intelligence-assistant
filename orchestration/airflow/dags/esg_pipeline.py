@@ -1,24 +1,21 @@
-"""Build pipeline of the ESG Intelligence Assistant: download -> register -> validate.
+"""Build pipeline of the ESG Intelligence Assistant: one task per stage in configs/pipeline.yaml.
 
 Each task runs one stage module in the project environment (`uv run python -m ...`), the
-same command `make pipeline` uses. Airflow only orchestrates and shows the runs; the work
-and its dependencies stay in the project. The DAG has no schedule: `make airflow` triggers a
-run, e.g. after code or data changes.
+same command `make pipeline` runs; both read the stage order from configs/pipeline.yaml.
+Airflow only orchestrates and shows the runs; the work and its dependencies stay in the
+project. The DAG has no schedule: `make airflow` triggers a run, e.g. after code or data
+changes.
 """
 
 from pathlib import Path
 
+import yaml
 from airflow.providers.standard.operators.bash import BashOperator
-from airflow.sdk import DAG
+from airflow.sdk import DAG, chain
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-
-# Stage modules in run order; each task waits for the one before it.
-STAGES = {
-    "download": "esg.ingestion.download",
-    "register": "esg.ingestion.register",
-    "validate": "esg.ingestion.validate",
-}
+PIPELINE = PROJECT_ROOT / "configs" / "pipeline.yaml"
+STAGES = yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))["stages"]
 
 with DAG(
     dag_id="esg_pipeline",
@@ -27,13 +24,14 @@ with DAG(
     tags=["esg", "build"],
     doc_md=__doc__,
 ):
-    previous = None
-    for task_id, module in STAGES.items():
-        task = BashOperator(
-            task_id=task_id,
-            bash_command=f"uv run python -m {module}",
-            cwd=str(PROJECT_ROOT),
+    # Each task waits for the one before it.
+    chain(
+        *(
+            BashOperator(
+                task_id=stage["name"],
+                bash_command=f"uv run python -m {stage['module']}",
+                cwd=str(PROJECT_ROOT),
+            )
+            for stage in STAGES
         )
-        if previous is not None:
-            previous >> task
-        previous = task
+    )
