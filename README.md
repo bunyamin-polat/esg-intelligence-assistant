@@ -81,7 +81,7 @@ A small Streamlit app to see what the pipeline kept from a report, page by page.
 make inspector  # http://localhost:8501
 ```
 
-The left side shows the PDF page with every kept element highlighted in a translucent colour per type (headings, text, list items, tables, captions, data figures and the text inside them); the right side lists that page's elements as plain text. Click anything on the page, or a row in the list, to select it: it turns red and its text, or its cells for a table, appears beside the page. Footnotes are hidden by default and can be shown from the sidebar. The Tables and Figures tabs list every table and data figure in the report and jump to its page. Pages are rendered on demand, about 10–20 ms each, so even a 30 MB report opens instantly. The same rendering will highlight sources in the app.
+The left side shows the PDF page with the tables and data figures highlighted in a translucent colour; click one to select it, and its cells or the text inside the figure appear beside the page. Headings, text, list items, captions and footnotes stay in the data for search and Q&A: switch them on from the sidebar to inspect them, and open the developer view for the full list of a page's elements. The Tables and Figures tabs list every table and data figure in the report and jump to its page. Pages are rendered on demand, about 10–20 ms each, so even a 30 MB report opens instantly. The same rendering will highlight sources in the app.
 
 ## Data
 
