@@ -1,0 +1,13 @@
+# Build pipeline stages in run order. Each stage is a module run as `python -m <module>`.
+# `make pipeline` (esg.pipeline) and the Airflow DAG both read this list.
+stages:
+  - name: download
+    module: esg.ingestion.download
+  - name: register
+    module: esg.ingestion.register
+  - name: validate
+    module: esg.ingestion.validate
+  - name: parse
+    module: esg.parsing.parse
+  - name: clean
+    module: esg.parsing.clean
