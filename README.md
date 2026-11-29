@@ -4,7 +4,7 @@ Source-grounded analysis of corporate sustainability reports. Extract ESG metric
 
 [![CI](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml)
 
-> **Status: early development.** The report catalogue and the ingestion pipeline are complete. Parsing, extraction and the app are in progress; see the [roadmap](#roadmap).
+> **Status: early development.** The report catalogue, the ingestion pipeline and document parsing (on the pilot report) are in place. Extraction and the app are in progress; see the [roadmap](#roadmap).
 
 ## Why
 
@@ -17,6 +17,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Planned |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Planned |
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | Planned |
+| 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell) and chart text, every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -52,12 +53,14 @@ Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
-make setup      # create the Python 3.12 environment and the separate Airflow environment
-make pipeline   # download, register and validate the 25 reports (~1 min)
+make setup      # create the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
+make pipeline   # download, register and validate the 25 reports, then parse and clean the pilot report
 make help       # list every command
 ```
 
-`make pipeline` runs the stages in order from the terminal. Reports already on disk are not downloaded again, so a second run takes seconds.
+`make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml) in order. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
+
+Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless output, `clean/` the kept elements as JSONL (one element per line with its page, bounding box and section), the data figures, and a Markdown view with page markers for reading.
 
 ## Pipeline UI (Airflow)
 
@@ -87,12 +90,13 @@ Each report records the fiscal year it covers and the year it was published as s
 ## Project structure
 
 ```text
-├── configs/          company metadata: fiscal calendars, aliases, report sources
+├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
 ├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
-│   └── ingestion/    manifest schema, download, register and validate stages
+│   ├── ingestion/    manifest schema, download, register and validate stages
+│   └── parsing/      parse (Docling) and clean stages
 ├── tests/            unit tests
 ├── params.yaml       pipeline parameters
 └── Makefile          entry point for every command
@@ -113,14 +117,14 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | --- | --- |
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
 | Data pipeline | Apache Airflow, httpx, pypdf |
-| Document intelligence *(planned)* | Docling, GLiNER |
+| Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
 | LLM and retrieval *(planned)* | Qwen3.5 (local, via Ollama), LangChain, LangGraph, ChromaDB, BM25, SQLite |
 | App and operations *(planned)* | Streamlit, Plotly, MLflow, Docker, Google Cloud Run |
 
 ## Roadmap
 
 - [x] Report catalogue and ingestion pipeline
-- [ ] Document parsing with Docling
+- [x] Document parsing with Docling
 - [ ] KPI extraction and structured store
 - [ ] Retrieval baseline and evaluation
 - [ ] Entity extraction and summarization
