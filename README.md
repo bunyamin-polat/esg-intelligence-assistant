@@ -73,6 +73,16 @@ make airflow-stop  # stop the background Airflow
 
 `make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. The DAG has no schedule, so run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs. The UI listens on localhost only.
 
+## Report Inspector
+
+A small Streamlit app to see what the pipeline kept from a report, page by page.
+
+```bash
+make inspector  # http://localhost:8501
+```
+
+The left side shows the PDF page with a coloured box around every kept element (headings, text, tables, captions and footnotes, data figures); the right side lists that page's elements. Select one to highlight it in red and read its text, or its cells for a table. The Tables and Figures tabs list every table and data figure in the report and jump to its page. Pages are rendered on demand, about 10–20 ms each, so even a 30 MB report opens instantly. The same rendering will highlight sources in the app.
+
 ## Data
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
@@ -90,13 +100,15 @@ Each report records the fiscal year it covers and the year it was published as s
 ## Project structure
 
 ```text
+├── app/              Streamlit apps (Report Inspector)
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
 ├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   ├── ingestion/    manifest schema, download, register and validate stages
-│   └── parsing/      parse (Docling) and clean stages
+│   ├── parsing/      parse (Docling) and clean stages
+│   └── viewer.py     page rendering with highlight boxes
 ├── tests/            unit tests
 ├── params.yaml       pipeline parameters
 └── Makefile          entry point for every command
@@ -119,7 +131,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
 | LLM and retrieval *(planned)* | Qwen3.5 (local, via Ollama), LangChain, LangGraph, ChromaDB, BM25, SQLite |
-| App and operations *(planned)* | Streamlit, Plotly, MLflow, Docker, Google Cloud Run |
+| App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
+| Operations *(planned)* | MLflow, Docker, Google Cloud Run |
 
 ## Roadmap
 
