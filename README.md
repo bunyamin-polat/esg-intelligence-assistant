@@ -62,6 +62,13 @@ make help       # list every command
 
 Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless output, `clean/` the kept elements as JSONL (one element per line with its page, bounding box and section), the data figures, and a Markdown view with page markers for reading.
 
+The pipeline processes the reports listed under `active_docs` in [`params.yaml`](params.yaml). To parse other reports without changing that list, name them:
+
+```bash
+uv run python -m esg.parsing.parse --docs apple_fy2025_epr amazon_fy2025_sr
+uv run python -m esg.parsing.clean --docs apple_fy2025_epr amazon_fy2025_sr
+```
+
 ## Pipeline UI (Airflow)
 
 The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. `make setup` installs Airflow into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
