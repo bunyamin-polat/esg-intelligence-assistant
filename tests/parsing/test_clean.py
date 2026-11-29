@@ -177,6 +177,25 @@ def test_keeps_data_figures_and_every_caption_but_drops_decoration() -> None:
     assert result.dropped["text_chars_in_dropped_pictures"] == len("and Climate")
 
 
+def test_table_box_shrinks_to_the_rows_it_keeps() -> None:
+    result = clean_document(report(), "r")
+    tbl = next(e for e in result.elements if e["type"] == "table")
+    # Docling's box starts at the menu (top 24 pt); the kept rows start at 86 pt.
+    assert tbl["bbox"] == [40.0, 86.0, 400.0, 166.0]
+    assert tbl["boxes"][0]["bbox"] == tbl["bbox"]
+
+
+def test_control_characters_are_removed() -> None:
+    doc = DoclingDocument(name="r")
+    doc.add_page(page_no=1, size=Size(width=W, height=H))
+    doc.add_text(label=DocItemLabel.TEXT, text="Product\x08 Energy", prov=prov(1, 40, 80, 600, 95))
+    table(doc, 1, [cell(0, 0, "Sourcing\x08", 110, 119)])
+    text, tbl = clean_document(doc, "r").elements
+    assert text["text"] == "Product Energy"
+    assert tbl["cells"][0]["text"] == "Sourcing"
+    assert "\x08" not in tbl["text"]
+
+
 def test_markdown_marks_each_page() -> None:
     markdown = to_markdown(clean_document(report(), "r").elements)
     assert markdown.index("<!-- page 2 -->") < markdown.index("## Societal Impact")

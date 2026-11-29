@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -166,6 +167,11 @@ def area_share(doc: DoclingDocument, item: DocItem) -> float:
     return abs((box.r - box.l) * (box.t - box.b)) / (width * height)
 
 
+def clean_text(text: str) -> str:
+    """Drop control characters (the pilot's table of contents holds stray backspaces)."""
+    return "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
+
+
 def text_markdown(item: TextItem) -> str:
     label = item.label.value
     if label == "title":
@@ -213,16 +219,22 @@ class _Cleaner:
                 self.result.dropped[f"label_{item.label.value}"] += 1
         return self.result
 
-    def add(self, item: DocItem, kind: str, text: str, **extra: Any) -> None:
+    def add(
+        self, item: DocItem, kind: str, text: str, bbox: list[float] | None = None, **extra: Any
+    ) -> None:
+        """Append an element; `bbox` replaces the item's box on its first page."""
         self.emitted.add(item.self_ref)
+        where = position(self.doc, item)
+        if bbox is not None:
+            where["bbox"] = where["boxes"][0]["bbox"] = bbox
         self.result.elements.append(
             {
                 "doc_id": self.doc_id,
                 "element_id": item.self_ref,
                 "type": kind,
-                **position(self.doc, item),
+                **where,
                 "section_path": [title for _, title in self.section],
-                "text": text,
+                "text": clean_text(text),
                 **extra,
             }
         )
@@ -258,14 +270,18 @@ class _Cleaner:
             self.close_sections(level)
             self.section.append((level, title))
         grid = table.data.grid
-        rows = [[cell.text for cell in grid[i]] for i in range(len(grid)) if i not in dropped_rows]
+        rows = [
+            [clean_text(cell.text) for cell in grid[i]]
+            for i in range(len(grid))
+            if i not in dropped_rows
+        ]
         cells = [
             {
                 "row": cell.start_row_offset_idx,
                 "col": cell.start_col_offset_idx,
                 "row_span": cell.row_span,
                 "col_span": cell.col_span,
-                "text": cell.text,
+                "text": clean_text(cell.text),
                 "column_header": cell.column_header,
                 "row_header": cell.row_header,
                 "bbox": top_left(cell.bbox, height) if cell.bbox else None,
@@ -273,10 +289,21 @@ class _Cleaner:
             for cell in table.data.table_cells
             if cell.start_row_offset_idx not in dropped_rows
         ]
+        # Without the menu rows the table is smaller than Docling's box: use its cells' extent.
+        boxes = [c["bbox"] for c in cells if c["bbox"]]
+        shrunk = None
+        if dropped_rows and boxes:
+            shrunk = [
+                min(b[0] for b in boxes),
+                min(b[1] for b in boxes),
+                max(b[2] for b in boxes),
+                max(b[3] for b in boxes),
+            ]
         self.add(
             table,
             "table",
             table_markdown(rows),
+            bbox=shrunk,
             title=title,
             n_rows=table.data.num_rows,
             n_cols=table.data.num_cols,
