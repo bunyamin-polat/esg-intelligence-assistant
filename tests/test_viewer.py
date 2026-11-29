@@ -14,15 +14,33 @@ def test_render_page_matches_the_page_size_at_the_given_scale(make_pdf) -> None:
     assert abs(width - 2 * 595.3) <= 2 and abs(height - 2 * 841.9) <= 2
 
 
-def test_draw_boxes_frames_the_box_and_highlights_in_red() -> None:
+def test_draw_highlights_tints_the_box_and_marks_the_selection_in_red() -> None:
     white = Image.new("RGB", (200, 100), "white")
-    plain = viewer.draw_boxes(white, [viewer.Box([20, 20, 60, 40], (22, 163, 74))], scale=1.0)
-    assert plain.getpixel((17, 30)) != (255, 255, 255)  # frame drawn 3 px outside the box
-    assert plain.getpixel((150, 80)) == (255, 255, 255)
-    marked = viewer.draw_boxes(white, [viewer.Box([20, 20, 60, 40], (0, 0, 0), True)], scale=1.0)
-    red, green, blue = marked.getpixel((17, 30))
+    tinted = viewer.draw_highlights(white, [viewer.Box([20, 20, 60, 40], "table")], scale=1.0)
+    red, green, blue = tinted.getpixel((40, 30))
+    assert green > red and green > blue and min(red, blue) > 150  # light, translucent green
+    assert tinted.getpixel((150, 80)) == (255, 255, 255)
+    marked = viewer.draw_highlights(white, [viewer.Box([20, 20, 60, 40], "table", True)], 1.0)
+    red, green, blue = marked.getpixel((17, 30))  # the frame, 3 pt outside the box
     assert red > 150 and green < 120 and blue < 120
-    assert white.getpixel((17, 30)) == (255, 255, 255)  # the input image is left unchanged
+    assert white.getpixel((40, 30)) == (255, 255, 255)  # the input image is left unchanged
+
+
+def test_element_at_picks_the_smallest_box_under_the_point() -> None:
+    figure = {"element_id": "fig", "boxes": [{"page": 3, "bbox": [40, 100, 500, 400]}]}
+    label = {"element_id": "txt", "boxes": [{"page": 3, "bbox": [60, 380, 90, 390]}]}
+    assert viewer.element_at([figure, label], 3, 70, 385)["element_id"] == "txt"
+    assert viewer.element_at([figure, label], 3, 300, 200)["element_id"] == "fig"
+    assert viewer.element_at([figure, label], 3, 700, 500) is None
+    assert viewer.element_at([figure, label], 2, 70, 385) is None  # other page
+
+
+def test_display_text_drops_markdown_marks() -> None:
+    table = {"type": "table", "text": "| a |", "title": None, "section_path": ["Climate"]}
+    assert viewer.display_text(table | {"n_rows": 18, "n_cols": 5}) == "Table: Climate (18 × 5)"
+    assert viewer.display_text({"type": "section_header", "text": "## Water"}) == "Water"
+    assert viewer.display_text({"type": "list_item", "text": "- Solar"}) == "• Solar"
+    assert viewer.display_text({"type": "text", "text": "12,952 t"}) == "12,952 t"
 
 
 def test_table_rows_fill_spanning_cells_and_skip_dropped_rows() -> None:

@@ -1,4 +1,4 @@
-"""Show parsed reports: render a PDF page with boxes, and read the clean stage's outputs.
+"""Show parsed reports: render a PDF page with highlights, and read the clean stage's outputs.
 
 A page is rendered on demand with pypdfium2 (about 10-20 ms per page), so the app never sends
 a whole PDF to the browser. Boxes use the clean stage's convention: PDF points, top-left
@@ -9,6 +9,7 @@ Streamlit app when an entity, KPI or citation is clicked.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,27 +21,30 @@ from esg import paths
 
 CLEAN_DIR = paths.PROCESSED / "clean"
 
-# Outline colour per element type (RGB).
+# Highlighter colour per element type (RGB), drawn translucent over the page.
 TYPE_COLORS: dict[str, tuple[int, int, int]] = {
-    "title": (37, 99, 235),
-    "section_header": (37, 99, 235),
-    "text": (115, 115, 115),
-    "paragraph": (115, 115, 115),
-    "list_item": (13, 148, 136),
-    "table": (22, 163, 74),
-    "caption": (234, 88, 12),
-    "footnote": (234, 88, 12),
-    "figure_text": (147, 51, 234),
-    "figure": (147, 51, 234),
+    "title": (59, 130, 246),
+    "section_header": (59, 130, 246),
+    "text": (250, 204, 21),
+    "paragraph": (250, 204, 21),
+    "list_item": (20, 184, 166),
+    "table": (34, 197, 94),
+    "caption": (249, 115, 22),
+    "footnote": (249, 115, 22),
+    "figure_text": (168, 85, 247),
+    "figure": (168, 85, 247),
 }
+FILL_ALPHA = {"table": 45, "figure": 35}  # large areas lighter, so their text stays readable
+DEFAULT_ALPHA = 80
 HIGHLIGHT = (220, 38, 38)
+PAD = 3.0  # points around an element, for drawing and for clicks
 
 
 @dataclass(frozen=True)
 class Box:
     bbox: list[float]  # PDF points, top-left origin: [left, top, right, bottom]
-    color: tuple[int, int, int]
-    highlight: bool = False
+    kind: str  # element type, picks the colour
+    selected: bool = False
 
 
 def page_count(pdf_path: Path) -> int:
@@ -60,19 +64,53 @@ def render_page(pdf_path: Path, page_no: int, scale: float = 2.0) -> Image.Image
         pdf.close()
 
 
-def draw_boxes(image: Image.Image, boxes: list[Box], scale: float = 2.0) -> Image.Image:
-    """A copy of `image` with the boxes drawn; highlighted boxes get a thick red frame."""
+def draw_highlights(image: Image.Image, boxes: list[Box], scale: float = 2.0) -> Image.Image:
+    """A copy of `image` with each box filled in its translucent type colour, like a
+    highlighter; the selected box gets a red fill and frame. Large areas are drawn first."""
     canvas = image.convert("RGBA")
     overlay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    for box in sorted(boxes, key=lambda b: b.highlight):  # highlights are drawn last
+
+    def area(box: Box) -> float:
+        left, top, right, bottom = box.bbox
+        return (right - left) * (bottom - top)
+
+    for box in sorted(boxes, key=lambda b: (b.selected, -area(b))):
         left, top, right, bottom = (v * scale for v in box.bbox)
-        rect = [left - 3, top - 3, right + 3, bottom + 3]
-        if box.highlight:
-            draw.rectangle(rect, fill=(*HIGHLIGHT, 40), outline=(*HIGHLIGHT, 255), width=5)
+        rect = [left - PAD * scale, top - PAD * scale, right + PAD * scale, bottom + PAD * scale]
+        if box.selected:
+            draw.rectangle(rect, fill=(*HIGHLIGHT, 60), outline=(*HIGHLIGHT, 255), width=3)
         else:
-            draw.rectangle(rect, outline=(*box.color, 200), width=2)
+            color = TYPE_COLORS.get(box.kind, (128, 128, 128))
+            draw.rectangle(rect, fill=(*color, FILL_ALPHA.get(box.kind, DEFAULT_ALPHA)))
     return Image.alpha_composite(canvas, overlay).convert("RGB")
+
+
+def element_at(items: list[dict[str, Any]], page_no: int, x: float, y: float) -> dict | None:
+    """The smallest element (or figure) whose box on `page_no` contains the point, in PDF
+    points, top-left origin. The smallest wins, so a text inside a figure beats the figure."""
+    hits = []
+    for item in items:
+        for box in item.get("boxes", []):
+            left, top, right, bottom = box["bbox"]
+            if box["page"] == page_no and (
+                left - PAD <= x <= right + PAD and top - PAD <= y <= bottom + PAD
+            ):
+                hits.append(((right - left) * (bottom - top), item))
+    return min(hits, key=lambda hit: hit[0])[1] if hits else None
+
+
+def display_text(element: dict[str, Any]) -> str:
+    """Element text for people: no Markdown marks, and a table as its name and size."""
+    kind, text = element["type"], element["text"]
+    if kind == "table":
+        name = element.get("title") or " › ".join(element["section_path"][-1:]) or "Table"
+        return f"Table: {name} ({element['n_rows']} × {element['n_cols']})"
+    if kind in ("title", "section_header"):
+        return text.lstrip("#").strip()
+    if kind == "list_item":
+        return re.sub(r"^[-*•]\s+", "• ", text)
+    return text
 
 
 def available_docs(clean_dir: Path = CLEAN_DIR) -> list[str]:
