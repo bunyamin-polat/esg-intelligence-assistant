@@ -23,9 +23,13 @@ LABELS = {
     "caption": "Caption",
     "footnote": "Footnote",
     "figure_text": "Text in figure",
+    "picture_text": "Text on photo",
     "figure": "Figure",
 }
-LEGEND = "🟨 text · 🟦 headings · 🟩 tables · 🟧 captions and footnotes · 🟪 figures · 🟥 selected"
+LEGEND = (
+    "🟨 text · 🟦 headings · 🟩 tables · 🟧 captions and footnotes · "
+    "🟪 figures and text on photos · 🟥 selected"
+)
 
 st.set_page_config(page_title="Report Inspector", layout="wide")
 

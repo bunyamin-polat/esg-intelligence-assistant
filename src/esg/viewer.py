@@ -32,6 +32,7 @@ TYPE_COLORS: dict[str, tuple[int, int, int]] = {
     "caption": (249, 115, 22),
     "footnote": (249, 115, 22),
     "figure_text": (168, 85, 247),
+    "picture_text": (168, 85, 247),
     "figure": (168, 85, 247),
 }
 FILL_ALPHA = {"table": 45, "figure": 35}  # large areas lighter, so their text stays readable

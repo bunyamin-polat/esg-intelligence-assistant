@@ -177,6 +177,35 @@ def test_keeps_data_figures_and_every_caption_but_drops_decoration() -> None:
     assert result.dropped["text_chars_in_dropped_pictures"] == len("and Climate")
 
 
+def test_keeps_text_set_on_a_large_photo_but_not_on_logos_or_small_pictures() -> None:
+    doc = DoclingDocument(name="r")
+    doc.add_page(page_no=1, size=Size(width=W, height=H))
+    photo = doc.add_picture(prov=prov(1, 40, 100, 600, 400))  # 27 % of the page
+    classify(photo, "full_page_image")
+    callout = "38% decrease in carbon intensity since 2019"
+    doc.add_text(
+        label=DocItemLabel.TEXT, text=callout, prov=prov(1, 60, 120, 400, 135), parent=photo
+    )
+    logo = doc.add_picture(prov=prov(1, 700, 100, 900, 300))  # large, but a logo
+    classify(logo, "logo")
+    doc.add_text(
+        label=DocItemLabel.TEXT, text="NVIDIA", prov=prov(1, 720, 150, 800, 170), parent=logo
+    )
+    small = doc.add_picture(prov=prov(1, 700, 400, 740, 430))  # 0.2 % of the page
+    classify(small, "photograph")
+    doc.add_text(
+        label=DocItemLabel.TEXT, text="Water", prov=prov(1, 705, 405, 735, 425), parent=small
+    )
+
+    result = clean_document(doc, "r")
+    [kept] = result.elements
+    assert (kept["type"], kept["text"], kept["page"]) == ("picture_text", callout, 1)
+    assert (kept["picture_id"], kept["picture_class"]) == (photo.self_ref, "full_page_image")
+    assert result.figures == []
+    assert result.dropped["picture_full_page_image"] == 1
+    assert result.dropped["text_chars_in_dropped_pictures"] == len("NVIDIA") + len("Water")
+
+
 def test_symbol_font_glyphs_are_removed() -> None:
     bullet, logo = chr(0xF0A7), chr(0xF8FF)  # a Wingdings bullet and the Apple logo
     doc = DoclingDocument(name="r")
