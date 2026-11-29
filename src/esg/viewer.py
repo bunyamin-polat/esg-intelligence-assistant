@@ -108,8 +108,8 @@ def display_text(element: dict[str, Any]) -> str:
         return f"Table: {name} ({element['n_rows']} × {element['n_cols']})"
     if kind in ("title", "section_header"):
         return text.lstrip("#").strip()
-    if kind == "list_item":
-        return re.sub(r"^[-*•]\s+", "• ", text)
+    if kind == "list_item":  # the type column already says it is a list item
+        return re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", text)
     return text
 
 

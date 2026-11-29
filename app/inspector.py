@@ -101,11 +101,14 @@ with st.sidebar:
     shown = st.multiselect(
         "Show",
         kinds,
-        default=[k for k in kinds if k != "footnote"],
+        default=[k for k in kinds if k in ("table", "figure")],
         format_func=lambda k: LABELS.get(k, k),
     )
     st.caption(LEGEND)
-    st.caption("Click on the page to select what is under the pointer.")
+    st.caption(
+        "Text, headings and the rest are kept for search and Q&A; add them here to inspect "
+        "them. Click on the page to select what is under the pointer."
+    )
 
 elements = [item for item in items if item["type"] != "figure"]
 cols = st.columns(4)
@@ -148,18 +151,7 @@ with page_tab:
             viewer.draw_highlights(image, boxes, SCALE), key=click_key, width="stretch"
         )
     with right:
-        st.subheader(f"Page {page} · {len(visible)} items")
-        st.dataframe(
-            [
-                {"type": LABELS.get(i["type"], i["type"]), "text": viewer.display_text(i)[:160]}
-                for i in visible
-            ],
-            on_select="rerun",
-            selection_mode="single-row",
-            hide_index=True,
-            width="stretch",
-            key=rows_key,
-        )
+        st.subheader(f"Page {page}")
         if selected:
             st.markdown(f"**{LABELS.get(selected['type'], selected['type'])}**")
             if selected["section_path"]:
@@ -173,6 +165,20 @@ with page_tab:
                 st.write(" · ".join(texts) or "(no text inside)")
             else:
                 st.write(viewer.display_text(selected))
+        else:
+            st.caption("Click a highlighted table or figure on the page to see its content.")
+        with st.expander(f"Developer view: {len(visible)} shown elements on this page"):
+            st.dataframe(
+                [
+                    {"type": LABELS.get(i["type"], i["type"]), "text": viewer.display_text(i)[:160]}
+                    for i in visible
+                ],
+                on_select="rerun",
+                selection_mode="single-row",
+                hide_index=True,
+                width="stretch",
+                key=rows_key,
+            )
 
 with tables_tab:
     for i, table in enumerate(e for e in elements if e["type"] == "table"):

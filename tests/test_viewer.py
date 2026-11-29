@@ -39,7 +39,8 @@ def test_display_text_drops_markdown_marks() -> None:
     table = {"type": "table", "text": "| a |", "title": None, "section_path": ["Climate"]}
     assert viewer.display_text(table | {"n_rows": 18, "n_cols": 5}) == "Table: Climate (18 × 5)"
     assert viewer.display_text({"type": "section_header", "text": "## Water"}) == "Water"
-    assert viewer.display_text({"type": "list_item", "text": "- Solar"}) == "• Solar"
+    assert viewer.display_text({"type": "list_item", "text": "- Solar"}) == "Solar"
+    assert viewer.display_text({"type": "list_item", "text": "2. Wind"}) == "Wind"
     assert viewer.display_text({"type": "text", "text": "12,952 t"}) == "12,952 t"
 
 
