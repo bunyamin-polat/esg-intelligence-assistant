@@ -1,6 +1,7 @@
 """Stage `parse`: convert each active PDF with Docling -> data/processed/docling/.
 
-For every doc_id in params.yaml `active_docs` the stage writes three files:
+For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage writes three
+files:
 
 - `<doc_id>.json`: the lossless DoclingDocument (text, tables with their cells, pictures with
   their predicted class, page numbers and bounding boxes)
@@ -14,6 +15,7 @@ from the same PDF (sha256) with the same Docling version and options.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import resource
@@ -189,17 +191,32 @@ def active_docs(params: Path = paths.PARAMS) -> list[str]:
     return yaml.safe_load(params.read_text(encoding="utf-8")).get("active_docs", [])
 
 
+def select_docs(argv: list[str] | None = None, params: Path = paths.PARAMS) -> list[str]:
+    """The doc_ids given with `--docs`, else params.yaml `active_docs`."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--docs", nargs="+", metavar="DOC_ID", help="run these reports instead of active_docs"
+    )
+    docs = parser.parse_args(argv).docs
+    if not docs:
+        return active_docs(params)
+    unknown = sorted(set(docs) - {report.doc_id for report in load_manifest()})
+    if unknown:
+        parser.error(f"not in data/manifest.csv: {', '.join(unknown)}")
+    return docs
+
+
 def registry_sha256(registry: Path = paths.REGISTRY) -> dict[str, str]:
     with registry.open(newline="", encoding="utf-8") as f:
         return {row["doc_id"]: row["sha256"] for row in csv.DictReader(f)}
 
 
-def main(out_dir: Path = OUT_DIR) -> int:
+def main(argv: list[str] | None = None, out_dir: Path = OUT_DIR) -> int:
     reports = {report.doc_id: report for report in load_manifest()}
     sha256 = registry_sha256()
     docling_version = version("docling")
     converter = None
-    for doc_id in active_docs():
+    for doc_id in select_docs(argv):
         if is_up_to_date(Outputs.for_doc(doc_id, out_dir), sha256[doc_id], docling_version):
             print(f"{doc_id}: up to date, skipped")
             continue

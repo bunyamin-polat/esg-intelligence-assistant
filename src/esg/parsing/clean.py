@@ -1,6 +1,7 @@
 """Stage `clean`: keep the content of each parsed report, with its original position.
 
-Reads data/processed/docling/<doc_id>.json and writes three files to data/processed/clean/:
+Reads data/processed/docling/<doc_id>.json for every doc_id in params.yaml `active_docs` (or
+given with `--docs`) and writes three files to data/processed/clean/:
 
 - `<doc_id>.jsonl`: one element per line in reading order (headings, paragraphs, list items,
   footnotes, captions, tables, text inside data figures), each with its original PDF page,
@@ -38,7 +39,7 @@ from docling_core.types.doc import (
 
 from esg import paths
 from esg.parsing.parse import OUT_DIR as DOCLING_DIR
-from esg.parsing.parse import active_docs, write_atomic
+from esg.parsing.parse import select_docs, write_atomic
 
 OUT_DIR = paths.PROCESSED / "clean"
 
@@ -392,8 +393,10 @@ def write_outputs(result: Result, doc_id: str, out_dir: Path = OUT_DIR) -> None:
     write_atomic(out_dir / f"{doc_id}.md", to_markdown(result.elements))
 
 
-def main(docling_dir: Path = DOCLING_DIR, out_dir: Path = OUT_DIR) -> int:
-    for doc_id in active_docs():
+def main(
+    argv: list[str] | None = None, docling_dir: Path = DOCLING_DIR, out_dir: Path = OUT_DIR
+) -> int:
+    for doc_id in select_docs(argv):
         doc = DoclingDocument.load_from_json(docling_dir / f"{doc_id}.json")
         result = clean_document(doc, doc_id)
         write_outputs(result, doc_id, out_dir)

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from docling_core.types.doc import (
     BoundingBox,
     ContentLayer,
@@ -13,7 +14,14 @@ from docling_core.types.doc import (
     Size,
 )
 
-from esg.parsing.parse import OPTIONS, Outputs, is_up_to_date, summarize, write_outputs
+from esg.parsing.parse import (
+    OPTIONS,
+    Outputs,
+    is_up_to_date,
+    select_docs,
+    summarize,
+    write_outputs,
+)
 
 SHA = "a" * 64
 
@@ -91,3 +99,13 @@ def test_is_up_to_date_false_when_an_output_is_missing(tmp_path: Path) -> None:
     outputs = write(tmp_path)
     outputs.json.unlink()
     assert not is_up_to_date(outputs, SHA, "2.150.1")
+
+
+def test_select_docs_defaults_to_active_docs_and_checks_given_ids(tmp_path: Path) -> None:
+    params = tmp_path / "params.yaml"
+    params.write_text("active_docs:\n  - nvidia_fy2025_sr\n", encoding="utf-8")
+    assert select_docs([], params) == ["nvidia_fy2025_sr"]
+    given = ["apple_fy2025_epr", "amazon_fy2025_sr"]
+    assert select_docs(["--docs", *given], params) == given
+    with pytest.raises(SystemExit):
+        select_docs(["--docs", "apple_fy2099_epr"], params)
