@@ -196,6 +196,27 @@ def test_control_characters_are_removed() -> None:
     assert "\x08" not in tbl["text"]
 
 
+def test_bullet_glyphs_and_mark_spacing_are_cleaned() -> None:
+    doc = DoclingDocument(name="r")
+    doc.add_page(page_no=1, size=Size(width=W, height=H))
+    doc.add_list_item(
+        text="> BrainStorm uses NVIDIA BioNeMo",
+        prov=prov(1, 40, 80, 600, 95),
+        parent=doc.add_list_group(),
+    )
+    doc.add_text(
+        label=DocItemLabel.TEXT, text="the NVIDIA DRIVE ™ stack", prov=prov(1, 40, 100, 600, 115)
+    )
+    doc.add_text(
+        label=DocItemLabel.FOOTNOTE, text="* Improvement varies", prov=prov(1, 40, 120, 600, 135)
+    )
+    assert [e["text"] for e in clean_document(doc, "r").elements] == [
+        "- BrainStorm uses NVIDIA BioNeMo",
+        "the NVIDIA DRIVE™ stack",
+        "* Improvement varies",  # a footnote's asterisk is its marker, so it stays
+    ]
+
+
 def test_markdown_marks_each_page() -> None:
     markdown = to_markdown(clean_document(report(), "r").elements)
     assert markdown.index("<!-- page 2 -->") < markdown.index("## Societal Impact")

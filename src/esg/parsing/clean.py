@@ -18,6 +18,7 @@ because a signature's caption holds the CEO's name and title. Pages are never re
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unicodedata
 from collections import Counter, defaultdict
@@ -168,8 +169,17 @@ def area_share(doc: DoclingDocument, item: DocItem) -> float:
 
 
 def clean_text(text: str) -> str:
-    """Drop control characters (the pilot's table of contents holds stray backspaces)."""
-    return "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
+    """Drop control characters (the pilot's table of contents holds stray backspaces) and the
+    space PDFs leave before a superscript mark ("NVIDIA DRIVE ™" -> "NVIDIA DRIVE™")."""
+    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch) != "Cc")
+    return re.sub(r"\s+([™®©])", r"\1", text)
+
+
+# Bullet glyphs that reports set as text (the pilot uses ">"). An asterisk is not among them:
+# at the start of a footnote it is the footnote's marker.
+BULLETS = "•▪►»◦·○■□➢➤✓>–—"
+LEADING_BULLET = re.compile(rf"^[{re.escape(BULLETS)}]\s+")
+LIST_BULLET = re.compile(rf"^[{re.escape(BULLETS)}*-]\s+")
 
 
 def text_markdown(item: TextItem) -> str:
@@ -178,9 +188,11 @@ def text_markdown(item: TextItem) -> str:
         return f"# {item.text}"
     if label == "section_header":
         return f"{'#' * min(getattr(item, 'level', 1) + 1, 6)} {item.text}"
-    if label == "list_item":
-        return f"{getattr(item, 'marker', '') or '-'} {item.text}"
-    return item.text
+    if label == "list_item":  # one Markdown marker; the report's own bullet glyph is dropped
+        marker = getattr(item, "marker", "") or ""
+        prefix = marker if marker[:1].isdigit() else "-"
+        return f"{prefix} {LIST_BULLET.sub('', item.text)}"
+    return LEADING_BULLET.sub("", item.text)
 
 
 class _Cleaner:
