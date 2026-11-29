@@ -7,8 +7,11 @@ dependencies = [
     "docling-core>=2.108.0",
     "httpx>=0.29.0",
     "mlflow>=3.18.0",
+    "pillow>=13.0.0",
     "pypdf>=7.2.0",
+    "pypdfium2>=5.15.2",
     "pyyaml>=6.0.4",
+    "streamlit>=1.67.0",
 ]
 
 [build-system]
