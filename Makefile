@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data inspector airflow airflow-stop mlflow
+.PHONY: help setup lint format test check pipeline validate-data eval-kpi inspector airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -30,6 +30,9 @@ pipeline:  ## Run the stages in configs/pipeline.yaml in order, without Airflow
 
 validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are listed)
 	uv run python -m esg.ingestion.validate
+
+eval-kpi:  ## Score KPI extraction against eval/kpi/ (rules baseline) and log it to MLflow
+	uv run python -m esg.eval.kpi
 
 # --- App --------------------------------------------------------------------
 inspector:  ## Report Inspector on http://localhost:8501: parsed pages, boxes, tables
