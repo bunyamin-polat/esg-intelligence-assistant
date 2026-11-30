@@ -1,0 +1,77 @@
+from dataclasses import replace
+
+import pytest
+
+from esg.eval.kpi import Gold, load_gold, score
+from esg.extraction.records import Observation
+from esg.extraction.schema import load_schema
+
+GOLD = Gold(
+    doc_id="r",
+    status="draft",
+    facts={("scope1", 2025): 12952.0, ("scope1", 2024): 11896.0, ("scope3", 2025): 6912577.0},
+    labels={
+        ("scope1", 2025): (29, "Scope 1"),
+        ("scope1", 2024): (29, "Scope 1"),
+        ("scope3", 2025): (29, "Scope 3"),
+    },
+)
+
+
+def obs(metric: str, year: int, value: float, unit: str | None = "MT CO2e", **kw) -> Observation:
+    fields = dict(
+        doc_id="r",
+        metric=metric,
+        fiscal_year=year,
+        value=value,
+        unit=unit,
+        value_std=None if unit is None else value,
+        page=29,
+        element_id="#/tables/1",
+        row=3,
+        col=1,
+        bbox=None,
+        cell_text=f"{value:,.0f}",
+        label=metric,
+        method="test",
+    )
+    return Observation(**(fields | kw))
+
+
+def test_counts_each_kind_of_result_once_per_fact() -> None:
+    correct = obs("scope1", 2025, 12952)
+    predicted = [
+        correct,
+        replace(correct, page=31, row=9),  # the same fact in a second table: counted once
+        obs("scope1", 2024, 11000),  # wrong value
+        obs("scope3", 2025, 6912577, unit=None),  # no unit, so no standard value
+        obs("scope2_market", 2025, 0),  # not in gold
+    ]
+    result = score(predicted, GOLD)
+    assert (result.correct, result.wrong_value, result.no_unit, result.extra) == (1, 1, 1, 1)
+    assert result.missing == 2  # scope1 2024 (wrong) and scope3 2025 (no unit) not found
+    assert result.n_predicted == 4
+    assert result.precision == pytest.approx(1 / 4)
+    assert result.recall == pytest.approx(1 / 3)
+    assert result.f1 == pytest.approx(2 * (1 / 4) * (1 / 3) / (1 / 4 + 1 / 3))
+    assert result.ungrounded == 0
+    assert {row["status"] for row in result.rows} == {
+        "correct",
+        "wrong_value",
+        "no_unit",
+        "extra",
+        "missing",
+    }
+
+
+def test_a_value_the_cited_cell_does_not_hold_is_ungrounded() -> None:
+    made_up = obs("scope1", 2025, 12952, cell_text="11,896")
+    assert score([made_up], GOLD).ungrounded == 1
+
+
+def test_loads_the_pilot_gold_in_standard_units() -> None:
+    gold = load_gold("nvidia_fy2025_sr", load_schema())
+    assert len(gold.facts) == 66
+    assert gold.facts[("scope1", 2025)] == 12952
+    assert gold.facts[("water_withdrawal", 2025)] == 409814
+    assert gold.labels[("scope1", 2025)] == (29, "Scope 1")
