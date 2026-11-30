@@ -69,9 +69,17 @@ def test_a_value_the_cited_cell_does_not_hold_is_ungrounded() -> None:
     assert score([made_up], GOLD).ungrounded == 1
 
 
+def test_predictions_outside_the_gold_pages_are_not_scored() -> None:
+    gold = replace(GOLD, pages=frozenset({29}))
+    result = score([obs("scope1", 2025, 12952), obs("scope2_market", 2025, 0, page=91)], gold)
+    assert (result.correct, result.extra, result.out_of_scope) == (1, 0, 1)
+
+
 def test_loads_the_pilot_gold_in_standard_units() -> None:
     gold = load_gold("nvidia_fy2025_sr", load_schema())
     assert len(gold.facts) == 66
     assert gold.facts[("scope1", 2025)] == 12952
     assert gold.facts[("water_withdrawal", 2025)] == 409814
     assert gold.labels[("scope1", 2025)] == (29, "Scope 1")
+    assert gold.pages is None  # the pilot gold covers every data table
+    assert load_gold("alphabet_fy2025_er", load_schema()).pages == {90}

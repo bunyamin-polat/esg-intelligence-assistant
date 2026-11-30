@@ -12,6 +12,7 @@ two tables counts once.
   standard value), extra (metric and year not in gold), missing (gold fact not found)
 - ungrounded: predicted values that the cited cell does not hold; zero for the rules by
   construction, the measure that matters once an LLM writes values
+- out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored
 
 Every run is logged to MLflow (experiment `kpi-extraction`) with a fact-by-fact comparison.
 """
@@ -49,6 +50,7 @@ class Gold:
     status: str
     facts: dict[tuple[str, int], float]  # (metric, fiscal year) -> value in the standard unit
     labels: dict[tuple[str, int], tuple[int, str]]  # -> page and row label, for the report
+    pages: frozenset[int] | None = None  # pages the gold set covers; None: the whole report
 
 
 def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
@@ -58,7 +60,8 @@ def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
         key = (obs["metric"], obs["fiscal_year"])
         facts[key] = schema.to_standard(obs["value"], obs["unit"], obs["metric"])
         labels[key] = (obs["page"], obs["label"])
-    return Gold(doc_id, raw["status"], facts, labels)
+    pages = frozenset(raw["pages"]) if raw.get("pages") else None
+    return Gold(doc_id, raw["status"], facts, labels, pages)
 
 
 @dataclass
@@ -70,6 +73,7 @@ class Score:
     extra: int = 0
     missing: int = 0
     ungrounded: int = 0
+    out_of_scope: int = 0  # predictions on pages the gold set does not cover, not scored
     rows: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -91,7 +95,7 @@ class Score:
 
     def metrics(self) -> dict[str, float]:
         names = ["precision", "recall", "f1", "n_gold", "n_predicted", "correct", "wrong_value"]
-        names += ["no_unit", "extra", "missing", "ungrounded"]
+        names += ["no_unit", "extra", "missing", "ungrounded", "out_of_scope"]
         return {name: float(getattr(self, name)) for name in names}
 
 
@@ -103,6 +107,9 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
     result = Score(n_gold=len(gold.facts))
     facts: dict[tuple[str, int, float | None], Observation] = {}
     for obs in predicted:
+        if gold.pages is not None and obs.page not in gold.pages:
+            result.out_of_scope += 1
+            continue
         facts.setdefault((obs.metric, obs.fiscal_year, obs.value_std), obs)
     found: set[tuple[str, int]] = set()
     for (metric, year, value), obs in facts.items():
@@ -177,7 +184,8 @@ def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
         f"  precision {result.precision:.3f} · recall {result.recall:.3f} · F1 {result.f1:.3f}",
         f"  gold {result.n_gold} · predicted {result.n_predicted} · correct {result.correct}"
         f" · wrong value {result.wrong_value} · no unit {result.no_unit}"
-        f" · extra {result.extra} · missing {result.missing} · ungrounded {result.ungrounded}",
+        f" · extra {result.extra} · missing {result.missing} · ungrounded {result.ungrounded}"
+        f" · out of scope {result.out_of_scope}",
     ]
     for row in result.rows:
         if row["status"] != "correct":
