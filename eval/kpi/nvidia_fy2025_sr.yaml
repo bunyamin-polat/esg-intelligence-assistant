@@ -60,6 +60,14 @@ observations:
   - {metric: scope3_cat8, fiscal_year: 2024, value: 45931, unit: MT CO2e, page: 29, label: "Category 8: Upstream leased assets"}
   - {metric: scope3_cat8, fiscal_year: 2023, value: 32952, unit: MT CO2e, page: 29, label: "Category 8: Upstream leased assets"}
 
+  # Page 30, intensity rows with the unit in the label
+  - {metric: ghg_intensity_revenue, fiscal_year: 2025, value: 0.1, unit: mtCO2e/$M revenue, page: 30, label: GHG emissions intensity (Scope 1 and 2 mtCO2e/$M revenue)}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2024, value: 0.9, unit: mtCO2e/$M revenue, page: 30, label: GHG emissions intensity (Scope 1 and 2 mtCO2e/$M revenue)}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2023, value: 2.6, unit: mtCO2e/$M revenue, page: 30, label: GHG emissions intensity (Scope 1 and 2 mtCO2e/$M revenue)}
+  - {metric: energy_intensity_revenue, fiscal_year: 2025, value: 6.3, unit: MWh/$M revenue, page: 30, label: Energy intensity (Energy used MWh/$M revenue)}
+  - {metric: energy_intensity_revenue, fiscal_year: 2024, value: 9.8, unit: MWh/$M revenue, page: 30, label: Energy intensity (Energy used MWh/$M revenue)}
+  - {metric: energy_intensity_revenue, fiscal_year: 2023, value: 17.9, unit: MWh/$M revenue, page: 30, label: Energy intensity (Energy used MWh/$M revenue)}
+
   # Page 30, group row "Energy (MWh)"
   - {metric: energy_consumption, fiscal_year: 2025, value: 821200, unit: MWh, page: 30, label: Energy used}
   - {metric: energy_consumption, fiscal_year: 2024, value: 598254, unit: MWh, page: 30, label: Energy used}
@@ -83,3 +91,6 @@ observations:
   - {metric: water_consumption, fiscal_year: 2025, value: 141772, unit: m³, page: 32, label: Water consumption}
   - {metric: water_consumption, fiscal_year: 2024, value: 134219, unit: m³, page: 32, label: Water consumption}
   - {metric: water_consumption, fiscal_year: 2023, value: 197849, unit: m³, page: 32, label: Water consumption}
+  - {metric: water_discharge, fiscal_year: 2025, value: 268043, unit: m³, page: 32, label: Water discharge}
+  - {metric: water_discharge, fiscal_year: 2024, value: 248417, unit: m³, page: 32, label: Water discharge}
+  - {metric: water_discharge, fiscal_year: 2023, value: 178807, unit: m³, page: 32, label: Water discharge}
