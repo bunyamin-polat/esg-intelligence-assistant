@@ -1,0 +1,85 @@
+# Gold KPI observations for nvidia_fy2025_sr: every value of a schema metric
+# (configs/kpi_schema.yaml) in the report's data tables, as reported.
+#
+# Drafted from the PDF text layer of pages 29-32, independently of any extractor, then checked
+# by hand against the PDF. Set `status: verified` once every row is checked.
+#
+# value     the number as written, without thousands separators and footnote markers
+# unit      as written in the table (the row label, the column header or the group row)
+# label     the row label as written, to find the row in the PDF
+# footnote  key into `footnotes`, when the value or its row carries a footnote marker
+doc_id: nvidia_fy2025_sr
+status: draft
+
+footnotes:
+  "1": >-
+    In accordance with the GHG Protocol, we report biogenic emissions separately from Scope 1
+    emissions. NVIDIA FY25 biogenic emissions were 26 mt CO2e. FY25 biogenic emissions are not
+    subject to assurance.
+  "2": Waste is reported for our Santa Clara, CA headquarters location.
+
+observations:
+  # Page 29, group row "GHG Emissions (MT CO2e)"
+  - {metric: scope1, fiscal_year: 2025, value: 12952, unit: MT CO2e, page: 29, label: Scope 1, footnote: "1"}
+  - {metric: scope1, fiscal_year: 2024, value: 11896, unit: MT CO2e, page: 29, label: Scope 1}
+  - {metric: scope1, fiscal_year: 2023, value: 9672, unit: MT CO2e, page: 29, label: Scope 1}
+  - {metric: scope2_market, fiscal_year: 2025, value: 0, unit: MT CO2e, page: 29, label: "Scope 2, market-based"}
+  - {metric: scope2_market, fiscal_year: 2024, value: 40555, unit: MT CO2e, page: 29, label: "Scope 2, market-based"}
+  - {metric: scope2_market, fiscal_year: 2023, value: 60671, unit: MT CO2e, page: 29, label: "Scope 2, market-based"}
+  - {metric: scope1_2_market, fiscal_year: 2025, value: 12952, unit: MT CO2e, page: 29, label: "Scope 1 and 2, market-based"}
+  - {metric: scope1_2_market, fiscal_year: 2024, value: 52451, unit: MT CO2e, page: 29, label: "Scope 1 and 2, market-based"}
+  - {metric: scope1_2_market, fiscal_year: 2023, value: 70343, unit: MT CO2e, page: 29, label: "Scope 1 and 2, market-based"}
+  - {metric: scope2_location, fiscal_year: 2025, value: 228378, unit: MT CO2e, page: 29, label: "Scope 2, location-based"}
+  - {metric: scope2_location, fiscal_year: 2024, value: 178087, unit: MT CO2e, page: 29, label: "Scope 2, location-based"}
+  - {metric: scope2_location, fiscal_year: 2023, value: 142909, unit: MT CO2e, page: 29, label: "Scope 2, location-based"}
+  - {metric: scope3, fiscal_year: 2025, value: 6912577, unit: MT CO2e, page: 29, label: Scope 3}
+  - {metric: scope3, fiscal_year: 2024, value: 3638432, unit: MT CO2e, page: 29, label: Scope 3}
+  - {metric: scope3, fiscal_year: 2023, value: 3514763, unit: MT CO2e, page: 29, label: Scope 3}
+  - {metric: scope3_cat1, fiscal_year: 2025, value: 6036105, unit: MT CO2e, page: 29, label: "Category 1: Purchased goods and services"}
+  - {metric: scope3_cat1, fiscal_year: 2024, value: 3216144, unit: MT CO2e, page: 29, label: "Category 1: Purchased goods and services"}
+  - {metric: scope3_cat1, fiscal_year: 2023, value: 2975189, unit: MT CO2e, page: 29, label: "Category 1: Purchased goods and services"}
+  - {metric: scope3_cat2, fiscal_year: 2025, value: 570175, unit: MT CO2e, page: 29, label: "Category 2: Capital goods"}
+  - {metric: scope3_cat2, fiscal_year: 2024, value: 200483, unit: MT CO2e, page: 29, label: "Category 2: Capital goods"}
+  - {metric: scope3_cat2, fiscal_year: 2023, value: 353280, unit: MT CO2e, page: 29, label: "Category 2: Capital goods"}
+  - {metric: scope3_cat3, fiscal_year: 2025, value: 75035, unit: MT CO2e, page: 29, label: "Category 3: Fuel-and energy-related activities"}
+  - {metric: scope3_cat3, fiscal_year: 2024, value: 61590, unit: MT CO2e, page: 29, label: "Category 3: Fuel-and energy-related activities"}
+  - {metric: scope3_cat3, fiscal_year: 2023, value: 67805, unit: MT CO2e, page: 29, label: "Category 3: Fuel-and energy-related activities"}
+  - {metric: scope3_cat4, fiscal_year: 2025, value: 78199, unit: MT CO2e, page: 29, label: "Category 4: Upstream transportation and distribution"}
+  - {metric: scope3_cat4, fiscal_year: 2024, value: 72562, unit: MT CO2e, page: 29, label: "Category 4: Upstream transportation and distribution"}
+  - {metric: scope3_cat4, fiscal_year: 2023, value: 60572, unit: MT CO2e, page: 29, label: "Category 4: Upstream transportation and distribution"}
+  - {metric: scope3_cat5, fiscal_year: 2025, value: 1416, unit: MT CO2e, page: 29, label: "Category 5: Waste generated in operations"}
+  - {metric: scope3_cat5, fiscal_year: 2024, value: 1571, unit: MT CO2e, page: 29, label: "Category 5: Waste generated in operations"}
+  - {metric: scope3_cat5, fiscal_year: 2023, value: 1342, unit: MT CO2e, page: 29, label: "Category 5: Waste generated in operations"}
+  - {metric: scope3_cat6, fiscal_year: 2025, value: 36032, unit: MT CO2e, page: 29, label: "Category 6: Business travel"}
+  - {metric: scope3_cat6, fiscal_year: 2024, value: 17132, unit: MT CO2e, page: 29, label: "Category 6: Business travel"}
+  - {metric: scope3_cat6, fiscal_year: 2023, value: 8633, unit: MT CO2e, page: 29, label: "Category 6: Business travel"}
+  - {metric: scope3_cat7, fiscal_year: 2025, value: 45255, unit: MT CO2e, page: 29, label: "Category 7: Employee commuting"}
+  - {metric: scope3_cat7, fiscal_year: 2024, value: 23019, unit: MT CO2e, page: 29, label: "Category 7: Employee commuting"}
+  - {metric: scope3_cat7, fiscal_year: 2023, value: 14990, unit: MT CO2e, page: 29, label: "Category 7: Employee commuting"}
+  - {metric: scope3_cat8, fiscal_year: 2025, value: 70360, unit: MT CO2e, page: 29, label: "Category 8: Upstream leased assets"}
+  - {metric: scope3_cat8, fiscal_year: 2024, value: 45931, unit: MT CO2e, page: 29, label: "Category 8: Upstream leased assets"}
+  - {metric: scope3_cat8, fiscal_year: 2023, value: 32952, unit: MT CO2e, page: 29, label: "Category 8: Upstream leased assets"}
+
+  # Page 30, group row "Energy (MWh)"
+  - {metric: energy_consumption, fiscal_year: 2025, value: 821200, unit: MWh, page: 30, label: Energy used}
+  - {metric: energy_consumption, fiscal_year: 2024, value: 598254, unit: MWh, page: 30, label: Energy used}
+  - {metric: energy_consumption, fiscal_year: 2023, value: 482147, unit: MWh, page: 30, label: Energy used}
+  - {metric: renewable_electricity_share, fiscal_year: 2025, value: 100, unit: "%", page: 30, label: Renewable electricity percentage (%)}
+  - {metric: renewable_electricity_share, fiscal_year: 2024, value: 76, unit: "%", page: 30, label: Renewable electricity percentage (%)}
+  - {metric: renewable_electricity_share, fiscal_year: 2023, value: 44, unit: "%", page: 30, label: Renewable electricity percentage (%)}
+
+  # Page 31, group row "Waste (metric tons)" with footnote 2
+  - {metric: waste_generated, fiscal_year: 2025, value: 3299, unit: metric tons, page: 31, label: Waste generated, footnote: "2"}
+  - {metric: waste_generated, fiscal_year: 2024, value: 2346, unit: metric tons, page: 31, label: Waste generated, footnote: "2"}
+  - {metric: waste_generated, fiscal_year: 2023, value: 1856, unit: metric tons, page: 31, label: Waste generated, footnote: "2"}
+  - {metric: waste_diversion_rate, fiscal_year: 2025, value: 84, unit: "%", page: 31, label: Landfill diversion rate (%), footnote: "2"}
+  - {metric: waste_diversion_rate, fiscal_year: 2024, value: 71, unit: "%", page: 31, label: Landfill diversion rate (%), footnote: "2"}
+  - {metric: waste_diversion_rate, fiscal_year: 2023, value: 58, unit: "%", page: 31, label: Landfill diversion rate (%), footnote: "2"}
+
+  # Page 32, group row "Water (m³)"
+  - {metric: water_withdrawal, fiscal_year: 2025, value: 409814, unit: m³, page: 32, label: Water withdrawal}
+  - {metric: water_withdrawal, fiscal_year: 2024, value: 382636, unit: m³, page: 32, label: Water withdrawal}
+  - {metric: water_withdrawal, fiscal_year: 2023, value: 376656, unit: m³, page: 32, label: Water withdrawal}
+  - {metric: water_consumption, fiscal_year: 2025, value: 141772, unit: m³, page: 32, label: Water consumption}
+  - {metric: water_consumption, fiscal_year: 2024, value: 134219, unit: m³, page: 32, label: Water consumption}
+  - {metric: water_consumption, fiscal_year: 2023, value: 197849, unit: m³, page: 32, label: Water consumption}
