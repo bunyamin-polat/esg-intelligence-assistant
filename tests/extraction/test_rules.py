@@ -1,0 +1,97 @@
+import pytest
+
+from esg.extraction import rules
+from esg.extraction.schema import load_schema
+from esg.extraction.tables import Grid, find_unit, layout, year_of
+
+
+def table(rows: list[list[str]], page: int = 29) -> dict:
+    """A clean table record; a row of one cell spans every column, like a group row."""
+    width = max(len(r) for r in rows)
+    cells = []
+    for r, row in enumerate(rows):
+        for c, text in enumerate(row):
+            span = width if len(row) == 1 else 1
+            box = [40.0 + 100 * c, 100.0 + 20 * r, 130.0 + 100 * c, 115.0 + 20 * r]
+            cells.append({"row": r, "col": c, "col_span": span, "text": text, "bbox": box})
+    return {"type": "table", "page": page, "element_id": "#/tables/1", "cells": cells}
+
+
+NVIDIA_LIKE = table(
+    [
+        ["Metric", "FY25", "FY24", "Reference Indicator"],
+        ["GHG Emissions (MT CO2e)"],
+        ["Scope 1", "12,952 1", "11,896", "GRI 305-1"],
+        ["Scope 2, market-based", "0", "40,555", "GRI 305-2"],
+        ["Fuels purchased", "41,066", "43,388", ""],
+        ["Renewable electricity percentage (%)", "100%", "76%", ""],
+        ["GHG emissions intensity (Scope 1 and 2 mtCO 2 e/$M revenue)", "0.1", "0.9", ""],
+        ["Water withdrawal Water consumption", "409,814 141,772", "134,219", ""],
+    ]
+)
+ALPHABET_LIKE = table(
+    [
+        ["GHG emissions 194, 195", "Unit", "2024", "2025"],
+        ["Operational emissions"],
+        ["Scope 1", "tCO 2 e", "71,700", "86,100"],
+        ["Category 1: Purchased goods and services"],
+        ["GHGP-aligned", "tCO 2 e", "3,584,000", "4,023,000"],
+    ],
+    page=90,
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "year"),
+    [("FY25", 2025), ("FY2025", 2025), ("FY 24", 2024), ("2025", 2025), ("fy23", 2023)],
+)
+def test_reads_fiscal_years_from_headers(text: str, year: int) -> None:
+    assert year_of(text) == year
+
+
+@pytest.mark.parametrize("text", ["Metric", "25", "1999", "2025 1", "Unit"])
+def test_other_header_cells_are_no_years(text: str) -> None:
+    assert year_of(text) is None
+
+
+def test_layout_finds_year_columns_and_the_unit_column() -> None:
+    nvidia = layout(Grid.from_table(NVIDIA_LIKE))
+    assert (nvidia.header_row, nvidia.years, nvidia.unit_col) == (0, {1: 2025, 2: 2024}, None)
+    alphabet = layout(Grid.from_table(ALPHABET_LIKE))
+    assert (alphabet.years, alphabet.unit_col) == ({2: 2024, 3: 2025}, 1)
+
+
+def test_finds_the_unit_in_the_unit_column_label_or_group_row() -> None:
+    dims = load_schema().dimensions
+    assert find_unit(dims["emissions"], "tCO 2 e", "Scope 1", []) == "tCO 2 e"
+    assert find_unit(dims["emissions"], "", "Scope 1", ["GHG Emissions (MT CO2e)"]) == "MT CO2e"
+    label = "GHG emissions intensity (Scope 1 and 2 mtCO 2 e/$M revenue)"
+    assert find_unit(dims["emissions_per_revenue"], "", label, []) == "mtCO 2 e/$M revenue"
+    assert find_unit(dims["water"], "", "Water withdrawal", ["Energy (MWh)"]) is None
+    assert find_unit(dims["ratio"], "", "PUE", []) == ""
+
+
+def test_rules_map_matching_rows_with_values_units_and_footnotes() -> None:
+    found = rules.extract("r", [NVIDIA_LIKE], load_schema())
+    assert [(o.metric, o.fiscal_year, o.value, o.unit, o.footnote) for o in found] == [
+        ("scope1", 2025, 12952, "MT CO2e", "1"),
+        ("scope1", 2024, 11896, "MT CO2e", None),
+        ("scope2_market", 2025, 0, "MT CO2e", None),
+        ("scope2_market", 2024, 40555, "MT CO2e", None),
+        ("renewable_electricity_share", 2025, 100, "%", None),
+        ("renewable_electricity_share", 2024, 76, "%", None),
+        ("ghg_intensity_revenue", 2025, 0.1, "mtCO 2 e/$M revenue", None),
+        ("ghg_intensity_revenue", 2024, 0.9, "mtCO 2 e/$M revenue", None),
+    ]  # "Fuels purchased" is no schema metric; the merged water row matches no label
+    first = found[0]
+    assert (first.page, first.row, first.col, first.value_std) == (29, 2, 1, 12952)
+    assert first.bbox == (140.0, 140.0, 230.0, 155.0)
+    assert first.cell_text == "12,952 1" and first.method == "rules"
+
+
+def test_rules_read_a_unit_column_but_miss_rows_named_by_their_group() -> None:
+    found = rules.extract("r", [ALPHABET_LIKE], load_schema())
+    assert [(o.metric, o.fiscal_year, o.value_std) for o in found] == [
+        ("scope1", 2024, 71700),
+        ("scope1", 2025, 86100),
+    ]  # "GHGP-aligned" under "Category 1: ..." is Scope 3 category 1, which rules cannot see

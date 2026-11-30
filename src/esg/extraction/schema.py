@@ -2,7 +2,8 @@
 
 `load_schema()` reads the file, expands the 15 Scope 3 categories into metrics and checks it:
 every metric names a known dimension, every dimension lists its own standard unit with factor
-1, and no row label belongs to two metrics (the rule-based mapper relies on that).
+1, and no row label belongs to two metrics, even after dropping case and punctuation (the
+rule-based mapper relies on that).
 `Schema.to_standard()` converts a value as reported to the metric's standard unit.
 """
 
@@ -21,6 +22,13 @@ Topic = Literal["climate", "energy", "water", "waste"]
 
 # Subscript and superscript digits, as PDFs set them in "CO₂e" or "m³".
 DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567890123456789")
+
+
+def label_key(label: str) -> str:
+    """A row label reduced to lowercase letters and digits, so that punctuation and spacing do
+    not matter: "Category 3: Fuel-and energy-related activities" matches
+    "Category 3: Fuel- and energy-related activities"."""
+    return re.sub(r"[^a-z0-9]", "", label.translate(DIGITS).casefold())
 
 
 def unit_key(unit: str) -> str:
@@ -72,10 +80,14 @@ class Schema(BaseModel):
             if metric.dimension not in self.dimensions:
                 raise ValueError(f"{metric.key}: unknown dimension {metric.dimension!r}")
             for label in metric.labels:
-                other = owner.setdefault(label.casefold(), metric.key)
+                other = owner.setdefault(label_key(label), metric.key)
                 if other != metric.key:
                     raise ValueError(f"label {label!r} belongs to {other} and {metric.key}")
         return self
+
+    def label_index(self) -> dict[str, str]:
+        """label_key of every row label -> metric key."""
+        return {label_key(label): m.key for m in self.metrics.values() for label in m.labels}
 
     def to_standard(self, value: float, unit: str, metric: str) -> float | None:
         """`value` in `unit` converted to the metric's standard unit; None for an unknown unit."""
