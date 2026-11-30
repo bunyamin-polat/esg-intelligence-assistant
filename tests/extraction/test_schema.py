@@ -35,6 +35,9 @@ def test_loads_the_project_schema_with_every_scope3_category() -> None:
         (1, "million gallons", "water_withdrawal", 3785.411784),
         (84, "%", "waste_diversion_rate", 84),
         (1.09, "", "pue", 1.09),
+        (0.1, "mtCO 2 e/$M revenue", "ghg_intensity_revenue", 0.1),
+        (93.0, "gCO2e/$", "ghg_intensity_revenue", 93.0),  # grams per $ = tons per $M
+        (6.3, "MWh/$M revenue", "energy_intensity_revenue", 6.3),
     ],
 )
 def test_converts_to_the_standard_unit(value, unit, metric, expected) -> None:
@@ -43,6 +46,8 @@ def test_converts_to_the_standard_unit(value, unit, metric, expected) -> None:
 
 def test_unknown_unit_converts_to_none() -> None:
     assert load_schema().to_standard(5, "furlongs", "water_withdrawal") is None
+    # per dollar of gross merchandise sales, not revenue: not comparable, so not converted
+    assert load_schema().to_standard(93, "gCO2e/$GMS", "ghg_intensity_revenue") is None
 
 
 def broken_copy(tmp_path: Path, change) -> Path:

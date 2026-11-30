@@ -72,6 +72,24 @@ dimensions:
     units:
       ratio: 1
       "": 1
+  # Intensities per revenue. "gCO2e/$" equals "tCO2e/$M". A per-unit other than revenue (e.g.
+  # Amazon's "gCO2e/$GMS", gross merchandise sales) is left unconverted on purpose.
+  emissions_per_revenue:
+    unit: tCO2e/$M
+    units:
+      tCO2e/$M: 1
+      tCO2e/$M revenue: 1
+      MT CO2e/$M revenue: 1
+      mtCO2e/$M revenue: 1
+      tCO2e per million USD revenue: 1
+      gCO2e/$: 1
+      gCO2e/$ revenue: 1
+  energy_per_revenue:
+    unit: MWh/$M
+    units:
+      MWh/$M: 1
+      MWh/$M revenue: 1
+      MWh per million USD revenue: 1
   water_per_energy:
     unit: L/kWh
     units:
@@ -121,6 +139,15 @@ metrics:
     labels: [Scope 3, Total Scope 3, Scope 3 emissions, Indirect value chain emissions (Scope 3)]
     dimension: emissions
     gri: "305-3"
+  ghg_intensity_revenue:
+    name: GHG emissions intensity per revenue
+    topic: climate
+    definition: >-
+      GHG emissions divided by revenue. The scopes it covers (often Scope 1 and 2) are stated in
+      the row label or a footnote.
+    labels: [GHG emissions intensity, Carbon intensity, Emissions intensity]
+    dimension: emissions_per_revenue
+    gri: "305-4"
   carbon_removal_contracted:
     name: Carbon removal contracted
     topic: climate
@@ -162,6 +189,13 @@ metrics:
     labels: [PUE, Power usage effectiveness, Fleet-wide PUE, Average annual PUE]
     dimension: ratio
     gri: null
+  energy_intensity_revenue:
+    name: Energy intensity per revenue
+    topic: energy
+    definition: Energy consumed within the organization divided by revenue.
+    labels: [Energy intensity, Energy intensity per revenue]
+    dimension: energy_per_revenue
+    gri: "302-3"
   # Water
   water_withdrawal:
     name: Water withdrawal
@@ -177,6 +211,13 @@ metrics:
     labels: [Water consumption, Total water consumption, Water consumed]
     dimension: water
     gri: "303-5"
+  water_discharge:
+    name: Water discharge
+    topic: water
+    definition: Water returned to surface water, groundwater, seawater or third parties.
+    labels: [Water discharge, Total water discharge, Water discharged]
+    dimension: water
+    gri: "303-4"
   wue:
     name: Water usage effectiveness (WUE)
     topic: water
