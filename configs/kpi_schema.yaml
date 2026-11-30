@@ -1,0 +1,235 @@
+# KPI schema: the environmental metrics the kpi stage extracts, with their units.
+# No social metrics. Loaded and checked by esg.extraction.schema.
+#
+# Per metric:
+#   name, topic, definition   shown to the model that maps table cells to metrics
+#   labels                    typical row labels in reports (not exhaustive); used by the
+#                             rule-based baseline and given to the model as hints
+#   dimension                 picks the standard unit and the allowed units below
+#   gri                       GRI disclosure, if any
+#   role                      kpi (shown and compared) or check (only used to validate others)
+version: 1
+
+# Units as written in reports, per dimension, with the factor to the standard unit.
+# Matching ignores spaces and reads subscript digits as digits ("mtCO 2 e" = "mtCO2e"), but it
+# is case-sensitive: "MT CO2e" and "mt CO2e" are metric tons, "Mt CO2e" is megatonnes.
+dimensions:
+  emissions:
+    unit: tCO2e
+    units:
+      tCO2e: 1
+      t CO2e: 1
+      MT CO2e: 1
+      mt CO2e: 1
+      metric tons CO2e: 1
+      metric tons of CO2e: 1
+      tonnes CO2e: 1
+      ktCO2e: 1000
+      thousand metric tons CO2e: 1000
+      MMT CO2e: 1000000
+      Mt CO2e: 1000000
+      million metric tons CO2e: 1000000
+  energy:
+    unit: MWh
+    units:
+      MWh: 1
+      kWh: 0.001
+      GWh: 1000
+      TWh: 1000000
+      GJ: 0.277778
+      TJ: 277.778
+  water:
+    unit: m3
+    units:
+      m3: 1
+      m³: 1
+      cubic meters: 1
+      megaliters: 1000
+      ML: 1000
+      million liters: 1000
+      liters: 0.001
+      gallons: 0.003785411784
+      thousand gallons: 3.785411784
+      million gallons: 3785.411784
+  mass:
+    unit: t
+    units:
+      t: 1
+      metric tons: 1
+      MT: 1
+      tonnes: 1
+      kg: 0.001
+      short tons: 0.90718474
+      pounds: 0.00045359237
+      lbs: 0.00045359237
+  percent:
+    unit: "%"
+    units:
+      "%": 1
+      percent: 1
+  ratio:
+    unit: ratio
+    units:
+      ratio: 1
+      "": 1
+  water_per_energy:
+    unit: L/kWh
+    units:
+      L/kWh: 1
+      liters/kWh: 1
+      liters per kWh: 1
+
+metrics:
+  # Climate: greenhouse gas emissions (GHG Protocol)
+  scope1:
+    name: Scope 1 emissions
+    topic: climate
+    definition: Direct GHG emissions from sources the company owns or controls.
+    labels: [Scope 1, Scope 1 emissions, Direct emissions, Direct GHG emissions (Scope 1)]
+    dimension: emissions
+    gri: "305-1"
+  scope2_market:
+    name: Scope 2 emissions, market-based
+    topic: climate
+    definition: >-
+      Indirect GHG emissions from purchased electricity, heat and steam, calculated with the
+      market-based method (contracts, certificates, supplier-specific factors).
+    labels: ["Scope 2, market-based", Scope 2 (market-based), Market-based Scope 2, Scope 2 market-based emissions]
+    dimension: emissions
+    gri: "305-2"
+  scope2_location:
+    name: Scope 2 emissions, location-based
+    topic: climate
+    definition: >-
+      Indirect GHG emissions from purchased electricity, heat and steam, calculated with the
+      location-based method (average grid emission factors).
+    labels: ["Scope 2, location-based", Scope 2 (location-based), Location-based Scope 2, Scope 2 location-based emissions]
+    dimension: emissions
+    gri: "305-2"
+  scope1_2_market:
+    name: Scope 1 and 2 emissions, market-based
+    topic: climate
+    definition: The sum of Scope 1 and market-based Scope 2 emissions, as reported.
+    labels: ["Scope 1 and 2, market-based", Scope 1 + 2 (market-based), Total Scope 1 and 2 emissions (market-based)]
+    dimension: emissions
+    gri: null
+    role: check
+  scope3:
+    name: Scope 3 emissions
+    topic: climate
+    definition: All other indirect GHG emissions in the value chain, the total of all reported categories.
+    labels: [Scope 3, Total Scope 3, Scope 3 emissions, Indirect value chain emissions (Scope 3)]
+    dimension: emissions
+    gri: "305-3"
+  carbon_removal_contracted:
+    name: Carbon removal contracted
+    topic: climate
+    definition: >-
+      Carbon removal the company contracted or purchased in the year (not avoided emissions
+      and not offsets from avoided emissions).
+    labels: [Carbon removal contracted, Contracted carbon removal, Carbon removal purchased]
+    dimension: emissions
+    gri: null
+
+  # Energy
+  energy_consumption:
+    name: Energy consumption
+    topic: energy
+    definition: Total energy consumed within the organization (fuels, electricity, heat).
+    labels: [Energy used, Total energy consumption, Energy consumption, Total energy use]
+    dimension: energy
+    gri: "302-1"
+  renewable_electricity_share:
+    name: Renewable electricity share
+    topic: energy
+    definition: Share of the electricity used that comes from renewable sources.
+    labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity, Renewable energy share]
+    dimension: percent
+    gri: null
+  cfe_share:
+    name: Carbon-free energy share
+    topic: energy
+    definition: >-
+      Share of electricity matched with carbon-free sources (renewable and nuclear), often on
+      an hourly basis (CFE, 24/7 CFE).
+    labels: [Carbon-free energy (CFE), CFE percentage, Global average CFE, 24/7 CFE]
+    dimension: percent
+    gri: null
+  pue:
+    name: Power usage effectiveness (PUE)
+    topic: energy
+    definition: Data center total facility energy divided by IT equipment energy (1.0 is ideal).
+    labels: [PUE, Power usage effectiveness, Fleet-wide PUE, Average annual PUE]
+    dimension: ratio
+    gri: null
+  # Water
+  water_withdrawal:
+    name: Water withdrawal
+    topic: water
+    definition: Water drawn from surface water, groundwater, third parties or other sources.
+    labels: [Water withdrawal, Total water withdrawal, Water withdrawn]
+    dimension: water
+    gri: "303-3"
+  water_consumption:
+    name: Water consumption
+    topic: water
+    definition: Water withdrawn and not returned (evaporated, embedded in products or otherwise used up).
+    labels: [Water consumption, Total water consumption, Water consumed]
+    dimension: water
+    gri: "303-5"
+  wue:
+    name: Water usage effectiveness (WUE)
+    topic: water
+    definition: Data center water use divided by IT equipment energy, in liters per kWh.
+    labels: [WUE, Water usage effectiveness]
+    dimension: water_per_energy
+    gri: null
+  # Waste and circularity
+  waste_generated:
+    name: Waste generated
+    topic: waste
+    definition: Total weight of waste generated, before recycling, composting or disposal.
+    labels: [Waste generated, Total waste generated, Total waste]
+    dimension: mass
+    gri: "306-3"
+  waste_diversion_rate:
+    name: Waste diversion rate
+    topic: waste
+    definition: Share of waste diverted from landfill (recycled, composted or reused).
+    labels: [Landfill diversion rate, Waste diversion rate, Diversion rate, Waste diverted from landfill]
+    dimension: percent
+    gri: "306-4"
+  recycled_content_share:
+    name: Recycled content share
+    topic: waste
+    definition: Share of recycled or renewable material in products or packaging, by weight.
+    labels: [Recycled content, Recycled or renewable content, Recycled material share]
+    dimension: percent
+    gri: "301-2"
+
+# Scope 3 categories (GHG Protocol). Each becomes a metric `scope3_cat<N>` with dimension
+# emissions, topic climate and GRI 305-3; its labels are "Category N: <name>" and "<name>".
+scope3_categories:
+  1: Purchased goods and services
+  2: Capital goods
+  3: Fuel- and energy-related activities
+  4: Upstream transportation and distribution
+  5: Waste generated in operations
+  6: Business travel
+  7: Employee commuting
+  8: Upstream leased assets
+  9: Downstream transportation and distribution
+  10: Processing of sold products
+  11: Use of sold products
+  12: End-of-life treatment of sold products
+  13: Downstream leased assets
+  14: Franchises
+  15: Investments
+
+# Climate and environmental goals, read from text (Phase 3, step 6).
+targets:
+  statuses: [achieved, on_track, in_progress, not_met, not_stated]
+
+# Money the company commits to environmental purposes, read from text (Phase 3, step 6).
+financial_commitments:
+  instruments: [green_bond, sustainability_bond, fund, investment, other]
