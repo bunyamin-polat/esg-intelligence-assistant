@@ -17,12 +17,14 @@ import time
 from collections import Counter
 from collections.abc import Collection
 from functools import cache
+from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel
 
 from esg import paths
+from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
 from esg.extraction.schema import Schema
@@ -31,7 +33,6 @@ from esg.extraction.tables import (
     Layout,
     group_rows_above,
     labels_agree,
-    layout,
     row_unit,
 )
 from esg.extraction.values import parse_value
@@ -97,6 +98,14 @@ def table_text(grid: Grid) -> str:
         if parts:
             lines.append(f"row {row}: " + " | ".join(parts))
     return "\n".join(lines)
+
+
+def pdf_of(doc_id: str) -> Path | None:
+    """The report's PDF from the manifest, if it is on disk."""
+    from esg.ingestion.manifest import load_manifest
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    return report.pdf_path() if report and report.pdf_path().exists() else None
 
 
 def prompt_file(method: str, config: dict[str, Any], prompt: str | None = None) -> str:
@@ -269,24 +278,31 @@ def extract(
     *,
     prompt: str | None = None,
     one_row: bool | None = None,
+    pdf_fallback: bool | None = None,
 ) -> list[Observation]:
-    """Ask the model about every table with a year header (only on `pages`, if given).
-    `prompt` and `one_row` override configs/models.yaml, for experiments."""
+    """Ask the model about every table with a year header (only on `pages`, if given). With
+    `pdf_fallback`, a table that names no years is first rebuilt from the PDF's words (E4).
+    `prompt`, `one_row` and `pdf_fallback` override configs/models.yaml, for experiments."""
     stats = Counter() if stats is None else stats
     config = model_config()
     prompt = prompt_file(method, config, prompt)
     one_row = config.get("one_row_per_metric", True) if one_row is None else one_row
+    if pdf_fallback is None:
+        pdf_fallback = config.get("pdf_fallback", False)
+    pdf_path = pdf_of(doc_id) if pdf_fallback else None
     rows_model, values_model = output_models(tuple(schema.metrics))
     output, apply = (rows_model, apply_rows) if method == MAPPER else (values_model, apply_values)
     out = []
     for table in elements:
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):
             continue
-        grid = Grid.from_table(table)
-        lay = layout(grid)
-        if lay is None:
+        found = readable(table, pdf_path)
+        if found is None:
             stats["tables_without_years"] += 1
             continue
+        table, grid, lay = found
+        if table.get("source") == "pdf_words":
+            stats["tables_rebuilt_from_pdf"] += 1
         start = time.perf_counter()
         answer = ask(build_prompt(prompt, schema, doc_id, table, grid), output, config)
         stats["llm_calls"] += 1

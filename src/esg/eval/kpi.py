@@ -199,13 +199,18 @@ def log_to_mlflow(
         return run.info.run_id
 
 
-def method_options(method: str, prompt: str | None, all_rows: bool) -> dict[str, Any]:
-    """Keyword options of an LLM method: the prompt file and the one-row rule."""
+def method_options(
+    method: str, prompt: str | None, all_rows: bool, pdf_fallback: bool
+) -> dict[str, Any]:
+    """Keyword options of an LLM method: the prompt file, the one-row rule, the PDF fallback."""
     if method not in (llm.MAPPER, llm.WRITER):
         return {}
     config = llm.model_config()
-    one_row = False if all_rows else config.get("one_row_per_metric", True)
-    return {"prompt": llm.prompt_file(method, config, prompt), "one_row": one_row}
+    return {
+        "prompt": llm.prompt_file(method, config, prompt),
+        "one_row": False if all_rows else config.get("one_row_per_metric", True),
+        "pdf_fallback": pdf_fallback or config.get("pdf_fallback", False),
+    }
 
 
 def method_params(method: str, options: dict[str, Any]) -> dict[str, Any]:
@@ -252,11 +257,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--all-rows", action="store_true", help="LLM mapper: switch the one-row rule off"
     )
+    parser.add_argument(
+        "--pdf-fallback", action="store_true", help="LLM methods: rebuild tables from the PDF (E4)"
+    )
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
     schema = load_schema()
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
-    options = method_options(args.method, args.prompt, args.all_rows)
+    options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback)
     params = method_params(args.method, options)
     golds, elements = {}, {}
     for doc_id in docs:
