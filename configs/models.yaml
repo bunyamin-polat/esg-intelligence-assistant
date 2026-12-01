@@ -1,0 +1,8 @@
+# Models per role. Local models run through Ollama (`ollama list` shows what is installed).
+# A change here is re-evaluated (`make eval-kpi`) and logged to MLflow with the model name.
+kpi_mapper:
+  provider: ollama
+  model: qwen3:30b-a3b
+  temperature: 0
+  num_ctx: 16384
+  reasoning: false  # Qwen3's thinking mode off: the output is a JSON object, not an essay

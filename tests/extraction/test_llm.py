@@ -1,0 +1,133 @@
+"""The LLM methods without a model: `ask` is replaced by canned answers."""
+
+from collections import Counter
+
+import pytest
+
+from esg.eval.kpi import Gold, score
+from esg.extraction import llm
+from esg.extraction.schema import load_schema
+from esg.extraction.tables import Grid
+
+SCHEMA = load_schema()
+ROWS, VALUES = llm.output_models(tuple(SCHEMA.metrics))
+
+
+def table(rows: list[list[str]]) -> dict:
+    width = max(len(r) for r in rows)
+    cells = [
+        {
+            "row": r,
+            "col": c,
+            "col_span": width if len(row) == 1 else 1,
+            "text": text,
+            "bbox": [40.0 + 100 * c, 100.0 + 20 * r, 130.0 + 100 * c, 115.0 + 20 * r],
+        }
+        for r, row in enumerate(rows)
+        for c, text in enumerate(row)
+    ]
+    return {"type": "table", "page": 90, "element_id": "#/tables/7", "cells": cells}
+
+
+ALPHABET_LIKE = table(
+    [
+        ["GHG emissions 194, 195", "Unit", "2024", "2025"],
+        ["Operational emissions"],
+        ["Scope 1", "tCO 2 e", "71,700", "86,100"],
+        ["Category 1: Purchased goods and services"],
+        ["GHGP-aligned", "tCO 2 e", "3,584,000", "4,023,000"],
+        ["Ambition-based", "tCO 2 e", "834,000", "1,056,000"],
+    ]
+)
+
+
+def canned(monkeypatch: pytest.MonkeyPatch, answer) -> list[str]:
+    prompts: list[str] = []
+
+    def fake_ask(prompt, output, config):
+        prompts.append(prompt)
+        return answer
+
+    monkeypatch.setattr(llm, "ask", fake_ask)
+    return prompts
+
+
+def test_table_text_numbers_rows_and_columns_and_shows_a_spanning_cell_once() -> None:
+    text = llm.table_text(Grid.from_table(ALPHABET_LIKE))
+    assert text.splitlines()[:3] == [
+        "row 0: c0: GHG emissions 194, 195 | c1: Unit | c2: 2024 | c3: 2025",
+        "row 1: c0: Operational emissions",
+        "row 2: c0: Scope 1 | c1: tCO 2 e | c2: 71,700 | c3: 86,100",
+    ]
+
+
+def test_the_prompt_holds_the_metrics_and_the_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = canned(monkeypatch, ROWS(rows=[]))
+    llm.extract(llm.MAPPER, "alphabet_fy2025_er", [ALPHABET_LIKE], SCHEMA)
+    [prompt] = prompts
+    assert "{{" not in prompt
+    assert "- scope3_cat1: Scope 3 category 1" in prompt
+    assert "row 4: c0: GHGP-aligned | c1: tCO 2 e" in prompt
+    assert "Report: alphabet_fy2025_er" in prompt and "Page 90" in prompt
+
+
+def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = ROWS(
+        rows=[
+            {"row": 2, "label": "Scope 1", "metric": "scope1", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3_cat1", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},
+            {"row": 5, "label": "Ambition-based", "metric": "scope3_cat1", "unit": "tCO2e",
+             "boundary": "company_specific"},
+            {"row": 4, "label": "Scope 2 (market-based)", "metric": "scope2_market",
+             "unit": "", "boundary": "ghg_protocol"},  # quotes another row's label
+            {"row": 9, "label": "Scope 3", "metric": "scope3", "unit": "",
+             "boundary": "ghg_protocol"},  # no such row
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats)
+    assert [(o.metric, o.fiscal_year, o.value_std, o.boundary) for o in found] == [
+        ("scope1", 2024, 71700, "ghg_protocol"),
+        ("scope1", 2025, 86100, "ghg_protocol"),
+        ("scope3_cat1", 2024, 3584000, "ghg_protocol"),
+        ("scope3_cat1", 2025, 4023000, "ghg_protocol"),
+        ("scope3_cat1", 2024, 834000, "company_specific"),
+        ("scope3_cat1", 2025, 1056000, "company_specific"),
+    ]
+    assert found[3].unit == "tCO 2 e" and (found[3].row, found[3].col) == (4, 3)
+    assert (stats["rejected_label"], stats["rejected_no_row"], stats["llm_calls"]) == (1, 1, 1)
+
+
+def test_writer_values_are_cited_where_the_table_holds_them(monkeypatch) -> None:
+    answer = VALUES(
+        values=[
+            {"label": "GHGP-aligned", "metric": "scope3_cat1", "fiscal_year": 2025,
+             "value": 4023000, "unit": "tCO2e", "boundary": "ghg_protocol"},
+            {"label": "Scope 1", "metric": "scope1", "fiscal_year": 2025, "value": 86000,
+             "unit": "tCO2e", "boundary": "ghg_protocol"},  # not in the table
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    stats: Counter = Counter()
+    real, invented = llm.extract(llm.WRITER, "r", [ALPHABET_LIKE], SCHEMA, stats)
+    assert (real.row, real.col, real.cell_text, real.value_std) == (4, 3, "4,023,000", 4023000)
+    assert (invented.row, invented.cell_text, invented.bbox) == (-1, "", None)
+    assert stats["value_not_in_table"] == 1
+    gold = Gold("r", "draft", {("scope1", 2025): 86100.0}, {("scope1", 2025): (90, "Scope 1")})
+    assert score([invented], gold).ungrounded == 1
+
+
+def test_an_answer_that_does_not_parse_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    canned(monkeypatch, None)
+    stats: Counter = Counter()
+    assert llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats) == []
+    assert stats["invalid_output"] == 1
+
+
+def test_a_metric_outside_the_schema_is_not_a_valid_answer() -> None:
+    with pytest.raises(ValueError):
+        ROWS(rows=[{"row": 2, "label": "x", "metric": "revenue", "unit": "",
+                    "boundary": "ghg_protocol"}])  # fmt: skip
