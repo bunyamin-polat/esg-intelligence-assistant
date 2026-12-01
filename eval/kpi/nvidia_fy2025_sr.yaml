@@ -9,7 +9,11 @@
 # label     the row label as written, to find the row in the PDF
 # footnote  key into `footnotes`, when the value or its row carries a footnote marker
 doc_id: nvidia_fy2025_sr
-status: draft
+status: verified
+verified_by: >-
+  Checked by hand against the rendered PDF pages on 2026-12-02. The values were first drafted
+  from the PDF text layer, compared with the Docling cells and checked against the report's
+  own totals.
 
 footnotes:
   "1": >-

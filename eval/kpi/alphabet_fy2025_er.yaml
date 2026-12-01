@@ -14,7 +14,11 @@
 #   `combined_with: [scope3_cat11]`
 # - footnotes 194 (recalculated history) and 195 apply to the whole table
 doc_id: alphabet_fy2025_er
-status: draft
+status: verified
+verified_by: >-
+  Checked by hand against the rendered PDF pages on 2026-12-02. The values were first drafted
+  from the PDF text layer, compared with the Docling cells and checked against the report's
+  own totals.
 pages: [90]  # this gold set covers one table; predictions elsewhere are not scored
 
 footnotes:
