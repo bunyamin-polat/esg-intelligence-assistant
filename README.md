@@ -91,7 +91,7 @@ The first page of the app: a report's KPIs under its PDF page, each linked to th
 make app  # http://localhost:8502
 ```
 
-Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged carries its warning, so you know where to look first. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
+Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged, or one that covers several metrics (Scope 3 categories the report gives as one number), carries a warning, so you know where to look first. Check values such as the Scope 1 and 2 total only serve to validate the KPIs: they stay hidden unless you switch them on. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
 
 ## Report Inspector
 
