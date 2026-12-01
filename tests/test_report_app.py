@@ -42,6 +42,7 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             kpi("scope1", 2025, 12952, 3),
             kpi("scope1", 2024, 11896, 3),
             kpi("scope3", 2025, 6912577, 7),
+            kpi("scope1_2_market", 2025, 20000, 5),
         ],
         load_schema(),
     )
@@ -73,6 +74,14 @@ def test_shows_the_kpis_and_the_source_of_the_selected_one(db: Path) -> None:
     details = " ".join(m.value for m in at.markdown)
     assert "12,952 MT CO2e" in details and "row “scope1”" in details
     assert any("footnote marker 1" in c.value for c in at.caption)
+
+
+def test_check_values_are_hidden_until_asked_for(db: Path) -> None:
+    check = "Scope 1 and 2 emissions, market-based (check)"
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert check not in list(at.dataframe[0].value["Metric"])
+    at.sidebar.toggle[1].set_value(True).run()
+    assert check in list(at.dataframe[0].value["Metric"])
 
 
 def test_filters_by_year(db: Path) -> None:
