@@ -1,12 +1,22 @@
 import json
+import sqlite3
 from dataclasses import asdict
 from pathlib import Path
+
+import pytest
 
 from esg.extraction.checks import check
 from esg.extraction.records import Observation
 from esg.extraction.schema import load_schema
+from esg.storage import queries
 from esg.storage.build_db import build
-from esg.storage.queries import FLAG_TEXT, observations, reports_with_kpis
+from esg.storage.queries import (
+    FLAG_TEXT,
+    connect,
+    observations,
+    reports_with_kpis,
+    warnings,
+)
 
 
 def observation(year: int, value: float, row: int) -> Observation:
@@ -47,7 +57,17 @@ def test_reads_the_reports_with_kpis_and_their_observations(tmp_path: Path) -> N
     assert [(r["fiscal_year"], r["value"]) for r in rows] == [(2025, 40000), (2024, 11896)]
     assert rows[0]["bbox"] == [300.0, 120.0, 340.0, 130.0]
     assert rows[0]["flags"] == ["large_change"] and rows[1]["flags"] == []
+    assert rows[0]["warnings"] == ["More than a threefold change from the year before"]
+    assert rows[1]["warnings"] == []
     assert observations(db, "apple_fy2025_epr") == []
+
+
+def test_a_value_reported_together_with_other_metrics_gets_a_warning() -> None:
+    names = {"scope3_cat11": "Scope 3 category 11: Use of sold products"}
+    assert warnings([], ["scope3_cat11"], names) == [
+        "Reported together with Scope 3 category 11: Use of sold products, as one value"
+    ]
+    assert warnings(["large_change"], [], names) == [FLAG_TEXT["large_change"]]
 
 
 def test_every_check_flag_has_a_text_for_people() -> None:
@@ -59,3 +79,21 @@ def test_every_check_flag_has_a_text_for_people() -> None:
         if line.startswith("- ")
     }
     assert flags == set(FLAG_TEXT)
+
+
+def test_every_read_closes_its_connection(tmp_path: Path, monkeypatch) -> None:
+    db = tmp_path / "esg.db"
+    build(db, tmp_path)  # no KPI files: an empty database is enough
+    opened: list[sqlite3.Connection] = []
+
+    def tracked(db_path: Path) -> sqlite3.Connection:
+        opened.append(connect(db_path))
+        return opened[-1]
+
+    monkeypatch.setattr(queries, "connect", tracked)
+    queries.reports_with_kpis(db)
+    queries.observations(db, "nvidia_fy2025_sr")
+    assert len(opened) == 2
+    for con in opened:
+        with pytest.raises(sqlite3.ProgrammingError):  # "Cannot operate on a closed database"
+            con.execute("SELECT 1")

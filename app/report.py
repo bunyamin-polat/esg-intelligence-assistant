@@ -12,7 +12,7 @@ import streamlit as st
 
 from esg import paths, viewer
 from esg.ingestion.manifest import load_manifest
-from esg.storage.queries import FLAG_TEXT, observations, reports_with_kpis
+from esg.storage.queries import observations, reports_with_kpis
 
 DB = Path(os.environ.get("ESG_DB", paths.DB))
 SCALE = 1.6
@@ -67,9 +67,15 @@ with st.sidebar:
     years = sorted({r["fiscal_year"] for r in rows}, reverse=True)
     chosen_years = st.multiselect("Years", years, default=years)
     only_flagged = st.toggle("Only values with a warning")
+    show_checks = st.toggle(
+        "Show check values",
+        help="Values such as the Scope 1 and 2 total, read only to check the KPIs against the "
+        "report's own totals",
+    )
     st.caption(
         "Values as reported by the company, read from the report's tables. "
-        "⚠ marks a value a plausibility check flagged: look at its source."
+        "⚠ marks a value to look at in its source: a plausibility check flagged it, or it "
+        "covers several metrics."
     )
 
 shown = [
@@ -77,7 +83,8 @@ shown = [
     for r in rows
     if r["topic"] in chosen_topics
     and r["fiscal_year"] in chosen_years
-    and (r["flags"] or not only_flagged)
+    and (r["warnings"] or not only_flagged)
+    and (r["role"] == "kpi" or show_checks)
 ]
 key = f"kpis-{doc_id}-{len(shown)}"
 index = selected_row(key)
@@ -113,25 +120,23 @@ with top_right:
         )
         if selected["footnote"]:
             st.caption(f"The cell carries footnote marker {selected['footnote']}: see the page.")
+        if selected["role"] == "check":
+            st.caption("A check value: read only to validate the KPIs, not compared.")
         if selected["boundary"] != "ghg_protocol":
             st.caption("On the company's own boundary, not the GHG Protocol one.")
-        if selected["combined_with"]:
-            st.caption("Reported together with " + ", ".join(selected["combined_with"]) + ".")
-        for flag in selected["flags"]:
-            st.warning(FLAG_TEXT.get(flag, flag), icon="⚠️")
+        for text in selected["warnings"]:
+            st.warning(text, icon="⚠️")
         st.caption(f"As reported in {report['report_title']}.")
 
 st.dataframe(
     [
         {
-            "Metric": r["metric_name"],
+            "Metric": r["metric_name"] + (" (check)" if r["role"] == "check" else ""),
             "Year": r["fiscal_year"],
             "Value": number(r["value"]),
             "Unit": r["unit"] or "?",
             "Page": r["page"],
-            "Warning": ("⚠ " + "; ".join(FLAG_TEXT.get(f, f) for f in r["flags"]))
-            if r["flags"]
-            else "",
+            "Warning": "⚠ " + "; ".join(r["warnings"]) if r["warnings"] else "",
         }
         for r in shown
     ],
@@ -141,4 +146,4 @@ st.dataframe(
     width="stretch",
     key=key,
 )
-st.caption(f"{len(shown)} of {len(rows)} KPIs · select a row to see its source on the page")
+st.caption(f"{len(shown)} of {len(rows)} values · select a row to see its source on the page")

@@ -5,8 +5,9 @@ database is rebuilt from scratch on every run, into a temporary file that replac
 so a reader never sees half a database. Tables:
 
 - `documents`: one row per report in data/manifest.csv
-- `metric_observations`: every KPI in data/processed/kpi/*.jsonl, with the metric's name and
-  topic from the schema, its source (page, table, row, column, cell box) and its flags
+- `metric_observations`: every KPI in data/processed/kpi/*.jsonl, with the metric's name, topic
+  and role from the schema, its source (page, table, row, column, cell box) and its flags. Role
+  `check` marks a value kept only to validate others, such as the Scope 1 and 2 total
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ CREATE TABLE metric_observations (
     metric TEXT NOT NULL,
     metric_name TEXT NOT NULL,
     topic TEXT NOT NULL,
+    role TEXT NOT NULL,  -- kpi (shown and compared) or check (only validates others)
     fiscal_year INTEGER NOT NULL,
     value REAL NOT NULL,
     unit TEXT,
@@ -97,10 +99,10 @@ def build(db_path: Path = paths.DB, kpi_dir: Path = paths.KPI) -> dict[str, int]
                 ],
             )
             con.executemany(
-                """INSERT INTO metric_observations (doc_id, metric, metric_name, topic,
+                """INSERT INTO metric_observations (doc_id, metric, metric_name, topic, role,
                 fiscal_year, value, unit, value_std, unit_std, boundary, combined_with, page,
                 element_id, row, col, bbox, cell_text, label, footnote, qualifier, flags, method)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 [row(record, schema) for record in records],
             )
         con.close()
@@ -117,6 +119,7 @@ def row(record: dict[str, Any], schema) -> tuple:
         record["metric"],
         metric.name,
         metric.topic,
+        metric.role,
         record["fiscal_year"],
         record["value"],
         record["unit"],

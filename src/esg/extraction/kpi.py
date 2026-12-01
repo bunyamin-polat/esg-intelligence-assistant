@@ -114,6 +114,11 @@ def main(
             f"{doc_id}: {meta['n_observations']} observations in {meta['seconds']} s,"
             f" flags {meta['flags'] or 'none'} -> {out_dir}"
         )
+        if meta["stats"].get("cells_not_read"):
+            print(
+                f"{doc_id}: {meta['stats']['cells_not_read']} cells of mapped rows hold digits"
+                " but no single value, so they were skipped"
+            )
     return 0
 
 

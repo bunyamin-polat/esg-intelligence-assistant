@@ -13,7 +13,9 @@ from esg.storage.build_db import build
 APP = str(Path(__file__).resolve().parents[1] / "app" / "report.py")
 
 
-def kpi(metric: str, year: int, value: float, row: int) -> Observation:
+def kpi(
+    metric: str, year: int, value: float, row: int, combined_with: tuple[str, ...] = ()
+) -> Observation:
     return Observation(
         doc_id="nvidia_fy2025_sr",
         metric=metric,
@@ -30,6 +32,7 @@ def kpi(metric: str, year: int, value: float, row: int) -> Observation:
         label=metric,
         method="llm_mapper",
         footnote="1" if metric == "scope1" and year == 2025 else None,
+        combined_with=combined_with,
     )
 
 
@@ -42,6 +45,8 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             kpi("scope1", 2025, 12952, 3),
             kpi("scope1", 2024, 11896, 3),
             kpi("scope3", 2025, 6912577, 7),
+            kpi("scope3_cat2", 2025, 570175, 9, combined_with=("scope3_cat11",)),
+            kpi("scope1_2_market", 2025, 20000, 5),
         ],
         load_schema(),
     )
@@ -68,11 +73,28 @@ def test_shows_the_kpis_and_the_source_of_the_selected_one(db: Path) -> None:
         "Scope 1 emissions",
         "Scope 1 emissions",
         "Scope 3 emissions",
+        "Scope 3 category 2: Capital goods",
     ]
-    assert list(table.value["Value"]) == ["12,952", "11,896", "6,912,577"]
+    assert list(table.value["Value"]) == ["12,952", "11,896", "6,912,577", "570,175"]
     details = " ".join(m.value for m in at.markdown)
     assert "12,952 MT CO2e" in details and "row “scope1”" in details
     assert any("footnote marker 1" in c.value for c in at.caption)
+
+
+def test_check_values_are_hidden_until_asked_for(db: Path) -> None:
+    check = "Scope 1 and 2 emissions, market-based (check)"
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert check not in list(at.dataframe[0].value["Metric"])
+    at.sidebar.toggle[1].set_value(True).run()
+    assert check in list(at.dataframe[0].value["Metric"])
+
+
+def test_a_value_covering_several_metrics_counts_as_a_warning(db: Path) -> None:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.sidebar.toggle[0].set_value(True).run()  # only values with a warning
+    [table] = at.dataframe
+    assert list(table.value["Metric"]) == ["Scope 3 category 2: Capital goods"]
+    assert "Reported together with Scope 3 category 11" in table.value["Warning"][0]
 
 
 def test_filters_by_year(db: Path) -> None:
