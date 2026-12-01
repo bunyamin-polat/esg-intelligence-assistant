@@ -89,3 +89,14 @@ def test_values_on_a_company_specific_boundary_are_not_scored() -> None:
     ambition = obs("scope3", 2025, 11572000, boundary="company_specific")
     result = score([ambition, obs("scope1", 2025, 12952)], GOLD)
     assert (result.correct, result.wrong_value, result.variant) == (1, 0, 1)
+
+
+def test_pooled_scores_add_the_counts_of_every_gold_file() -> None:
+    from esg.eval.kpi import Score, pooled
+
+    a = Score(n_gold=66, correct=57, wrong_value=6, no_unit=6, missing=9)
+    b = Score(n_gold=91, correct=91)
+    precision, recall, f1 = pooled([a, b])
+    assert precision == pytest.approx(148 / 160)
+    assert recall == pytest.approx(148 / 157)
+    assert f1 == pytest.approx(2 * precision * recall / (precision + recall))
