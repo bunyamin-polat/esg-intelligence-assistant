@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from esg.extraction.schema import Dimension, label_key
+from esg.extraction.schema import Dimension, label_key, unit_key
 from esg.extraction.values import parse_value
 
 FISCAL_YEAR = re.compile(r"(?:FY\s?)?(20\d{2})|FY\s?(\d{2})", re.IGNORECASE)
@@ -124,11 +124,14 @@ def row_unit(
     hint: str | None = None,
 ) -> str | None:
     """The unit of a value: "%" when the cell says so, else what `find_unit` finds in the
-    table, else `hint` (a unit an LLM read) if the dimension knows it."""
+    table, else `hint` (a unit an LLM read), if the dimension knows it and the row, its Unit
+    cell or a group row above really writes it. A unit the table does not show is no unit."""
     if percent and dimension.factor("%") is not None:
         return "%"
     unit = find_unit(dimension, unit_cell, label, groups)
-    if unit is None and hint and dimension.factor(hint) is not None:
+    written = unit_key(" ".join([unit_cell, label, *groups]))
+    known = bool(hint) and dimension.factor(hint) is not None
+    if unit is None and known and unit_key(hint) and unit_key(hint) in written:
         return hint
     return unit
 

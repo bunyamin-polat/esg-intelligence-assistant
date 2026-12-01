@@ -131,3 +131,23 @@ def test_a_metric_outside_the_schema_is_not_a_valid_answer() -> None:
     with pytest.raises(ValueError):
         ROWS(rows=[{"row": 2, "label": "x", "metric": "revenue", "unit": "",
                     "boundary": "ghg_protocol"}])  # fmt: skip
+
+
+def test_a_unit_the_table_does_not_write_is_no_unit(monkeypatch: pytest.MonkeyPatch) -> None:
+    energy = table(
+        [
+            ["Metric", "FY25", "FY24"],
+            ["Energy (MWh)"],
+            ["Renewable electricity purchased", "779,316", "419,980"],
+        ]
+    )
+    answer = ROWS(
+        rows=[{"row": 2, "label": "Renewable electricity purchased",
+               "metric": "renewable_electricity_share", "unit": "%", "boundary": "ghg_protocol"}]
+    )  # fmt: skip  # NVIDIA p. 30: a MWh row mapped to a share, with a "%" the row lacks
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [energy], SCHEMA)
+    assert [(o.value, o.unit, o.value_std) for o in found] == [
+        (779316, None, None),
+        (419980, None, None),
+    ]
