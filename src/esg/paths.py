@@ -14,3 +14,6 @@ REGISTRY = INTERIM / "registry.csv"
 PARAMS = ROOT / "params.yaml"
 COMPANIES = ROOT / "configs" / "companies.yaml"
 PIPELINE = ROOT / "configs" / "pipeline.yaml"
+KPI_SCHEMA = ROOT / "configs" / "kpi_schema.yaml"
+
+EVAL = ROOT / "eval"
