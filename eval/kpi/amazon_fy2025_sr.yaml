@@ -7,13 +7,18 @@
 #
 # Conventions:
 # - units: emissions in MMT CO2e (million metric tons, the group row); the intensity is written
-#   "grams of CO2e per $ of revenue" and stored in the schema's spelling "gCO2e/$ revenue"
-# - Scope 2: the table does not name the method; Amazon reports market-based Scope 2 (its
-#   Carbon Methodology), so the row is scope2_market (to check)
+#   "grams of CO2e per $ of revenue" and stored in the schema's spelling "gCO2e/$ revenue" (p. 8:
+#   "Grams of carbon dioxide equivalent per dollar of revenue")
+# - Scope 2: the table does not name the method; the report says on p. 8 that its 2025
+#   emissions "were calculated using a market-based method", so the row is scope2_market
 # - not in this set: the components of Scope 1 ("Fossil Fuels", "Refrigerants"), the total
 #   footprint (no schema metric) and the year-over-year column
 doc_id: amazon_fy2025_sr
-status: draft
+status: verified
+verified_by: >-
+  Checked by hand against the rendered PDF pages on 2026-12-02. The values were first drafted
+  from the PDF text layer, compared with the Docling cells and checked against the report's
+  own totals.
 split: test
 pages: [46]
 
