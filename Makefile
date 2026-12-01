@@ -31,8 +31,8 @@ pipeline:  ## Run the stages in configs/pipeline.yaml in order, without Airflow
 validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are listed)
 	uv run python -m esg.ingestion.validate
 
-eval-kpi:  ## Score KPI extraction against eval/kpi/ (rules baseline) and log it to MLflow
-	uv run python -m esg.eval.kpi
+eval-kpi:  ## Score the chosen KPI method on the dev gold sets (needs Ollama), logged to MLflow
+	uv run python -m esg.eval.kpi --method llm_mapper
 
 # --- App --------------------------------------------------------------------
 inspector:  ## Report Inspector on http://localhost:8501: parsed pages, boxes, tables

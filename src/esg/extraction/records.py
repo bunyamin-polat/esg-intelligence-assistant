@@ -32,6 +32,7 @@ class Observation:
     # "Ambition-based" Scope 3; only the first is compared across companies (D49)
     boundary: str = "ghg_protocol"
     combined_with: tuple[str, ...] = ()  # other metrics reported in the same value (D49)
+    flags: tuple[str, ...] = ()  # warnings from esg.extraction.checks; a value is never dropped
 
     @classmethod
     def at_cell(

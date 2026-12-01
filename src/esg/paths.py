@@ -8,6 +8,8 @@ DATA = ROOT / "data"
 RAW = DATA / "raw"
 INTERIM = DATA / "interim"
 PROCESSED = DATA / "processed"
+KPI = PROCESSED / "kpi"
+DB = DATA / "db" / "esg.db"
 MANIFEST = DATA / "manifest.csv"
 REGISTRY = INTERIM / "registry.csv"
 

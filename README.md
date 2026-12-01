@@ -4,7 +4,7 @@ Source-grounded analysis of corporate sustainability reports. Extract ESG metric
 
 [![CI](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml)
 
-> **Status: early development.** The report catalogue, the ingestion pipeline and document parsing (on the pilot report) are in place. Extraction and the app are in progress; see the [roadmap](#roadmap).
+> **Status: early development.** The report catalogue, the ingestion pipeline, document parsing and KPI extraction (on the pilot report) are in place. Retrieval, Q&A and the app are in progress; see the [roadmap](#roadmap).
 
 ## Why
 
@@ -18,6 +18,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Planned |
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | Planned |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
+| 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -47,20 +48,22 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`.
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. KPI extraction also needs [Ollama](https://ollama.com) running locally with the model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull qwen3:30b-a3b`, about 18 GB).
 
 ```bash
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
 make setup      # create the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
-make pipeline   # download, register and validate the 25 reports, then parse and clean the pilot report
+make pipeline   # download, register and validate the 25 reports; parse, clean and extract the pilot's KPIs into SQLite
 make help       # list every command
 ```
 
 `make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml) in order. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
 
 Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless output, `clean/` the kept elements as JSONL (one element per line with its page, bounding box and section), the data figures, and a Markdown view with page markers for reading.
+
+KPIs land in `data/processed/kpi/` (one observation per line, with its source page, table cell and flags) and in the SQLite database `data/db/esg.db`, which the app reads.
 
 The pipeline processes the reports listed under `active_docs` in [`params.yaml`](params.yaml). To parse other reports without changing that list, name them:
 
@@ -90,6 +93,27 @@ make inspector  # http://localhost:8501
 
 The left side shows the PDF page with the tables and data figures highlighted in a translucent colour; click one to select it, and its cells or the text inside the figure appear beside the page. Headings, text, list items, captions and footnotes stay in the data for search and Q&A: switch them on from the sidebar to inspect them, and open the developer view for the full list of a page's elements. The Tables and Figures tabs list every table and data figure in the report and jump to its page. Pages are rendered on demand, about 10–20 ms each, so even a 30 MB report opens instantly. The same rendering will highlight sources in the app.
 
+## KPI extraction
+
+Each report table goes through three steps:
+
+1. **The LLM names the metrics.** It is told which row reports which metric, reading group rows the way a person does ("GHGP-aligned" under "Category 1: Purchased goods and services" is Scope 3 category 1). It never writes a number.
+2. **Code reads the values.** Every number, year and unit comes from the cell, and units are converted through the table in [`configs/kpi_schema.yaml`](configs/kpi_schema.yaml). A table the parser broke is rebuilt from the PDF's own words.
+3. **Code checks the values.** Totals must add up, shares must stay within 0–100 %, and large jumps from one year to the next are flagged. A flagged value is kept and shown with its warning.
+
+The method was chosen by experiment. Each candidate was scored against hand-checked gold values: two development sets (NVIDIA FY2025, Alphabet's GHG table) and a held-out test set (Amazon's carbon footprint table), measured once after the method was frozen:
+
+| Method | F1, development (157 values) | F1, held-out test (64 values) | Wrong values on test |
+| --- | --- | --- | --- |
+| Rules (row labels matched to the schema) | 0.63 | 0.67 | 0 |
+| LLM writes the values | 0.79 | 0.31 | 9 |
+| **LLM names the metric, code reads the value** | **1.00** | **0.84** | **0** |
+
+```bash
+make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
+uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out test set
+```
+
 ## Data
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
@@ -111,12 +135,17 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
+├── eval/             hand-checked gold sets (KPIs)
 ├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   ├── ingestion/    manifest schema, download, register and validate stages
 │   ├── parsing/      parse (Docling) and clean stages
+│   ├── extraction/   KPI schema, rules, LLM mapper, checks and the kpi stage
+│   ├── storage/      build_db stage (SQLite)
+│   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes
 ├── tests/            unit tests
+├── prompts/          versioned LLM prompts
 ├── params.yaml       pipeline parameters
 └── Makefile          entry point for every command
 ```
@@ -126,6 +155,8 @@ Each report records the fiscal year it covers and the year it was published as s
 ```bash
 make check          # lint (ruff) and unit tests (pytest), the same checks CI runs
 make validate-data  # cross-check catalogue, downloaded PDFs and registry
+make eval-kpi       # score KPI extraction on the development gold sets (needs Ollama)
+make mlflow         # browse experiment runs on http://localhost:5001
 ```
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI runs `make check` on every push and pull request.
@@ -137,9 +168,10 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
-| LLM and retrieval *(planned)* | Qwen3.5 (local, via Ollama), LangChain, LangGraph, ChromaDB, BM25, SQLite |
+| LLM and storage | Qwen3 30B-A3B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
+| Retrieval *(planned)* | LangGraph, ChromaDB, BM25 |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
-| Operations *(planned)* | MLflow, Docker, Google Cloud Run |
+| Operations *(planned)* | Docker, Google Cloud Run |
 
 ## Roadmap
 

@@ -110,3 +110,10 @@ def test_gold_files_are_split_into_dev_and_held_out_test(tmp_path) -> None:
     assert gold_docs("dev", tmp_path) == ["a"]
     assert gold_docs("test", tmp_path) == ["b"]
     assert gold_docs("all", tmp_path) == ["a", "b"]
+
+
+def test_flags_are_counted_on_errors_and_on_correct_facts() -> None:
+    flagged_right = replace(obs("scope1", 2025, 12952), flags=("large_change",))
+    flagged_wrong = replace(obs("scope1", 2024, 11000), flags=("total_mismatch",))
+    result = score([flagged_right, flagged_wrong, obs("scope3", 2025, 6912577)], GOLD)
+    assert (result.flagged_correct, result.flagged_errors) == (1, 1)

@@ -11,3 +11,7 @@ stages:
     module: esg.parsing.parse
   - name: clean
     module: esg.parsing.clean
+  - name: kpi
+    module: esg.extraction.kpi
+  - name: build_db
+    module: esg.storage.build_db
