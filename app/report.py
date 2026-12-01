@@ -12,7 +12,7 @@ import streamlit as st
 
 from esg import paths, viewer
 from esg.ingestion.manifest import load_manifest
-from esg.storage.queries import FLAG_TEXT, observations, reports_with_kpis
+from esg.storage.queries import observations, reports_with_kpis
 
 DB = Path(os.environ.get("ESG_DB", paths.DB))
 SCALE = 1.6
@@ -74,7 +74,8 @@ with st.sidebar:
     )
     st.caption(
         "Values as reported by the company, read from the report's tables. "
-        "⚠ marks a value a plausibility check flagged: look at its source."
+        "⚠ marks a value to look at in its source: a plausibility check flagged it, or it "
+        "covers several metrics."
     )
 
 shown = [
@@ -82,7 +83,7 @@ shown = [
     for r in rows
     if r["topic"] in chosen_topics
     and r["fiscal_year"] in chosen_years
-    and (r["flags"] or not only_flagged)
+    and (r["warnings"] or not only_flagged)
     and (r["role"] == "kpi" or show_checks)
 ]
 key = f"kpis-{doc_id}-{len(shown)}"
@@ -123,10 +124,8 @@ with top_right:
             st.caption("A check value: read only to validate the KPIs, not compared.")
         if selected["boundary"] != "ghg_protocol":
             st.caption("On the company's own boundary, not the GHG Protocol one.")
-        if selected["combined_with"]:
-            st.caption("Reported together with " + ", ".join(selected["combined_with"]) + ".")
-        for flag in selected["flags"]:
-            st.warning(FLAG_TEXT.get(flag, flag), icon="⚠️")
+        for text in selected["warnings"]:
+            st.warning(text, icon="⚠️")
         st.caption(f"As reported in {report['report_title']}.")
 
 st.dataframe(
@@ -137,9 +136,7 @@ st.dataframe(
             "Value": number(r["value"]),
             "Unit": r["unit"] or "?",
             "Page": r["page"],
-            "Warning": ("⚠ " + "; ".join(FLAG_TEXT.get(f, f) for f in r["flags"]))
-            if r["flags"]
-            else "",
+            "Warning": "⚠ " + "; ".join(r["warnings"]) if r["warnings"] else "",
         }
         for r in shown
     ],
