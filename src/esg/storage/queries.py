@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ def connect(db_path: Path = paths.DB) -> sqlite3.Connection:
 def reports_with_kpis(db_path: Path = paths.DB) -> list[dict[str, Any]]:
     """Reports that have at least one KPI, with their company and period, newest first. Check
     values (role `check`) do not count as KPIs."""
-    with connect(db_path) as con:
+    with closing(connect(db_path)) as con:  # `with con` alone would not close it
         rows = con.execute(
             """SELECT d.*, COUNT(o.id) AS n_kpis
             FROM documents d JOIN metric_observations o USING (doc_id)
@@ -43,7 +44,7 @@ def reports_with_kpis(db_path: Path = paths.DB) -> list[dict[str, Any]]:
 def observations(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
     """A report's KPIs in table order (page, row, column), JSON fields decoded, each with its
     `warnings` for people: the check flags, and a value reported together with other metrics."""
-    with connect(db_path) as con:
+    with closing(connect(db_path)) as con:
         rows = con.execute(
             "SELECT * FROM metric_observations WHERE doc_id = ? ORDER BY page, row, col",
             (doc_id,),
