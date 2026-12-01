@@ -1,0 +1,115 @@
+"""Read a clean table the way the KPI mappers need it.
+
+A `Grid` holds the cells by their original row and column (a spanning cell fills every slot it
+covers). `layout()` finds the header row whose cells are years ("FY25", "FY2025", "2025") and
+an optional "Unit" column. `find_unit()` looks for the unit of a row where reports put it: a
+Unit column (Alphabet), parentheses in the row label ("Renewable electricity percentage (%)")
+or in a group row above ("GHG Emissions (MT CO2e)", NVIDIA). Only units the metric's dimension
+knows are accepted, so a word in parentheses is never taken for a unit.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from esg.extraction.schema import Dimension
+from esg.extraction.values import parse_value
+
+FISCAL_YEAR = re.compile(r"(?:FY\s?)?(20\d{2})|FY\s?(\d{2})", re.IGNORECASE)
+PARENS = re.compile(r"\(([^()]*)\)")
+
+
+def year_of(text: str) -> int | None:
+    """The fiscal year a header cell names, or None."""
+    match = FISCAL_YEAR.fullmatch(text.strip())
+    if not match:
+        return None
+    return int(match[1]) if match[1] else 2000 + int(match[2])
+
+
+@dataclass(frozen=True)
+class Grid:
+    cells: dict[tuple[int, int], dict[str, Any]]
+    rows: tuple[int, ...]  # original row numbers, rows dropped by the clean stage left out
+    n_cols: int
+
+    @classmethod
+    def from_table(cls, table: dict[str, Any]) -> Grid:
+        cells: dict[tuple[int, int], dict[str, Any]] = {}
+        for cell in table["cells"]:
+            for row in range(cell["row"], cell["row"] + cell.get("row_span", 1)):
+                for col in range(cell["col"], cell["col"] + cell.get("col_span", 1)):
+                    cells[(row, col)] = cell
+        rows = tuple(sorted({row for row, _ in cells}))
+        n_cols = 1 + max((col for _, col in cells), default=-1)
+        return cls(cells, rows, n_cols)
+
+    def cell(self, row: int, col: int) -> dict[str, Any] | None:
+        return self.cells.get((row, col))
+
+    def text(self, row: int, col: int) -> str:
+        cell = self.cells.get((row, col))
+        return cell["text"].strip() if cell else ""
+
+
+@dataclass(frozen=True)
+class Layout:
+    header_row: int
+    years: dict[int, int]  # column -> fiscal year
+    unit_col: int | None
+
+
+def layout(grid: Grid) -> Layout | None:
+    """The first row that names at least two different years, with its year columns."""
+    for row in grid.rows:
+        years: dict[int, int] = {}
+        for col in range(grid.n_cols):
+            year = year_of(grid.text(row, col))
+            if year is not None and year not in years.values():  # a spanning header: once
+                years[col] = year
+        if len(years) >= 2:
+            unit_col = next(
+                (
+                    c
+                    for c in range(grid.n_cols)
+                    if grid.text(row, c).casefold() in ("unit", "units")
+                ),
+                None,
+            )
+            return Layout(row, years, unit_col)
+    return None
+
+
+def is_group_row(grid: Grid, lay: Layout, row: int) -> bool:
+    """A row with a label but no value under any year: a heading inside the table."""
+    has_label = bool(grid.text(row, 0))
+    has_value = any(parse_value(grid.text(row, col)) for col in lay.years)
+    return has_label and not has_value
+
+
+def group_rows_above(grid: Grid, lay: Layout, row: int) -> list[str]:
+    """Labels of the group rows between the header and `row`, nearest first."""
+    above = [r for r in grid.rows if lay.header_row < r < row]
+    return [grid.text(r, 0) for r in reversed(above) if is_group_row(grid, lay, r)]
+
+
+def unit_candidates(text: str) -> list[str]:
+    """Each parenthesized part of `text` and its word suffixes, longest first:
+    "(Scope 1 and 2 mtCO2e/$M revenue)" -> ..., "mtCO2e/$M revenue", "revenue"."""
+    out = []
+    for part in PARENS.findall(text):
+        words = part.split()
+        out.extend(" ".join(words[i:]) for i in range(len(words)))
+    return out
+
+
+def find_unit(dimension: Dimension, unit_cell: str, label: str, groups: list[str]) -> str | None:
+    """The first unit of `dimension` found in the Unit column, the row label or a group row."""
+    candidates = [unit_cell, *unit_candidates(label)]
+    candidates += [c for group in groups for c in unit_candidates(group)]
+    for candidate in candidates:
+        if candidate and dimension.factor(candidate) is not None:
+            return candidate
+    return "" if dimension.factor("") is not None else None  # a ratio such as PUE has none

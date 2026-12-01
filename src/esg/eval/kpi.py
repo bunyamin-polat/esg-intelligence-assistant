@@ -1,0 +1,225 @@
+"""Score a KPI extraction method against a gold file in eval/kpi/ (experiments E1-E4).
+
+Run with `make eval-kpi` (all gold files, the rules baseline) or
+`uv run python -m esg.eval.kpi --method rules --docs nvidia_fy2025_sr`.
+
+A fact is a metric, a fiscal year and a value in the metric's standard unit. A predicted fact is
+correct when the gold set has that metric and year with the same value; the same fact found in
+two tables counts once.
+
+- precision: correct facts / predicted facts; recall: gold facts found / gold facts
+- errors: wrong_value (metric and year in gold, other value), no_unit (no unit found, so no
+  standard value), extra (metric and year not in gold), missing (gold fact not found)
+- ungrounded: predicted values that the cited cell does not hold; zero for the rules by
+  construction, the measure that matters once an LLM writes values
+- out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored
+
+Every run is logged to MLflow (experiment `kpi-extraction`) with a fact-by-fact comparison.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from esg import paths, viewer
+from esg.extraction import rules
+from esg.extraction.records import Observation
+from esg.extraction.schema import Schema, load_schema
+from esg.extraction.values import parse_value
+
+GOLD_DIR = paths.EVAL / "kpi"
+EXPERIMENT = "kpi-extraction"
+Method = Callable[[str, list[dict[str, Any]], Schema], list[Observation]]
+METHODS: dict[str, Method] = {rules.METHOD: rules.extract}
+
+
+@dataclass(frozen=True)
+class Gold:
+    doc_id: str
+    status: str
+    facts: dict[tuple[str, int], float]  # (metric, fiscal year) -> value in the standard unit
+    labels: dict[tuple[str, int], tuple[int, str]]  # -> page and row label, for the report
+    pages: frozenset[int] | None = None  # pages the gold set covers; None: the whole report
+
+
+def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
+    raw = yaml.safe_load((gold_dir / f"{doc_id}.yaml").read_text(encoding="utf-8"))
+    facts, labels = {}, {}
+    for obs in raw["observations"]:
+        key = (obs["metric"], obs["fiscal_year"])
+        facts[key] = schema.to_standard(obs["value"], obs["unit"], obs["metric"])
+        labels[key] = (obs["page"], obs["label"])
+    pages = frozenset(raw["pages"]) if raw.get("pages") else None
+    return Gold(doc_id, raw["status"], facts, labels, pages)
+
+
+@dataclass
+class Score:
+    n_gold: int
+    correct: int = 0
+    wrong_value: int = 0
+    no_unit: int = 0
+    extra: int = 0
+    missing: int = 0
+    ungrounded: int = 0
+    out_of_scope: int = 0  # predictions on pages the gold set does not cover, not scored
+    rows: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def n_predicted(self) -> int:
+        return self.correct + self.wrong_value + self.no_unit + self.extra
+
+    @property
+    def precision(self) -> float:
+        return self.correct / self.n_predicted if self.n_predicted else 0.0
+
+    @property
+    def recall(self) -> float:
+        return (self.n_gold - self.missing) / self.n_gold if self.n_gold else 0.0
+
+    @property
+    def f1(self) -> float:
+        p, r = self.precision, self.recall
+        return 2 * p * r / (p + r) if p + r else 0.0
+
+    def metrics(self) -> dict[str, float]:
+        names = ["precision", "recall", "f1", "n_gold", "n_predicted", "correct", "wrong_value"]
+        names += ["no_unit", "extra", "missing", "ungrounded", "out_of_scope"]
+        return {name: float(getattr(self, name)) for name in names}
+
+
+def same(a: float, b: float) -> bool:
+    return math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9)
+
+
+def score(predicted: list[Observation], gold: Gold) -> Score:
+    result = Score(n_gold=len(gold.facts))
+    facts: dict[tuple[str, int, float | None], Observation] = {}
+    for obs in predicted:
+        if gold.pages is not None and obs.page not in gold.pages:
+            result.out_of_scope += 1
+            continue
+        facts.setdefault((obs.metric, obs.fiscal_year, obs.value_std), obs)
+    found: set[tuple[str, int]] = set()
+    for (metric, year, value), obs in facts.items():
+        key = (metric, year)
+        if value is None:
+            status = "no_unit"
+        elif key not in gold.facts:
+            status = "extra"
+        elif same(value, gold.facts[key]):
+            status = "correct"
+            found.add(key)
+        else:
+            status = "wrong_value"
+        setattr(result, status, getattr(result, status) + 1)
+        cell = parse_value(obs.cell_text)
+        if cell is None or not same(cell.value, obs.value):
+            result.ungrounded += 1
+        result.rows.append(
+            {
+                "status": status,
+                "metric": metric,
+                "fiscal_year": year,
+                "predicted": value,
+                "gold": gold.facts.get(key),
+                "page": obs.page,
+                "label": obs.label,
+                "cell_text": obs.cell_text,
+            }
+        )
+    for key in sorted(set(gold.facts) - found):
+        result.missing += 1
+        page, label = gold.labels[key]
+        result.rows.append(
+            {
+                "status": "missing",
+                "metric": key[0],
+                "fiscal_year": key[1],
+                "predicted": None,
+                "gold": gold.facts[key],
+                "page": page,
+                "label": label,
+                "cell_text": None,
+            }
+        )
+    return result
+
+
+def log_to_mlflow(result: Score, method: str, gold: Gold, schema: Schema, seconds: float) -> str:
+    import mlflow  # slow to import; only needed when a run is logged
+
+    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
+    mlflow.set_experiment(EXPERIMENT)
+    with mlflow.start_run(run_name=f"{method} · {gold.doc_id}") as run:
+        mlflow.log_params(
+            {
+                "method": method,
+                "doc_id": gold.doc_id,
+                "gold_status": gold.status,
+                "schema_version": schema.version,
+                "package_version": version("esg-intelligence-assistant"),
+            }
+        )
+        mlflow.log_metrics(result.metrics() | {"seconds": seconds})
+        mlflow.log_dict({"rows": result.rows}, "comparison.json")
+        return run.info.run_id
+
+
+def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
+    lines = [
+        f"{gold.doc_id} · {method} · gold {gold.status} · {seconds:.2f} s",
+        f"  precision {result.precision:.3f} · recall {result.recall:.3f} · F1 {result.f1:.3f}",
+        f"  gold {result.n_gold} · predicted {result.n_predicted} · correct {result.correct}"
+        f" · wrong value {result.wrong_value} · no unit {result.no_unit}"
+        f" · extra {result.extra} · missing {result.missing} · ungrounded {result.ungrounded}"
+        f" · out of scope {result.out_of_scope}",
+    ]
+    for row in result.rows:
+        if row["status"] != "correct":
+            lines.append(
+                f"  {row['status']:<11} p.{row['page']} {row['metric']} {row['fiscal_year']}:"
+                f" predicted {row['predicted']}, gold {row['gold']} ({row['label']!r})"
+            )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Score a KPI extraction method.")
+    parser.add_argument("--method", choices=sorted(METHODS), default=rules.METHOD)
+    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every gold file")
+    parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    args = parser.parse_args(argv)
+    schema = load_schema()
+    docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
+    for doc_id in docs:
+        gold = load_gold(doc_id, schema)
+        elements, _ = viewer.read_clean(doc_id)
+        if not elements:
+            print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
+            return 1
+        start = time.perf_counter()
+        predicted = METHODS[args.method](doc_id, elements, schema)
+        seconds = time.perf_counter() - start
+        result = score(predicted, gold)
+        print(report(result, gold, args.method, seconds))
+        if not args.no_mlflow:
+            run_id = log_to_mlflow(result, args.method, gold, schema, seconds)
+            print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

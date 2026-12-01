@@ -1,0 +1,140 @@
+# Gold KPI observations for alphabet_fy2025_er: the GHG emissions table on page 90, as reported.
+# A second company for experiment E1, because the schema's typical labels were partly written
+# from the pilot's tables. This table differs from the pilot's: a Unit column, seven calendar
+# years (2019-2025), and rows named by the group row above them ("GHGP-aligned" under
+# "Category 1: ...").
+#
+# Drafted from the PDF text layer of page 90, independently of any extractor. Set
+# `status: verified` once every row is checked by hand.
+#
+# Conventions (D49):
+# - only values on the GHG Protocol boundary ("GHGP-aligned"); Alphabet's own "Ambition-based"
+#   boundary (footnote 195) and the adjustment rows between the two are not part of this set
+# - categories 2 and 11 are reported as one total (footnote 196): stored under scope3_cat2 with
+#   `combined_with: [scope3_cat11]`
+# - footnotes 194 (recalculated history) and 195 apply to the whole table
+doc_id: alphabet_fy2025_er
+status: draft
+pages: [90]  # this gold set covers one table; predictions elsewhere are not scored
+
+footnotes:
+  "194": >-
+    In 2025, we recalculated certain previously reported metrics in accordance with our internal
+    recalculation policy for improved accuracy. For more details, refer to the Recalculation of
+    previous environmental metrics section.
+  "195": >-
+    While we haven't excluded any Alphabet scope 1 or scope 2 emissions from our carbon reduction
+    ambition boundary, we've excluded specific activities within scope 3 that are peripheral to
+    our core operations and where our ability to influence emissions reductions is limited: food
+    program purchases, certain purchased goods and services associated with Alphabet's day-to-day
+    operations, and Other Bets capital goods. This boundary is in line with SBTi's guidelines for
+    target validation. For more details, refer to the Ambitions section.
+  "196": >-
+    We present all emissions from category 2 (Capital goods) and category 11 (Use of sold
+    products) as an aggregated total for business reasons.
+
+observations:
+  # Scope 1
+  - {metric: scope1, fiscal_year: 2019, value: 65300, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2020, value: 50200, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2021, value: 57600, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2022, value: 89400, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2023, value: 75100, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2024, value: 71700, unit: tCO2e, page: 90, label: "Scope 1"}
+  - {metric: scope1, fiscal_year: 2025, value: 86100, unit: tCO2e, page: 90, label: "Scope 1"}
+  # Scope 2 (location-based)
+  - {metric: scope2_location, fiscal_year: 2019, value: 5173000, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2020, value: 5845000, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2021, value: 6498700, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2022, value: 7963700, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2023, value: 9085700, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2024, value: 11067100, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  - {metric: scope2_location, fiscal_year: 2025, value: 15148700, unit: tCO2e, page: 90, label: "Scope 2 (location-based)"}
+  # Scope 2 (market-based)
+  - {metric: scope2_market, fiscal_year: 2019, value: 788200, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2020, value: 921200, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2021, value: 1769400, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2022, value: 2430200, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2023, value: 3288000, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2024, value: 2898600, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  - {metric: scope2_market, fiscal_year: 2025, value: 2815000, unit: tCO2e, page: 90, label: "Scope 2 (market-based)"}
+  # Total operational emissions: scope 1 and 2 (market-based)
+  - {metric: scope1_2_market, fiscal_year: 2019, value: 853500, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2020, value: 971400, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2021, value: 1827000, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2022, value: 2519600, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2023, value: 3363100, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2024, value: 2970300, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  - {metric: scope1_2_market, fiscal_year: 2025, value: 2901100, unit: tCO2e, page: 90, label: "Total operational emissions: scope 1 and 2 (market-based)"}
+  # Category 1: Purchased goods and services › GHGP-aligned
+  - {metric: scope3_cat1, fiscal_year: 2019, value: 2837000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2020, value: 2512000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2021, value: 3000000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2022, value: 3583000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2023, value: 3972000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2024, value: 3584000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  - {metric: scope3_cat1, fiscal_year: 2025, value: 4023000, unit: tCO2e, page: 90, label: "Category 1: Purchased goods and services › GHGP-aligned"}
+  # Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned
+  - {metric: scope3_cat2, fiscal_year: 2019, value: 4942000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2020, value: 4546000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2021, value: 4882000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2022, value: 4334000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2023, value: 5035000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2024, value: 6879000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  - {metric: scope3_cat2, fiscal_year: 2025, value: 8979000, unit: tCO2e, page: 90, label: "Category 2: Capital goods and Category 11: Use of sold products › GHGP-aligned", combined_with: [scope3_cat11], footnote: "196"}
+  # Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned
+  - {metric: scope3_cat3, fiscal_year: 2019, value: 430000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2020, value: 519000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2021, value: 704000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2022, value: 971000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2023, value: 1230000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2024, value: 666000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  - {metric: scope3_cat3, fiscal_year: 2025, value: 718000, unit: tCO2e, page: 90, label: "Category 3: Fuel- and energy-related activities not included in scope 1 or scope 2 › GHGP-aligned"}
+  # Category 4: Upstream transportation and distribution › GHGP-aligned
+  - {metric: scope3_cat4, fiscal_year: 2019, value: 476000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2020, value: 440000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2021, value: 460000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2022, value: 533000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2023, value: 570000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2024, value: 853000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  - {metric: scope3_cat4, fiscal_year: 2025, value: 1073000, unit: tCO2e, page: 90, label: "Category 4: Upstream transportation and distribution › GHGP-aligned"}
+  # Category 5: Waste generated in operations › GHGP-aligned
+  - {metric: scope3_cat5, fiscal_year: 2019, value: 14000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2020, value: 7000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2021, value: 7000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2022, value: 7000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2023, value: 8000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2024, value: 12000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  - {metric: scope3_cat5, fiscal_year: 2025, value: 9000, unit: tCO2e, page: 90, label: "Category 5: Waste generated in operations › GHGP-aligned"}
+  # Category 6: Business travel › GHGP-aligned
+  - {metric: scope3_cat6, fiscal_year: 2019, value: 472000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2020, value: 180000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2021, value: 37000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2022, value: 270000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2023, value: 291000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2024, value: 399000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  - {metric: scope3_cat6, fiscal_year: 2025, value: 449000, unit: tCO2e, page: 90, label: "Category 6: Business travel › GHGP-aligned"}
+  # Category 7: Employee commuting › GHGP-aligned
+  - {metric: scope3_cat7, fiscal_year: 2019, value: 203000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2020, value: 52000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2021, value: 29000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2022, value: 115000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2023, value: 96000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2024, value: 137000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  - {metric: scope3_cat7, fiscal_year: 2025, value: 140000, unit: tCO2e, page: 90, label: "Category 7: Employee commuting › GHGP-aligned"}
+  # Category 8: Upstream leased assets › GHGP-aligned
+  - {metric: scope3_cat8, fiscal_year: 2019, value: 127000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2020, value: 142000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2021, value: 213000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2022, value: 266000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2023, value: 355000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2024, value: 437000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  - {metric: scope3_cat8, fiscal_year: 2025, value: 555000, unit: tCO2e, page: 90, label: "Category 8: Upstream leased assets › GHGP-aligned"}
+  # Total scope 3 › GHGP-aligned
+  - {metric: scope3, fiscal_year: 2019, value: 9501000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2020, value: 8398000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2021, value: 9332000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2022, value: 10079000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2023, value: 11557000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2024, value: 12967000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
+  - {metric: scope3, fiscal_year: 2025, value: 15946000, unit: tCO2e, page: 90, label: "Total scope 3 › GHGP-aligned"}
