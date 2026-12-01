@@ -1,0 +1,108 @@
+# Gold KPI observations for amazon_fy2025_sr: the carbon footprint table on page 46.
+# HELD-OUT TEST SET (split: test). Methods are developed on the dev sets only; this file is
+# scored once, for the final measurement: uv run python -m esg.eval.kpi --split test
+#
+# Drafted from the PDF text layer of page 46, independently of any extractor. Set
+# `status: verified` once every row is checked by hand.
+#
+# Conventions:
+# - units: emissions in MMT CO2e (million metric tons, the group row); the intensity is written
+#   "grams of CO2e per $ of revenue" and stored in the schema's spelling "gCO2e/$ revenue"
+# - Scope 2: the table does not name the method; Amazon reports market-based Scope 2 (its
+#   Carbon Methodology), so the row is scope2_market (to check)
+# - not in this set: the components of Scope 1 ("Fossil Fuels", "Refrigerants"), the total
+#   footprint (no schema metric) and the year-over-year column
+doc_id: amazon_fy2025_sr
+status: draft
+split: test
+pages: [46]
+
+footnotes:
+  "*": >-
+    Scopes 1, 3.1, 3.3, and 3.4 include the application of Environmental Attribute
+    Certificates (EAC): 41.2K MTCO2e reduction of Scope 1 through Sustainable Aviation Fuel
+    certificates (SAFc) and Renewable Diesel certificates (RD); 23.7K MTCO2e reduction in
+    Scope 3.1 through sustainable agricultural certificates; 4.3K MTCO2e increase in Scope 3.3
+    accounting for the full life cycle emissions of Scope 1 SAFc and RD, and 138.8K reduction
+    in Scope 3.4 MTCO2e through SAFc and Sustainable Marine Fuel certificates. The net impact
+    from EACs to our emissions is 199.4K MTCO₂e. Learn more about carbon insets and EACs on
+    Amazon’s Sustainability Exchange .
+
+observations:
+  # Carbon intensity (grams of CO2e per $ of revenue)
+  - {metric: ghg_intensity_revenue, fiscal_year: 2019, value: 182.4, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2020, value: 157.1, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2021, value: 152.3, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2022, value: 127.2, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2023, value: 113.6, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2024, value: 109, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  - {metric: ghg_intensity_revenue, fiscal_year: 2025, value: 112.8, unit: "gCO2e/$ revenue", page: 46, label: "Carbon intensity (grams of CO2e per $ of revenue)"}
+  # Emissions from Direct Operations (Scope 1)*
+  - {metric: scope1, fiscal_year: 2019, value: 5.76, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2020, value: 9.62, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2021, value: 12.11, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2022, value: 13.02, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2023, value: 14.22, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2024, value: 15.13, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  - {metric: scope1, fiscal_year: 2025, value: 15.37, unit: "MMT CO2e", page: 46, label: "Emissions from Direct Operations (Scope 1)*", footnote: "*"}
+  # Emissions from Purchased Electricity (Scope 2)
+  - {metric: scope2_market, fiscal_year: 2019, value: 5.5, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2020, value: 5.27, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2021, value: 4.07, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2022, value: 3.06, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2023, value: 2.76, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2024, value: 2.8, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  - {metric: scope2_market, fiscal_year: 2025, value: 3.74, unit: "MMT CO2e", page: 46, label: "Emissions from Purchased Electricity (Scope 2)"}
+  # Emissions from Indirect Sources (Scope 3)*
+  - {metric: scope3, fiscal_year: 2019, value: 39.91, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2020, value: 45.75, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2021, value: 55.36, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2022, value: 49.29, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2023, value: 48.3, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2024, value: 51.62, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  - {metric: scope3, fiscal_year: 2025, value: 61.74, unit: "MMT CO2e", page: 46, label: "Emissions from Indirect Sources (Scope 3)*", footnote: "*"}
+  # Purchased Goods and Services (Amazon corporate purchases made for Amazon’s operations and services, Amazon-branded products)
+  - {metric: scope3_cat1, fiscal_year: 2022, value: 16.15, unit: "MMT CO2e", page: 46, label: "Purchased Goods and Services (Amazon corporate purchases made for Amazon’s operations and services, Amazon-branded products)", footnote: "*"}
+  - {metric: scope3_cat1, fiscal_year: 2023, value: 15.78, unit: "MMT CO2e", page: 46, label: "Purchased Goods and Services (Amazon corporate purchases made for Amazon’s operations and services, Amazon-branded products)", footnote: "*"}
+  - {metric: scope3_cat1, fiscal_year: 2024, value: 16.71, unit: "MMT CO2e", page: 46, label: "Purchased Goods and Services (Amazon corporate purchases made for Amazon’s operations and services, Amazon-branded products)", footnote: "*"}
+  - {metric: scope3_cat1, fiscal_year: 2025, value: 18.63, unit: "MMT CO2e", page: 46, label: "Purchased Goods and Services (Amazon corporate purchases made for Amazon’s operations and services, Amazon-branded products)", footnote: "*"}
+  # Capital Goods
+  - {metric: scope3_cat2, fiscal_year: 2022, value: 10.39, unit: "MMT CO2e", page: 46, label: "Capital Goods"}
+  - {metric: scope3_cat2, fiscal_year: 2023, value: 10.03, unit: "MMT CO2e", page: 46, label: "Capital Goods"}
+  - {metric: scope3_cat2, fiscal_year: 2024, value: 11.82, unit: "MMT CO2e", page: 46, label: "Capital Goods"}
+  - {metric: scope3_cat2, fiscal_year: 2025, value: 16.96, unit: "MMT CO2e", page: 46, label: "Capital Goods"}
+  # Fuel and Energy-Related Activities
+  - {metric: scope3_cat3, fiscal_year: 2022, value: 4.4, unit: "MMT CO2e", page: 46, label: "Fuel and Energy-Related Activities", footnote: "*"}
+  - {metric: scope3_cat3, fiscal_year: 2023, value: 5.03, unit: "MMT CO2e", page: 46, label: "Fuel and Energy-Related Activities", footnote: "*"}
+  - {metric: scope3_cat3, fiscal_year: 2024, value: 4.55, unit: "MMT CO2e", page: 46, label: "Fuel and Energy-Related Activities", footnote: "*"}
+  - {metric: scope3_cat3, fiscal_year: 2025, value: 5.7, unit: "MMT CO2e", page: 46, label: "Fuel and Energy-Related Activities", footnote: "*"}
+  # Upstream Transportation and Distribution
+  - {metric: scope3_cat4, fiscal_year: 2022, value: 10.1, unit: "MMT CO2e", page: 46, label: "Upstream Transportation and Distribution", footnote: "*"}
+  - {metric: scope3_cat4, fiscal_year: 2023, value: 8.88, unit: "MMT CO2e", page: 46, label: "Upstream Transportation and Distribution", footnote: "*"}
+  - {metric: scope3_cat4, fiscal_year: 2024, value: 9.61, unit: "MMT CO2e", page: 46, label: "Upstream Transportation and Distribution", footnote: "*"}
+  - {metric: scope3_cat4, fiscal_year: 2025, value: 10.87, unit: "MMT CO2e", page: 46, label: "Upstream Transportation and Distribution", footnote: "*"}
+  # Business Travel
+  - {metric: scope3_cat6, fiscal_year: 2022, value: 0.79, unit: "MMT CO2e", page: 46, label: "Business Travel"}
+  - {metric: scope3_cat6, fiscal_year: 2023, value: 0.82, unit: "MMT CO2e", page: 46, label: "Business Travel"}
+  - {metric: scope3_cat6, fiscal_year: 2024, value: 0.98, unit: "MMT CO2e", page: 46, label: "Business Travel"}
+  - {metric: scope3_cat6, fiscal_year: 2025, value: 1.04, unit: "MMT CO2e", page: 46, label: "Business Travel"}
+  # Employee Commuting
+  - {metric: scope3_cat7, fiscal_year: 2022, value: 2.93, unit: "MMT CO2e", page: 46, label: "Employee Commuting"}
+  - {metric: scope3_cat7, fiscal_year: 2023, value: 2.7, unit: "MMT CO2e", page: 46, label: "Employee Commuting"}
+  - {metric: scope3_cat7, fiscal_year: 2024, value: 2.76, unit: "MMT CO2e", page: 46, label: "Employee Commuting"}
+  - {metric: scope3_cat7, fiscal_year: 2025, value: 2.98, unit: "MMT CO2e", page: 46, label: "Employee Commuting"}
+  # Downstream Transportation and Distribution
+  - {metric: scope3_cat9, fiscal_year: 2022, value: 3.31, unit: "MMT CO2e", page: 46, label: "Downstream Transportation and Distribution"}
+  - {metric: scope3_cat9, fiscal_year: 2023, value: 3.52, unit: "MMT CO2e", page: 46, label: "Downstream Transportation and Distribution"}
+  - {metric: scope3_cat9, fiscal_year: 2024, value: 3.73, unit: "MMT CO2e", page: 46, label: "Downstream Transportation and Distribution"}
+  - {metric: scope3_cat9, fiscal_year: 2025, value: 4.01, unit: "MMT CO2e", page: 46, label: "Downstream Transportation and Distribution"}
+  # Use of Sold Products (Amazon Devices)
+  - {metric: scope3_cat11, fiscal_year: 2022, value: 1.18, unit: "MMT CO2e", page: 46, label: "Use of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat11, fiscal_year: 2023, value: 1.5, unit: "MMT CO2e", page: 46, label: "Use of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat11, fiscal_year: 2024, value: 1.43, unit: "MMT CO2e", page: 46, label: "Use of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat11, fiscal_year: 2025, value: 1.52, unit: "MMT CO2e", page: 46, label: "Use of Sold Products (Amazon Devices)"}
+  # End-of-Life Treatment of Sold Products (Amazon Devices)
+  - {metric: scope3_cat12, fiscal_year: 2022, value: 0.04, unit: "MMT CO2e", page: 46, label: "End-of-Life Treatment of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat12, fiscal_year: 2023, value: 0.04, unit: "MMT CO2e", page: 46, label: "End-of-Life Treatment of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat12, fiscal_year: 2024, value: 0.03, unit: "MMT CO2e", page: 46, label: "End-of-Life Treatment of Sold Products (Amazon Devices)"}
+  - {metric: scope3_cat12, fiscal_year: 2025, value: 0.03, unit: "MMT CO2e", page: 46, label: "End-of-Life Treatment of Sold Products (Amazon Devices)"}
