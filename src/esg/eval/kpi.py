@@ -15,6 +15,8 @@ two tables counts once.
 - out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored;
   methods only see the tables on those pages anyway, so an LLM is not asked in vain
 - variant: values on a company-specific boundary (Alphabet's "Ambition-based"), not scored
+- flagged_errors / flagged_correct: how many wrong and how many correct facts the plausibility
+  checks (`esg.extraction.checks`) flag, to see whether the flags point at the errors
 
 Every run is logged to MLflow (experiment `kpi-extraction`) with a fact-by-fact comparison.
 """
@@ -37,7 +39,7 @@ from typing import Any
 import yaml
 
 from esg import paths, viewer
-from esg.extraction import llm, rules
+from esg.extraction import checks, llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
@@ -94,6 +96,8 @@ class Score:
     ungrounded: int = 0
     out_of_scope: int = 0  # predictions on pages the gold set does not cover, not scored
     variant: int = 0  # values on a company-specific boundary, not compared (D49)
+    flagged_errors: int = 0  # wrong, unit-less or extra facts the checks flag
+    flagged_correct: int = 0  # correct facts the checks flag (false alarms)
     rows: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -116,6 +120,7 @@ class Score:
     def metrics(self) -> dict[str, float]:
         names = ["precision", "recall", "f1", "n_gold", "n_predicted", "correct", "wrong_value"]
         names += ["no_unit", "extra", "missing", "ungrounded", "out_of_scope", "variant"]
+        names += ["flagged_errors", "flagged_correct"]
         return {name: float(getattr(self, name)) for name in names}
 
 
@@ -147,6 +152,10 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
         else:
             status = "wrong_value"
         setattr(result, status, getattr(result, status) + 1)
+        if obs.flags and status == "correct":
+            result.flagged_correct += 1
+        elif obs.flags:
+            result.flagged_errors += 1
         cell = parse_value(obs.cell_text)
         if cell is None or not same(cell.value, obs.value):
             result.ungrounded += 1
@@ -160,6 +169,7 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
                 "page": obs.page,
                 "label": obs.label,
                 "cell_text": obs.cell_text,
+                "flags": list(obs.flags),
             }
         )
     for key in sorted(set(gold.facts) - found):
@@ -249,12 +259,15 @@ def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
         f" · wrong value {result.wrong_value} · no unit {result.no_unit}"
         f" · extra {result.extra} · missing {result.missing} · ungrounded {result.ungrounded}"
         f" · out of scope {result.out_of_scope} · variant {result.variant}",
+        f"  checks: flagged errors {result.flagged_errors} of"
+        f" {result.n_predicted - result.correct} · flagged correct {result.flagged_correct}",
     ]
     for row in result.rows:
         if row["status"] != "correct":
             lines.append(
                 f"  {row['status']:<11} p.{row['page']} {row['metric']} {row['fiscal_year']}:"
                 f" predicted {row['predicted']}, gold {row['gold']} ({row['label']!r})"
+                + (f" flags {row['flags']}" if row.get("flags") else "")
             )
     return "\n".join(lines)
 
@@ -298,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
                 doc_id, elements[doc_id], schema, stats, gold.pages, **options
             )
             seconds = time.perf_counter() - start
-            result = score(predicted, gold)
+            result = score(checks.check(predicted, schema), gold)
             results.append(result)
             print(report(result, gold, args.method, seconds))
             if stats:
