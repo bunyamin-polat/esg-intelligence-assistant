@@ -89,3 +89,24 @@ def test_values_on_a_company_specific_boundary_are_not_scored() -> None:
     ambition = obs("scope3", 2025, 11572000, boundary="company_specific")
     result = score([ambition, obs("scope1", 2025, 12952)], GOLD)
     assert (result.correct, result.wrong_value, result.variant) == (1, 0, 1)
+
+
+def test_pooled_scores_add_the_counts_of_every_gold_file() -> None:
+    from esg.eval.kpi import Score, pooled
+
+    a = Score(n_gold=66, correct=57, wrong_value=6, no_unit=6, missing=9)
+    b = Score(n_gold=91, correct=91)
+    precision, recall, f1 = pooled([a, b])
+    assert precision == pytest.approx(148 / 160)
+    assert recall == pytest.approx(148 / 157)
+    assert f1 == pytest.approx(2 * precision * recall / (precision + recall))
+
+
+def test_gold_files_are_split_into_dev_and_held_out_test(tmp_path) -> None:
+    from esg.eval.kpi import gold_docs
+
+    (tmp_path / "a.yaml").write_text("doc_id: a\n", encoding="utf-8")  # no split: dev
+    (tmp_path / "b.yaml").write_text("doc_id: b\nsplit: test\n", encoding="utf-8")
+    assert gold_docs("dev", tmp_path) == ["a"]
+    assert gold_docs("test", tmp_path) == ["b"]
+    assert gold_docs("all", tmp_path) == ["a", "b"]

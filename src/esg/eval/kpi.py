@@ -1,6 +1,6 @@
 """Score a KPI extraction method against a gold file in eval/kpi/ (experiments E1-E4).
 
-Run with `make eval-kpi` (all gold files, the rules baseline) or, for one method and report,
+Run with `make eval-kpi` (the dev gold files, the rules baseline) or, for one method and report,
 `uv run python -m esg.eval.kpi --method rules --docs nvidia_fy2025_sr`.
 
 A fact is a metric, a fiscal year and a value in the metric's standard unit. A predicted fact is
@@ -59,6 +59,17 @@ class Gold:
     facts: dict[tuple[str, int], float]  # (metric, fiscal year) -> value in the standard unit
     labels: dict[tuple[str, int], tuple[int, str]]  # -> page and row label, for the report
     pages: frozenset[int] | None = None  # pages the gold set covers; None: the whole report
+
+
+def gold_docs(split: str, gold_dir: Path = GOLD_DIR) -> list[str]:
+    """Gold files of a split: "dev" sets the methods are developed on, "test" sets held out
+    for the final measurement (a file without `split` is dev), or "all"."""
+    docs = []
+    for path in sorted(gold_dir.glob("*.yaml")):
+        file_split = yaml.safe_load(path.read_text(encoding="utf-8")).get("split", "dev")
+        if split in ("all", file_split):
+            docs.append(path.stem)
+    return docs
 
 
 def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
@@ -170,7 +181,13 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
 
 
 def log_to_mlflow(
-    result: Score, method: str, gold: Gold, schema: Schema, seconds: float, stats: Counter
+    result: Score,
+    method: str,
+    gold: Gold,
+    schema: Schema,
+    seconds: float,
+    stats: Counter,
+    params: dict[str, Any],
 ) -> str:
     import mlflow  # slow to import; only needed when a run is logged
 
@@ -186,20 +203,42 @@ def log_to_mlflow(
                 "schema_version": schema.version,
                 "package_version": version("esg-intelligence-assistant"),
             }
-            | method_params(method)
+            | params
         )
         mlflow.log_metrics(result.metrics() | {"seconds": seconds} | dict(stats))
         mlflow.log_dict({"rows": result.rows}, "comparison.json")
         return run.info.run_id
 
 
-def method_params(method: str) -> dict[str, Any]:
-    if method not in llm.PROMPT_FILES:
+def method_options(
+    method: str, prompt: str | None, all_rows: bool, pdf_fallback: bool
+) -> dict[str, Any]:
+    """Keyword options of an LLM method: the prompt file, the one-row rule, the PDF fallback."""
+    if method not in (llm.MAPPER, llm.WRITER):
         return {}
     config = llm.model_config()
-    return {"model": config["model"], "prompt": llm.PROMPT_FILES[method]} | {
-        f"model_{key}": value for key, value in config.items() if key != "model"
+    return {
+        "prompt": llm.prompt_file(method, config, prompt),
+        "one_row": False if all_rows else config.get("one_row_per_metric", True),
+        "pdf_fallback": pdf_fallback or config.get("pdf_fallback", False),
     }
+
+
+def method_params(method: str, options: dict[str, Any]) -> dict[str, Any]:
+    """What MLflow records about a method: its options, and for an LLM the model settings."""
+    if not options:
+        return {}
+    config = llm.model_config()
+    settings = {f"model_{k}": v for k, v in config.items() if k not in ("model", "prompts")}
+    return {"model": config["model"]} | options | settings
+
+
+def pooled(results: list[Score]) -> tuple[float, float, float]:
+    """Precision, recall and F1 over several gold files, from their summed counts."""
+    total = Score(n_gold=sum(r.n_gold for r in results))
+    for name in ("correct", "wrong_value", "no_unit", "extra", "missing"):
+        setattr(total, name, sum(getattr(r, name) for r in results))
+    return total.precision, total.recall, total.f1
 
 
 def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
@@ -223,28 +262,65 @@ def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score a KPI extraction method.")
     parser.add_argument("--method", choices=sorted(METHODS), default=rules.METHOD)
-    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every gold file")
+    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: the split's files")
+    parser.add_argument(
+        "--split", choices=["dev", "test", "all"], default="dev", help="gold files (default dev)"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument("--prompt", help="LLM methods: a prompt file in prompts/ (experiment E2)")
+    parser.add_argument(
+        "--all-rows", action="store_true", help="LLM mapper: switch the one-row rule off"
+    )
+    parser.add_argument(
+        "--pdf-fallback", action="store_true", help="LLM methods: rebuild tables from the PDF (E4)"
+    )
+    parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
     schema = load_schema()
-    docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
+    docs = args.docs or gold_docs(args.split)
+    options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback)
+    params = method_params(args.method, options)
+    golds, elements = {}, {}
     for doc_id in docs:
-        gold = load_gold(doc_id, schema)
-        elements, _ = viewer.read_clean(doc_id)
-        if not elements:
+        golds[doc_id] = load_gold(doc_id, schema)
+        elements[doc_id], _ = viewer.read_clean(doc_id)
+        if not elements[doc_id]:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
-        stats: Counter[str] = Counter()
-        start = time.perf_counter()
-        predicted = METHODS[args.method](doc_id, elements, schema, stats, gold.pages)
-        seconds = time.perf_counter() - start
-        result = score(predicted, gold)
-        print(report(result, gold, args.method, seconds))
-        if stats:
-            print(f"  {dict(stats)}")
-        if not args.no_mlflow:
-            run_id = log_to_mlflow(result, args.method, gold, schema, seconds, stats)
-            print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
+    f1s = []
+    for repeat in range(args.repeats):
+        results = []
+        for doc_id in docs:
+            gold = golds[doc_id]
+            stats: Counter[str] = Counter()
+            start = time.perf_counter()
+            predicted = METHODS[args.method](
+                doc_id, elements[doc_id], schema, stats, gold.pages, **options
+            )
+            seconds = time.perf_counter() - start
+            result = score(predicted, gold)
+            results.append(result)
+            print(report(result, gold, args.method, seconds))
+            if stats:
+                print(f"  {dict(stats)}")
+            if not args.no_mlflow:
+                run_params = params | {"repeat": repeat}
+                run_id = log_to_mlflow(
+                    result, args.method, gold, schema, seconds, stats, run_params
+                )
+                print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
+        precision, recall, f1 = pooled(results)
+        f1s.append(f1)
+        print(
+            f"run {repeat + 1}/{args.repeats} · all gold files:"
+            f" P {precision:.3f} · R {recall:.3f} · F1 {f1:.3f}"
+        )
+    if args.repeats > 1:
+        mean = sum(f1s) / len(f1s)
+        print(
+            f"F1 over {args.repeats} runs:"
+            f" mean {mean:.3f} · min {min(f1s):.3f} · max {max(f1s):.3f}"
+        )
     return 0
 
 

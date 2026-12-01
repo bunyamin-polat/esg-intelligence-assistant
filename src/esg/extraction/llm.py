@@ -17,26 +17,27 @@ import time
 from collections import Counter
 from collections.abc import Collection
 from functools import cache
+from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel
 
 from esg import paths
+from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
+from esg.extraction.rules import match_metric
 from esg.extraction.schema import Schema
 from esg.extraction.tables import (
     Grid,
     Layout,
     group_rows_above,
     labels_agree,
-    layout,
     row_unit,
 )
 from esg.extraction.values import parse_value
 
 MAPPER, WRITER = "llm_mapper", "llm_writer"
-PROMPT_FILES = {MAPPER: "kpi_mapper_v1.md", WRITER: "kpi_writer_v1.md"}
 MODELS = paths.ROOT / "configs" / "models.yaml"
 PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
@@ -99,8 +100,21 @@ def table_text(grid: Grid) -> str:
     return "\n".join(lines)
 
 
-def build_prompt(method: str, schema: Schema, doc_id: str, table: dict, grid: Grid) -> str:
-    text = (PROMPTS / PROMPT_FILES[method]).read_text(encoding="utf-8")
+def pdf_of(doc_id: str) -> Path | None:
+    """The report's PDF from the manifest, if it is on disk."""
+    from esg.ingestion.manifest import load_manifest
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    return report.pdf_path() if report and report.pdf_path().exists() else None
+
+
+def prompt_file(method: str, config: dict[str, Any], prompt: str | None = None) -> str:
+    """The prompt file for `method`: `prompt` if given, else the one configs/models.yaml names."""
+    return prompt or config["prompts"][method]
+
+
+def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Grid) -> str:
+    text = (PROMPTS / prompt).read_text(encoding="utf-8")
     fills = {
         "metrics": metric_lines(schema),
         "report": doc_id,
@@ -122,24 +136,56 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
         temperature=config["temperature"],
         num_ctx=config["num_ctx"],
         reasoning=config.get("reasoning"),
+        seed=config.get("seed"),
     )
     chain = llm.with_structured_output(output, method="json_schema", include_raw=True)
     return chain.invoke(prompt)["parsed"]
 
 
-def apply_rows(
-    doc_id: str, table: dict, grid: Grid, lay: Layout, answer: Any, schema: Schema, stats: Counter
-) -> list[Observation]:
-    """Observations from the rows the model mapped, values read from the year columns."""
-    out = []
+def checked_rows(
+    answer: Any, grid: Grid, lay: Layout, schema: Schema, stats: Counter, one_row: bool
+) -> list[Any]:
+    """The mappings that pass the checks: the row exists below the header, and the model quotes
+    its label. With `one_row`, a table reports each metric once per boundary: of several rows
+    with values mapped to it, the one whose label is a schema label wins, else the first row."""
+    passed = []
     for mapping in answer.rows:
         if mapping.row not in grid.rows or mapping.row <= lay.header_row:
             stats["rejected_no_row"] += 1
-            continue
-        label = grid.text(mapping.row, 0)
-        if not labels_agree(mapping.label, label):
+        elif not labels_agree(mapping.label, grid.text(mapping.row, 0)):
             stats["rejected_label"] += 1
-            continue
+        else:
+            passed.append(mapping)
+    if not one_row:
+        return passed
+    # A group row ("Category 1: ...") holds no values; it must not win over the row below it.
+    passed = [m for m in passed if any(parse_value(grid.text(m.row, c)) for c in lay.years)]
+    index = schema.label_index()
+    best: dict[tuple[str, str], Any] = {}
+    for mapping in sorted(passed, key=lambda m: m.row):
+        key = (mapping.metric, mapping.boundary)
+        named = match_metric(grid.text(mapping.row, 0), index) == mapping.metric
+        kept_named = key in best and match_metric(grid.text(best[key].row, 0), index) == key[0]
+        if key not in best or (named and not kept_named):  # first row, or a schema label wins
+            best[key] = mapping
+    stats["rejected_duplicate"] += len(passed) - len(best)
+    return sorted(best.values(), key=lambda m: m.row)
+
+
+def apply_rows(
+    doc_id: str,
+    table: dict,
+    grid: Grid,
+    lay: Layout,
+    answer: Any,
+    schema: Schema,
+    stats: Counter,
+    one_row: bool = True,
+) -> list[Observation]:
+    """Observations from the rows the model mapped, values read from the year columns."""
+    out = []
+    for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
+        label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
         unit_cell = grid.text(mapping.row, lay.unit_col) if lay.unit_col is not None else ""
         groups = group_rows_above(grid, lay, mapping.row)
@@ -186,7 +232,14 @@ def locate(grid: Grid, lay: Layout, label: str, year: int, value: float) -> tupl
 
 
 def apply_values(
-    doc_id: str, table: dict, grid: Grid, lay: Layout, answer: Any, schema: Schema, stats: Counter
+    doc_id: str,
+    table: dict,
+    grid: Grid,
+    lay: Layout,
+    answer: Any,
+    schema: Schema,
+    stats: Counter,
+    one_row: bool = True,  # the mapper's rule; a writer's values are not rows
 ) -> list[Observation]:
     """Observations from the values the model wrote; each cited at the cell that holds it."""
     out = []
@@ -224,27 +277,40 @@ def extract(
     schema: Schema,
     stats: Counter[str] | None = None,
     pages: Collection[int] | None = None,
+    *,
+    prompt: str | None = None,
+    one_row: bool | None = None,
+    pdf_fallback: bool | None = None,
 ) -> list[Observation]:
-    """Ask the model about every table with a year header (only on `pages`, if given)."""
+    """Ask the model about every table with a year header (only on `pages`, if given). With
+    `pdf_fallback`, a table that names no years is first rebuilt from the PDF's words (E4).
+    `prompt`, `one_row` and `pdf_fallback` override configs/models.yaml, for experiments."""
     stats = Counter() if stats is None else stats
     config = model_config()
+    prompt = prompt_file(method, config, prompt)
+    one_row = config.get("one_row_per_metric", True) if one_row is None else one_row
+    if pdf_fallback is None:
+        pdf_fallback = config.get("pdf_fallback", False)
+    pdf_path = pdf_of(doc_id) if pdf_fallback else None
     rows_model, values_model = output_models(tuple(schema.metrics))
     output, apply = (rows_model, apply_rows) if method == MAPPER else (values_model, apply_values)
     out = []
     for table in elements:
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):
             continue
-        grid = Grid.from_table(table)
-        lay = layout(grid)
-        if lay is None:
+        found = readable(table, pdf_path)
+        if found is None:
             stats["tables_without_years"] += 1
             continue
+        table, grid, lay = found
+        if table.get("source") == "pdf_words":
+            stats["tables_rebuilt_from_pdf"] += 1
         start = time.perf_counter()
-        answer = ask(build_prompt(method, schema, doc_id, table, grid), output, config)
+        answer = ask(build_prompt(prompt, schema, doc_id, table, grid), output, config)
         stats["llm_calls"] += 1
         stats["llm_seconds"] += round(time.perf_counter() - start, 1)
         if answer is None:
             stats["invalid_output"] += 1
             continue
-        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats))
+        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats, one_row))
     return out

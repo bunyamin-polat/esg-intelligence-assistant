@@ -1,0 +1,171 @@
+"""Rebuild a table from the PDF's own words when the parser lost its structure (experiment E4).
+
+Docling sometimes merges a table's rows: on NVIDIA p. 32 the header and two value rows end up
+in one cell, so no row names the years and `tables.layout` finds nothing. The PDF still draws
+every word at its place. `rebuild()` reads the words inside the table's box, groups them into
+lines by their height on the page, takes the columns from the line that names the years and
+puts each number under the nearest year column; the words left of the first year column form
+the row label. A footnote marker set in a smaller font right after a number ("12,952¹") stays
+apart from it ("12,952 1"), so it is not read as digits of the value.
+
+The result is a table record in the clean stage's format (cells with row, column, text and a
+box), marked `source: pdf_words`, so every mapper reads it like any other table and the app
+can highlight its cells.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pypdfium2 as pdfium
+
+from esg.extraction.tables import Grid, Layout, layout, year_of
+
+SUPERSCRIPT = 0.8  # a character this much smaller than the one before starts a new word
+
+
+@dataclass
+class Word:
+    text: str
+    left: float  # PDF points, top-left origin
+    top: float
+    right: float
+    bottom: float
+    size: float
+
+    @property
+    def center(self) -> float:
+        return (self.left + self.right) / 2
+
+
+def words_in(pdf_path: Path, page_no: int, bbox: list[float]) -> list[Word]:
+    """Words whose characters lie inside `bbox` (top-left origin) on a 1-based page."""
+    left, top, right, bottom = bbox
+    pdf = pdfium.PdfDocument(pdf_path)
+    try:
+        page = pdf[page_no - 1]
+        height = page.get_height()
+        textpage = page.get_textpage()
+        words: list[Word] = []
+        current: Word | None = None
+        for i in range(textpage.count_chars()):
+            char = textpage.get_text_range(i, 1)
+            # The loose box spans the font's ascent to descent, so its height measures the
+            # font size even where the PDF scales text by a matrix (the reported size is 1).
+            x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
+            ct, cb = height - y1, height - y0
+            inside = left <= (x0 + x1) / 2 <= right and top <= (ct + cb) / 2 <= bottom
+            if not char.strip() or x1 <= x0 or not inside:
+                current = None
+                continue
+            size = y1 - y0
+            new_word = (
+                current is None
+                or x0 - current.right > 0.2 * size  # a gap
+                or abs((ct + cb) / 2 - (current.top + current.bottom) / 2) > 0.6 * current.size
+                or size < SUPERSCRIPT * current.size  # a superscript after normal text
+                or current.size < SUPERSCRIPT * size  # normal text after a superscript
+            )
+            if new_word:
+                current = Word(char, x0, ct, x1, cb, size)
+                words.append(current)
+            else:
+                current.text += char
+                current.right, current.top = max(current.right, x1), min(current.top, ct)
+                current.bottom = max(current.bottom, cb)
+        return words
+    finally:
+        pdf.close()
+
+
+def lines_of(words: list[Word]) -> list[list[Word]]:
+    """Words grouped into lines: a word joins a line its vertical span overlaps."""
+    lines: list[tuple[float, float, list[Word]]] = []
+    for word in sorted(words, key=lambda w: w.top):
+        for i, (top, bottom, members) in enumerate(lines):
+            overlap = min(bottom, word.bottom) - max(top, word.top)
+            if overlap > 0.3 * min(bottom - top, word.bottom - word.top):
+                members.append(word)
+                lines[i] = (min(top, word.top), max(bottom, word.bottom), members)
+                break
+        else:
+            lines.append((word.top, word.bottom, [word]))
+    return [sorted(members, key=lambda w: w.left) for _, _, members in lines]
+
+
+def box(words: list[Word]) -> list[float]:
+    return [
+        round(min(w.left for w in words), 1),
+        round(min(w.top for w in words), 1),
+        round(max(w.right for w in words), 1),
+        round(max(w.bottom for w in words), 1),
+    ]
+
+
+def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
+    """The table rebuilt from the PDF's words, or None when no line names two years."""
+    lines = lines_of(words_in(pdf_path, table["page"], table["bbox"]))
+    header = next((i for i, line in enumerate(lines) if len(years_in(line)) >= 2), None)
+    if header is None:
+        return None
+    columns = years_in(lines[header])  # (x center, word) per year, left to right
+    centers = [x for x, _ in columns]
+    half = min(b - a for a, b in zip(centers, centers[1:], strict=False)) / 2
+    first_left = centers[0] - half
+    cells = [{"row": 0, "col": c + 1, "text": w.text, "bbox": box([w])} for c, (_, w) in
+             enumerate(columns)]  # fmt: skip
+    label_words = [w for w in lines[header] if w.right <= first_left]
+    if label_words:
+        cells.append({"row": 0, "col": 0, "text": " ".join(w.text for w in label_words),
+                      "bbox": box(label_words)})  # fmt: skip
+    for row, line in enumerate(lines[header + 1 :], start=1):
+        label = [w for w in line if w.right <= first_left]
+        if label:
+            cells.append({"row": row, "col": 0, "text": " ".join(w.text for w in label),
+                          "bbox": box(label)})  # fmt: skip
+        for c, center in enumerate(centers):
+            in_column = [w for w in line if abs(w.center - center) <= half and w not in label]
+            if in_column:
+                cells.append({"row": row, "col": c + 1,
+                              "text": " ".join(w.text for w in in_column),
+                              "bbox": box(in_column)})  # fmt: skip
+    return {
+        **{k: table[k] for k in ("doc_id", "element_id", "page", "section_path") if k in table},
+        "type": "table",
+        "bbox": table["bbox"],
+        "source": "pdf_words",
+        "cells": cells,
+    }
+
+
+def years_in(line: list[Word]) -> list[tuple[float, Word]]:
+    """The words of a line that name years, once per year, as (x center, word)."""
+    seen: set[int] = set()
+    out = []
+    for word in line:
+        year = year_of(word.text)
+        if year is not None and year not in seen:
+            seen.add(year)
+            out.append((word.center, word))
+    return out
+
+
+def readable(
+    table: dict[str, Any], pdf_path: Path | None
+) -> tuple[dict[str, Any], Grid, Layout] | None:
+    """The table with its grid and year layout; rebuilt from the PDF's words when the parsed
+    table names no years and a PDF is given. None when neither works."""
+    grid = Grid.from_table(table)
+    lay = layout(grid)
+    if lay is not None:
+        return table, grid, lay
+    if pdf_path is None or not table.get("bbox"):
+        return None
+    rebuilt = rebuild(table, pdf_path)
+    if rebuilt is None:
+        return None
+    grid = Grid.from_table(rebuilt)
+    lay = layout(grid)
+    return (rebuilt, grid, lay) if lay is not None else None
