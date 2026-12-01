@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 from esg import paths
 from esg.extraction.records import Observation
+from esg.extraction.rules import match_metric
 from esg.extraction.schema import Schema
 from esg.extraction.tables import (
     Grid,
@@ -36,7 +37,6 @@ from esg.extraction.tables import (
 from esg.extraction.values import parse_value
 
 MAPPER, WRITER = "llm_mapper", "llm_writer"
-PROMPT_FILES = {MAPPER: "kpi_mapper_v1.md", WRITER: "kpi_writer_v1.md"}
 MODELS = paths.ROOT / "configs" / "models.yaml"
 PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
@@ -99,8 +99,13 @@ def table_text(grid: Grid) -> str:
     return "\n".join(lines)
 
 
-def build_prompt(method: str, schema: Schema, doc_id: str, table: dict, grid: Grid) -> str:
-    text = (PROMPTS / PROMPT_FILES[method]).read_text(encoding="utf-8")
+def prompt_file(method: str, config: dict[str, Any], prompt: str | None = None) -> str:
+    """The prompt file for `method`: `prompt` if given, else the one configs/models.yaml names."""
+    return prompt or config["prompts"][method]
+
+
+def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Grid) -> str:
+    text = (PROMPTS / prompt).read_text(encoding="utf-8")
     fills = {
         "metrics": metric_lines(schema),
         "report": doc_id,
@@ -122,24 +127,54 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
         temperature=config["temperature"],
         num_ctx=config["num_ctx"],
         reasoning=config.get("reasoning"),
+        seed=config.get("seed"),
     )
     chain = llm.with_structured_output(output, method="json_schema", include_raw=True)
     return chain.invoke(prompt)["parsed"]
 
 
-def apply_rows(
-    doc_id: str, table: dict, grid: Grid, lay: Layout, answer: Any, schema: Schema, stats: Counter
-) -> list[Observation]:
-    """Observations from the rows the model mapped, values read from the year columns."""
-    out = []
+def checked_rows(
+    answer: Any, grid: Grid, lay: Layout, schema: Schema, stats: Counter, one_row: bool
+) -> list[Any]:
+    """The mappings that pass the checks: the row exists below the header, and the model quotes
+    its label. With `one_row`, a table reports each metric once per boundary: of several rows
+    mapped to it, the one whose label is a schema label wins, else the first row."""
+    passed = []
     for mapping in answer.rows:
         if mapping.row not in grid.rows or mapping.row <= lay.header_row:
             stats["rejected_no_row"] += 1
-            continue
-        label = grid.text(mapping.row, 0)
-        if not labels_agree(mapping.label, label):
+        elif not labels_agree(mapping.label, grid.text(mapping.row, 0)):
             stats["rejected_label"] += 1
-            continue
+        else:
+            passed.append(mapping)
+    if not one_row:
+        return passed
+    index = schema.label_index()
+    best: dict[tuple[str, str], Any] = {}
+    for mapping in sorted(passed, key=lambda m: m.row):
+        key = (mapping.metric, mapping.boundary)
+        named = match_metric(grid.text(mapping.row, 0), index) == mapping.metric
+        kept_named = key in best and match_metric(grid.text(best[key].row, 0), index) == key[0]
+        if key not in best or (named and not kept_named):  # first row, or a schema label wins
+            best[key] = mapping
+    stats["rejected_duplicate"] += len(passed) - len(best)
+    return sorted(best.values(), key=lambda m: m.row)
+
+
+def apply_rows(
+    doc_id: str,
+    table: dict,
+    grid: Grid,
+    lay: Layout,
+    answer: Any,
+    schema: Schema,
+    stats: Counter,
+    one_row: bool = True,
+) -> list[Observation]:
+    """Observations from the rows the model mapped, values read from the year columns."""
+    out = []
+    for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
+        label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
         unit_cell = grid.text(mapping.row, lay.unit_col) if lay.unit_col is not None else ""
         groups = group_rows_above(grid, lay, mapping.row)
@@ -186,7 +221,14 @@ def locate(grid: Grid, lay: Layout, label: str, year: int, value: float) -> tupl
 
 
 def apply_values(
-    doc_id: str, table: dict, grid: Grid, lay: Layout, answer: Any, schema: Schema, stats: Counter
+    doc_id: str,
+    table: dict,
+    grid: Grid,
+    lay: Layout,
+    answer: Any,
+    schema: Schema,
+    stats: Counter,
+    one_row: bool = True,  # the mapper's rule; a writer's values are not rows
 ) -> list[Observation]:
     """Observations from the values the model wrote; each cited at the cell that holds it."""
     out = []
@@ -224,10 +266,16 @@ def extract(
     schema: Schema,
     stats: Counter[str] | None = None,
     pages: Collection[int] | None = None,
+    *,
+    prompt: str | None = None,
+    one_row: bool | None = None,
 ) -> list[Observation]:
-    """Ask the model about every table with a year header (only on `pages`, if given)."""
+    """Ask the model about every table with a year header (only on `pages`, if given).
+    `prompt` and `one_row` override configs/models.yaml, for experiments."""
     stats = Counter() if stats is None else stats
     config = model_config()
+    prompt = prompt_file(method, config, prompt)
+    one_row = config.get("one_row_per_metric", True) if one_row is None else one_row
     rows_model, values_model = output_models(tuple(schema.metrics))
     output, apply = (rows_model, apply_rows) if method == MAPPER else (values_model, apply_values)
     out = []
@@ -240,11 +288,11 @@ def extract(
             stats["tables_without_years"] += 1
             continue
         start = time.perf_counter()
-        answer = ask(build_prompt(method, schema, doc_id, table, grid), output, config)
+        answer = ask(build_prompt(prompt, schema, doc_id, table, grid), output, config)
         stats["llm_calls"] += 1
         stats["llm_seconds"] += round(time.perf_counter() - start, 1)
         if answer is None:
             stats["invalid_output"] += 1
             continue
-        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats))
+        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats, one_row))
     return out

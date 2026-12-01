@@ -6,3 +6,8 @@ kpi_mapper:
   temperature: 0
   num_ctx: 16384
   reasoning: false  # Qwen3's thinking mode off: the output is a JSON object, not an essay
+  seed: 42  # temperature 0 alone still let two runs differ (T53)
+  prompts:  # files in prompts/, chosen by experiment E2
+    llm_mapper: kpi_mapper_v1.md
+    llm_writer: kpi_writer_v1.md
+  one_row_per_metric: true  # a table reports each metric once per boundary (D55)

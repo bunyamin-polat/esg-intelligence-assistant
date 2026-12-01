@@ -151,3 +151,40 @@ def test_a_unit_the_table_does_not_write_is_no_unit(monkeypatch: pytest.MonkeyPa
         (779316, None, None),
         (419980, None, None),
     ]
+
+
+ENERGY = table(
+    [
+        ["Metric", "FY25", "FY24"],
+        ["Energy (MWh)"],
+        ["Fuels purchased", "41,066", "43,388"],
+        ["Energy used", "821,200", "598,254"],
+    ]
+)
+BOTH_ROWS = ROWS(
+    rows=[
+        {"row": 2, "label": "Fuels purchased", "metric": "energy_consumption", "unit": "MWh",
+         "boundary": "ghg_protocol"},  # a component of the metric, first in the table
+        {"row": 3, "label": "Energy used", "metric": "energy_consumption", "unit": "MWh",
+         "boundary": "ghg_protocol"},  # the schema's own label
+    ]
+)  # fmt: skip
+
+
+def test_one_row_per_metric_keeps_the_row_with_a_schema_label(monkeypatch) -> None:
+    canned(monkeypatch, BOTH_ROWS)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, stats, one_row=True)
+    assert [(o.label, o.value) for o in found] == [("Energy used", 821200), ("Energy used", 598254)]
+    assert stats["rejected_duplicate"] == 1
+    all_rows = llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, one_row=False)
+    assert {o.label for o in all_rows} == {"Fuels purchased", "Energy used"}
+
+
+def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = canned(monkeypatch, ROWS(rows=[]))
+    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="kpi_mapper_v2.md")
+    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="kpi_mapper_v1.md")
+    v2, v1 = prompts
+    assert "A row that reports" in v2 and "a part of a metric is not that metric" in v2
+    assert "a part of a metric" not in v1
