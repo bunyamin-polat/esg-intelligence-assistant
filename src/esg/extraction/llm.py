@@ -193,6 +193,9 @@ def apply_rows(
             cell = grid.cell(mapping.row, col)
             parsed = parse_value(cell["text"]) if cell else None
             if parsed is None:
+                # digits but no single value (merged cells, "1.4M"): counted, so it is not silent
+                if cell and any(ch.isdigit() for ch in cell["text"]):
+                    stats["cells_not_read"] += 1
                 continue
             unit = row_unit(dimension, parsed.percent, unit_cell, label, groups, mapping.unit)
             out.append(

@@ -202,3 +202,21 @@ def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) 
     canned(monkeypatch, answer)
     found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, one_row=True)
     assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]
+
+
+def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
+    merged = table(
+        [
+            ["GHG emissions", "Unit", "2023", "2024", "2025"],
+            ["Scope 1", "tCO 2 e", "409,814 141,772", "–", "86,100"],
+        ]
+    )  # two values merged into one cell by the parser (T47); a dash is an empty cell
+    answer = ROWS(
+        rows=[{"row": 1, "label": "Scope 1", "metric": "scope1", "unit": "tCO2e",
+               "boundary": "ghg_protocol"}]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [merged], SCHEMA, stats)
+    assert [(o.fiscal_year, o.value) for o in found] == [(2025, 86100)]
+    assert stats["cells_not_read"] == 1
