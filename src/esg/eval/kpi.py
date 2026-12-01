@@ -1,6 +1,6 @@
 """Score a KPI extraction method against a gold file in eval/kpi/ (experiments E1-E4).
 
-Run with `make eval-kpi` (all gold files, the rules baseline) or, for one method and report,
+Run with `make eval-kpi` (the dev gold files, the rules baseline) or, for one method and report,
 `uv run python -m esg.eval.kpi --method rules --docs nvidia_fy2025_sr`.
 
 A fact is a metric, a fiscal year and a value in the metric's standard unit. A predicted fact is
@@ -59,6 +59,17 @@ class Gold:
     facts: dict[tuple[str, int], float]  # (metric, fiscal year) -> value in the standard unit
     labels: dict[tuple[str, int], tuple[int, str]]  # -> page and row label, for the report
     pages: frozenset[int] | None = None  # pages the gold set covers; None: the whole report
+
+
+def gold_docs(split: str, gold_dir: Path = GOLD_DIR) -> list[str]:
+    """Gold files of a split: "dev" sets the methods are developed on, "test" sets held out
+    for the final measurement (a file without `split` is dev), or "all"."""
+    docs = []
+    for path in sorted(gold_dir.glob("*.yaml")):
+        file_split = yaml.safe_load(path.read_text(encoding="utf-8")).get("split", "dev")
+        if split in ("all", file_split):
+            docs.append(path.stem)
+    return docs
 
 
 def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
@@ -251,7 +262,10 @@ def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score a KPI extraction method.")
     parser.add_argument("--method", choices=sorted(METHODS), default=rules.METHOD)
-    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every gold file")
+    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: the split's files")
+    parser.add_argument(
+        "--split", choices=["dev", "test", "all"], default="dev", help="gold files (default dev)"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     parser.add_argument("--prompt", help="LLM methods: a prompt file in prompts/ (experiment E2)")
     parser.add_argument(
@@ -263,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
     schema = load_schema()
-    docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
+    docs = args.docs or gold_docs(args.split)
     options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback)
     params = method_params(args.method, options)
     golds, elements = {}, {}

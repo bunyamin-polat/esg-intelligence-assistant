@@ -100,3 +100,13 @@ def test_pooled_scores_add_the_counts_of_every_gold_file() -> None:
     assert precision == pytest.approx(148 / 160)
     assert recall == pytest.approx(148 / 157)
     assert f1 == pytest.approx(2 * precision * recall / (precision + recall))
+
+
+def test_gold_files_are_split_into_dev_and_held_out_test(tmp_path) -> None:
+    from esg.eval.kpi import gold_docs
+
+    (tmp_path / "a.yaml").write_text("doc_id: a\n", encoding="utf-8")  # no split: dev
+    (tmp_path / "b.yaml").write_text("doc_id: b\nsplit: test\n", encoding="utf-8")
+    assert gold_docs("dev", tmp_path) == ["a"]
+    assert gold_docs("test", tmp_path) == ["b"]
+    assert gold_docs("all", tmp_path) == ["a", "b"]
