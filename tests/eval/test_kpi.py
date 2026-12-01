@@ -83,3 +83,9 @@ def test_loads_the_pilot_gold_in_standard_units() -> None:
     assert gold.labels[("scope1", 2025)] == (29, "Scope 1")
     assert gold.pages is None  # the pilot gold covers every data table
     assert load_gold("alphabet_fy2025_er", load_schema()).pages == {90}
+
+
+def test_values_on_a_company_specific_boundary_are_not_scored() -> None:
+    ambition = obs("scope3", 2025, 11572000, boundary="company_specific")
+    result = score([ambition, obs("scope1", 2025, 12952)], GOLD)
+    assert (result.correct, result.wrong_value, result.variant) == (1, 0, 1)
