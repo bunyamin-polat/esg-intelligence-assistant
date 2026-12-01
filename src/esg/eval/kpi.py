@@ -1,6 +1,6 @@
 """Score a KPI extraction method against a gold file in eval/kpi/ (experiments E1-E4).
 
-Run with `make eval-kpi` (all gold files, the rules baseline) or
+Run with `make eval-kpi` (all gold files, the rules baseline) or, for one method and report,
 `uv run python -m esg.eval.kpi --method rules --docs nvidia_fy2025_sr`.
 
 A fact is a metric, a fiscal year and a value in the metric's standard unit. A predicted fact is
@@ -12,7 +12,9 @@ two tables counts once.
   standard value), extra (metric and year not in gold), missing (gold fact not found)
 - ungrounded: predicted values that the cited cell does not hold; zero for the rules by
   construction, the measure that matters once an LLM writes values
-- out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored
+- out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored;
+  methods only see the tables on those pages anyway, so an LLM is not asked in vain
+- variant: values on a company-specific boundary (Alphabet's "Ambition-based"), not scored
 
 Every run is logged to MLflow (experiment `kpi-extraction`) with a fact-by-fact comparison.
 """
@@ -24,8 +26,10 @@ import math
 import os
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -33,15 +37,19 @@ from typing import Any
 import yaml
 
 from esg import paths, viewer
-from esg.extraction import rules
+from esg.extraction import llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
 
 GOLD_DIR = paths.EVAL / "kpi"
 EXPERIMENT = "kpi-extraction"
-Method = Callable[[str, list[dict[str, Any]], Schema], list[Observation]]
-METHODS: dict[str, Method] = {rules.METHOD: rules.extract}
+Method = Callable[..., list[Observation]]  # (doc_id, elements, schema, stats, pages)
+METHODS: dict[str, Method] = {
+    rules.METHOD: rules.extract,
+    llm.MAPPER: partial(llm.extract, llm.MAPPER),
+    llm.WRITER: partial(llm.extract, llm.WRITER),
+}
 
 
 @dataclass(frozen=True)
@@ -74,6 +82,7 @@ class Score:
     missing: int = 0
     ungrounded: int = 0
     out_of_scope: int = 0  # predictions on pages the gold set does not cover, not scored
+    variant: int = 0  # values on a company-specific boundary, not compared (D49)
     rows: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -95,7 +104,7 @@ class Score:
 
     def metrics(self) -> dict[str, float]:
         names = ["precision", "recall", "f1", "n_gold", "n_predicted", "correct", "wrong_value"]
-        names += ["no_unit", "extra", "missing", "ungrounded", "out_of_scope"]
+        names += ["no_unit", "extra", "missing", "ungrounded", "out_of_scope", "variant"]
         return {name: float(getattr(self, name)) for name in names}
 
 
@@ -109,6 +118,9 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
     for obs in predicted:
         if gold.pages is not None and obs.page not in gold.pages:
             result.out_of_scope += 1
+            continue
+        if obs.boundary != "ghg_protocol":
+            result.variant += 1
             continue
         facts.setdefault((obs.metric, obs.fiscal_year, obs.value_std), obs)
     found: set[tuple[str, int]] = set()
@@ -157,7 +169,9 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
     return result
 
 
-def log_to_mlflow(result: Score, method: str, gold: Gold, schema: Schema, seconds: float) -> str:
+def log_to_mlflow(
+    result: Score, method: str, gold: Gold, schema: Schema, seconds: float, stats: Counter
+) -> str:
     import mlflow  # slow to import; only needed when a run is logged
 
     default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
@@ -172,10 +186,20 @@ def log_to_mlflow(result: Score, method: str, gold: Gold, schema: Schema, second
                 "schema_version": schema.version,
                 "package_version": version("esg-intelligence-assistant"),
             }
+            | method_params(method)
         )
-        mlflow.log_metrics(result.metrics() | {"seconds": seconds})
+        mlflow.log_metrics(result.metrics() | {"seconds": seconds} | dict(stats))
         mlflow.log_dict({"rows": result.rows}, "comparison.json")
         return run.info.run_id
+
+
+def method_params(method: str) -> dict[str, Any]:
+    if method not in llm.PROMPT_FILES:
+        return {}
+    config = llm.model_config()
+    return {"model": config["model"], "prompt": llm.PROMPT_FILES[method]} | {
+        f"model_{key}": value for key, value in config.items() if key != "model"
+    }
 
 
 def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
@@ -185,7 +209,7 @@ def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
         f"  gold {result.n_gold} · predicted {result.n_predicted} · correct {result.correct}"
         f" · wrong value {result.wrong_value} · no unit {result.no_unit}"
         f" · extra {result.extra} · missing {result.missing} · ungrounded {result.ungrounded}"
-        f" · out of scope {result.out_of_scope}",
+        f" · out of scope {result.out_of_scope} · variant {result.variant}",
     ]
     for row in result.rows:
         if row["status"] != "correct":
@@ -210,13 +234,16 @@ def main(argv: list[str] | None = None) -> int:
         if not elements:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
+        stats: Counter[str] = Counter()
         start = time.perf_counter()
-        predicted = METHODS[args.method](doc_id, elements, schema)
+        predicted = METHODS[args.method](doc_id, elements, schema, stats, gold.pages)
         seconds = time.perf_counter() - start
         result = score(predicted, gold)
         print(report(result, gold, args.method, seconds))
+        if stats:
+            print(f"  {dict(stats)}")
         if not args.no_mlflow:
-            run_id = log_to_mlflow(result, args.method, gold, schema, seconds)
+            run_id = log_to_mlflow(result, args.method, gold, schema, seconds, stats)
             print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
     return 0
 

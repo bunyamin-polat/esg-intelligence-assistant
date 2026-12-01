@@ -8,11 +8,13 @@ matching. What this misses is what an LLM mapper has to earn its place with.
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Collection
 from typing import Any
 
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, label_key
-from esg.extraction.tables import PARENS, Grid, find_unit, group_rows_above, layout
+from esg.extraction.tables import PARENS, Grid, group_rows_above, layout, row_unit
 from esg.extraction.values import parse_value
 
 METHOD = "rules"
@@ -41,28 +43,20 @@ def extract_table(
         for col, year in lay.years.items():
             cell = grid.cell(row, col)
             parsed = parse_value(cell["text"]) if cell else None
-            if cell is None or parsed is None:
+            if parsed is None:
                 continue
-            if parsed.percent and dimension.factor("%") is not None:
-                unit = "%"
-            else:
-                unit = find_unit(dimension, unit_cell, label, groups)
             out.append(
-                Observation(
+                Observation.at_cell(
+                    schema,
+                    table,
+                    cell,
+                    row=row,
+                    col=col,
                     doc_id=doc_id,
                     metric=metric,
                     fiscal_year=year,
                     value=parsed.value,
-                    unit=unit,
-                    value_std=None
-                    if unit is None
-                    else schema.to_standard(parsed.value, unit, metric),
-                    page=table["page"],
-                    element_id=table["element_id"],
-                    row=row,
-                    col=col,
-                    bbox=tuple(cell["bbox"]) if cell.get("bbox") else None,
-                    cell_text=cell["text"],
+                    unit=row_unit(dimension, parsed.percent, unit_cell, label, groups),
                     label=label,
                     method=METHOD,
                     footnote=parsed.footnote,
@@ -72,8 +66,14 @@ def extract_table(
     return out
 
 
-def extract(doc_id: str, elements: list[dict[str, Any]], schema: Schema) -> list[Observation]:
-    """Observations from every table of a clean report."""
+def extract(
+    doc_id: str,
+    elements: list[dict[str, Any]],
+    schema: Schema,
+    stats: Counter[str] | None = None,
+    pages: Collection[int] | None = None,
+) -> list[Observation]:
+    """Observations from every table of a clean report (only on `pages`, if given)."""
     index = schema.label_index()
-    tables = (e for e in elements if e["type"] == "table")
+    tables = [e for e in elements if e["type"] == "table" and (pages is None or e["page"] in pages)]
     return [obs for table in tables for obs in extract_table(doc_id, table, schema, index)]
