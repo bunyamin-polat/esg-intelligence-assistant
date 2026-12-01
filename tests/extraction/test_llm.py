@@ -188,3 +188,17 @@ def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) 
     v2, v1 = prompts
     assert "A row that reports" in v2 and "a part of a metric is not that metric" in v2
     assert "a part of a metric" not in v1
+
+
+def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) -> None:
+    answer = ROWS(
+        rows=[
+            {"row": 3, "label": "Category 1: Purchased goods and services",
+             "metric": "scope3_cat1", "unit": "", "boundary": "ghg_protocol"},  # the group row
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3_cat1", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},
+        ]
+    )  # fmt: skip  # Alphabet p. 90: the group row carries a schema label but no values
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, one_row=True)
+    assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]

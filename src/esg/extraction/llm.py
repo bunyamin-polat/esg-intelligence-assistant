@@ -147,7 +147,7 @@ def checked_rows(
 ) -> list[Any]:
     """The mappings that pass the checks: the row exists below the header, and the model quotes
     its label. With `one_row`, a table reports each metric once per boundary: of several rows
-    mapped to it, the one whose label is a schema label wins, else the first row."""
+    with values mapped to it, the one whose label is a schema label wins, else the first row."""
     passed = []
     for mapping in answer.rows:
         if mapping.row not in grid.rows or mapping.row <= lay.header_row:
@@ -158,6 +158,8 @@ def checked_rows(
             passed.append(mapping)
     if not one_row:
         return passed
+    # A group row ("Category 1: ...") holds no values; it must not win over the row below it.
+    passed = [m for m in passed if any(parse_value(grid.text(m.row, c)) for c in lay.years)]
     index = schema.label_index()
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
