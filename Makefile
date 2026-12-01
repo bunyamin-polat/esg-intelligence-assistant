@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data eval-kpi inspector airflow airflow-stop mlflow
+.PHONY: help setup lint format test check pipeline validate-data eval-kpi app inspector airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -35,6 +35,10 @@ eval-kpi:  ## Score the chosen KPI method on the dev gold sets (needs Ollama), l
 	uv run python -m esg.eval.kpi --method llm_mapper
 
 # --- App --------------------------------------------------------------------
+app:  ## Report view on http://localhost:8502: a report's KPIs, each linked to its source cell
+	uv run streamlit run app/report.py --server.address localhost --server.port 8502 \
+		--browser.gatherUsageStats false
+
 inspector:  ## Report Inspector on http://localhost:8501: parsed pages, boxes, tables
 	uv run streamlit run app/inspector.py --server.address localhost \
 		--browser.gatherUsageStats false

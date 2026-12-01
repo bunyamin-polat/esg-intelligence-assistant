@@ -1,0 +1,81 @@
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from esg.extraction.checks import check
+from esg.extraction.records import Observation
+from esg.extraction.schema import load_schema
+from esg.storage.build_db import build
+
+APP = str(Path(__file__).resolve().parents[1] / "app" / "report.py")
+
+
+def kpi(metric: str, year: int, value: float, row: int) -> Observation:
+    return Observation(
+        doc_id="nvidia_fy2025_sr",
+        metric=metric,
+        fiscal_year=year,
+        value=value,
+        unit="MT CO2e",
+        value_std=value,
+        page=29,
+        element_id="#/tables/3",
+        row=row,
+        col=2026 - year,
+        bbox=(300.0, 120.0 + 20 * row, 340.0, 130.0 + 20 * row),
+        cell_text=f"{value:,.0f}",
+        label=metric,
+        method="llm_mapper",
+        footnote="1" if metric == "scope1" and year == 2025 else None,
+    )
+
+
+@pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    found = check(
+        [
+            kpi("scope1", 2025, 12952, 3),
+            kpi("scope1", 2024, 11896, 3),
+            kpi("scope3", 2025, 6912577, 7),
+        ],
+        load_schema(),
+    )
+    lines = "".join(json.dumps(asdict(o)) + "\n" for o in found)
+    (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
+    path = tmp_path / "esg.db"
+    build(path, kpi_dir)
+    monkeypatch.setenv("ESG_DB", str(path))
+    return path
+
+
+def test_without_a_database_the_app_says_how_to_build_it(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("ESG_DB", str(tmp_path / "missing.db"))
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    assert "make pipeline" in at.info[0].value
+
+
+def test_shows_the_kpis_and_the_source_of_the_selected_one(db: Path) -> None:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    [table] = at.dataframe
+    assert list(table.value["Metric"]) == [
+        "Scope 1 emissions",
+        "Scope 1 emissions",
+        "Scope 3 emissions",
+    ]
+    assert list(table.value["Value"]) == ["12,952", "11,896", "6,912,577"]
+    details = " ".join(m.value for m in at.markdown)
+    assert "12,952 MT CO2e" in details and "row “scope1”" in details
+    assert any("footnote marker 1" in c.value for c in at.caption)
+
+
+def test_filters_by_year(db: Path) -> None:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.sidebar.multiselect[1].set_value([2024]).run()
+    assert list(at.dataframe[0].value["Year"]) == [2024]

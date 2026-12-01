@@ -83,6 +83,16 @@ make airflow-stop  # stop the background Airflow
 
 `make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. The DAG has no schedule, so run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs. The UI listens on localhost only.
 
+## Report view
+
+The first page of the app: a report's KPIs under its PDF page, each linked to the table cell it was read from.
+
+```bash
+make app  # http://localhost:8502
+```
+
+Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged carries its warning, so you know where to look first. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
+
 ## Report Inspector
 
 A small Streamlit app to see what the pipeline kept from a report, page by page.
@@ -131,7 +141,7 @@ Each report records the fiscal year it covers and the year it was published as s
 ## Project structure
 
 ```text
-├── app/              Streamlit apps (Report Inspector)
+├── app/              Streamlit apps (report view, Report Inspector)
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams

@@ -1,0 +1,61 @@
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+from esg.extraction.checks import check
+from esg.extraction.records import Observation
+from esg.extraction.schema import load_schema
+from esg.storage.build_db import build
+from esg.storage.queries import FLAG_TEXT, observations, reports_with_kpis
+
+
+def observation(year: int, value: float, row: int) -> Observation:
+    return Observation(
+        doc_id="nvidia_fy2025_sr",
+        metric="scope1",
+        fiscal_year=year,
+        value=value,
+        unit="MT CO2e",
+        value_std=value,
+        page=29,
+        element_id="#/tables/3",
+        row=row,
+        col=2025 - year + 1,
+        bbox=(300.0, 120.0, 340.0, 130.0),
+        cell_text=f"{value:,.0f}",
+        label="Scope 1",
+        method="llm_mapper",
+    )
+
+
+def test_reads_the_reports_with_kpis_and_their_observations(tmp_path: Path) -> None:
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    found = check([observation(2025, 40000, 3), observation(2024, 11896, 3)], load_schema())
+    lines = "".join(json.dumps(asdict(o)) + "\n" for o in found)
+    (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
+    db = tmp_path / "esg.db"
+    build(db, kpi_dir)
+
+    [report] = reports_with_kpis(db)
+    assert (report["doc_id"], report["company"], report["n_kpis"]) == (
+        "nvidia_fy2025_sr",
+        "nvidia",
+        2,
+    )
+    rows = observations(db, "nvidia_fy2025_sr")
+    assert [(r["fiscal_year"], r["value"]) for r in rows] == [(2025, 40000), (2024, 11896)]
+    assert rows[0]["bbox"] == [300.0, 120.0, 340.0, 130.0]
+    assert rows[0]["flags"] == ["large_change"] and rows[1]["flags"] == []
+    assert observations(db, "apple_fy2025_epr") == []
+
+
+def test_every_check_flag_has_a_text_for_people() -> None:
+    import esg.extraction.checks as checks
+
+    flags = {
+        line.split(":")[0].strip("- ")
+        for line in checks.__doc__.splitlines()
+        if line.startswith("- ")
+    }
+    assert flags == set(FLAG_TEXT)
