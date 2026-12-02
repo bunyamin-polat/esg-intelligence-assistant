@@ -95,3 +95,23 @@ def test_run_can_ask_the_paraphrase_instead_of_the_question() -> None:
     gold = QAGold(doc_id="r", status="draft", questions=[q])
     assert run(gold, chunks, "keyword")[0]["ranking"][0] == "r:element:0"
     assert run(gold, chunks, "keyword", wording="paraphrase")[0]["ranking"][0] == "r:element:1"
+
+
+def test_context_precision_rewards_relevant_chunks_ranked_high() -> None:
+    q = question(["1 #/texts/1", "1 #/texts/4"])  # chunks 0 and 3 are relevant
+    first = question_scores([CHUNKS[0], CHUNKS[3], CHUNKS[1]], q, CHUNKS)
+    last = question_scores([CHUNKS[1], CHUNKS[2], CHUNKS[0], CHUNKS[3]], q, CHUNKS)
+    assert first["context_precision_at_5"] == 1.0  # (1/1 + 2/2) / 2
+    assert last["context_precision_at_5"] == pytest.approx((1 / 3 + 2 / 4) / 2)
+
+
+def test_context_recall_is_the_share_of_key_facts_in_the_context() -> None:
+    chunks = [
+        chunk(0, "#/texts/1", text="reduce scope 1 and 2 emissions 50% by FY30"),
+        chunk(1, "#/texts/2", text="from a FY23 base year"),
+    ]
+    facts = ["50%", "FY30", "FY23", "PFLOP"]
+    q = Question(id="q", type="narrative", question="?", answer="a",
+                 key_facts=facts, evidence=[["1 #/texts/1"]])  # fmt: skip
+    s = question_scores(chunks, q, chunks)
+    assert s["context_recall_at_1"] == 0.5 and s["context_recall_at_5"] == 0.75

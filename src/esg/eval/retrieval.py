@@ -7,6 +7,11 @@ evidence location when it contains that element. Per question:
   question needs both groups; any location within a group is enough)
 - MRR@10: 1 / the rank of the first chunk that holds evidence, 0 beyond rank 10
 - nDCG@10: binary relevance (the chunk holds evidence), against the ideal ranking
+- context precision@5 (as in RAGAS, with the gold evidence deciding relevance): the mean of
+  precision@i over the ranks i of the relevant chunks in the top 5; high when relevant chunks
+  come first and few irrelevant ones sit between them
+- context recall@k (as in RAGAS, with the gold key facts instead of an LLM judge): the share of
+  the question's key facts ("12,952", "FY30") that appear in the text of the top k chunks
 - recall@budget: recall within the top chunks that fit BUDGET words, the text the answering LLM
   reads. Chunkings differ in size (an element chunk has about 50 words, a fixed one 380), so
   recall@k alone favours large chunks; the budget compares them on the same amount of text
@@ -52,13 +57,21 @@ BUDGET = 1500  # words, about 2,000 tokens
 KS = (1, 3, 5, 10)
 EMBEDDING_MODELS = ("qwen3-embedding:8b", "nomic-embed-text")
 COLUMNS = (
-    "recall_at_1",
     "recall_at_5",
-    "recall_at_10",
     "mrr_at_10",
-    "ndcg_at_10",
+    "context_precision_at_5",
+    "context_recall_at_5",
     "recall_at_budget",
+    "context_recall_at_budget",
 )
+LABELS = {
+    "recall_at_5": "R@5",
+    "mrr_at_10": "MRR@10",
+    "context_precision_at_5": "CtxP@5",
+    "context_recall_at_5": "CtxR@5",
+    "recall_at_budget": "R@budget",
+    "context_recall_at_budget": "CtxR@budget",
+}
 
 
 def holds(chunk: Chunk, group: Sequence[Any]) -> bool:
@@ -93,9 +106,20 @@ def question_scores(
     n_ideal = min(DEPTH, sum(any(holds(c, g) for g in groups) for c in chunks))
     ideal = sum(1 / math.log2(rank + 1) for rank in range(1, n_ideal + 1))
     scores["ndcg_at_10"] = dcg / ideal if ideal else 0.0
+    found, precision = 0, 0.0
+    for rank, hit in enumerate(relevant[:5], start=1):
+        if hit:
+            found += 1
+            precision += found / rank
+    scores["context_precision_at_5"] = precision / found if found else 0.0
     used = within_budget(ranking, budget)
     scores["recall_at_budget"] = sum(any(holds(c, g) for c in used) for g in groups) / len(groups)
     scores["chunks_in_budget"] = float(len(used))
+    if q.key_facts:
+        for name, context in (("1", top[:1]), ("5", top[:5]), ("budget", used)):
+            text = " ".join(c.text for c in context)
+            share = sum(fact in text for fact in q.key_facts) / len(q.key_facts)
+            scores[f"context_recall_at_{name}"] = share
     return scores
 
 
@@ -122,14 +146,21 @@ def run(
 
 def aggregate(rows: Sequence[dict]) -> dict[str, float]:
     """Mean of every metric over the questions, overall and per question type."""
-    metrics = [m for m in rows[0] if isinstance(rows[0][m], float)]
-    means = {m: sum(r[m] for r in rows) / len(rows) for m in metrics}
+
+    def mean(group: Sequence[dict], metric: str) -> float | None:
+        values = [r[metric] for r in group if isinstance(r.get(metric), float)]
+        return sum(values) / len(values) if values else None
+
+    metrics = list(dict.fromkeys(m for r in rows for m in r if isinstance(r[m], float)))
     by_type: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         by_type[r["type"]].append(r)
-    for kind, group in by_type.items():
-        for m in metrics:
-            means[f"{m}_{kind}"] = sum(r[m] for r in group) / len(group)
+    means = {}
+    for m in metrics:
+        for name, group in [(m, rows)] + [(f"{m}_{kind}", g) for kind, g in by_type.items()]:
+            value = mean(group, m)
+            if value is not None:
+                means[name] = value
     return means
 
 
@@ -185,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     print(f"{'doc':18} {'chunking':8} {'retriever':9} {'embedding model':19}"
-          + "".join(f"{c.replace('_at_', '@'):>14}" for c in COLUMNS) + "   build s")  # fmt: skip
+          + "".join(f"{LABELS[c]:>12}" for c in COLUMNS) + "   build s")  # fmt: skip
     for doc_id in docs:
         gold = load_gold(doc_id)
         elements, _ = viewer.read_clean(doc_id)
@@ -201,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
                 means = aggregate(rows)
                 print(
                     f"{doc_id:18} {strategy:8} {name:9} {model or '-':19}"
-                    + "".join(f"{means[c]:14.3f}" for c in COLUMNS)
+                    + "".join(f"{means[c]:12.3f}" for c in COLUMNS)
                     + f"{seconds:10.1f}"
                 )
                 if not args.no_mlflow:
