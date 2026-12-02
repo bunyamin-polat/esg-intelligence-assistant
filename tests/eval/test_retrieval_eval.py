@@ -1,0 +1,77 @@
+"""Retrieval metrics on hand-made rankings, and an end-to-end run with the keyword retriever."""
+
+import math
+
+import pytest
+
+from esg.eval.qa import QAGold, Question
+from esg.eval.retrieval import aggregate, question_scores, run
+from esg.indexing.chunks import Chunk
+
+
+def chunk(n: int, *element_ids: str, text: str = "") -> Chunk:
+    return Chunk(f"r:element:{n}", "r", "element", text or f"chunk {n}", (1,), element_ids, ())
+
+
+def question(*groups: list[str], kind: str = "narrative") -> Question:
+    return Question(id="q", type=kind, question="?", answer="a", evidence=list(groups))
+
+
+CHUNKS = [
+    chunk(0, "#/texts/1"),
+    chunk(1, "#/texts/2"),
+    chunk(2, "#/tables/3"),
+    chunk(3, "#/texts/4"),
+]
+
+
+def test_a_hit_at_rank_two() -> None:
+    q = question(["1 #/tables/3"])
+    s = question_scores([CHUNKS[1], CHUNKS[2], CHUNKS[0]], q, CHUNKS)
+    assert (s["recall_at_1"], s["recall_at_3"], s["mrr_at_10"]) == (0.0, 1.0, 0.5)
+    assert s["ndcg_at_10"] == pytest.approx(1 / math.log2(3))
+
+
+def test_multi_hop_recall_counts_the_groups_found() -> None:
+    q = question(["1 #/texts/1"], ["1 #/texts/4"], kind="multi_hop")
+    s = question_scores([CHUNKS[0], CHUNKS[1]], q, CHUNKS)
+    assert s["recall_at_5"] == 0.5  # one of two groups
+    assert s["mrr_at_10"] == 1.0
+
+
+def test_any_location_of_a_group_is_enough() -> None:
+    q = question(["1 #/texts/2", "1 #/texts/4"])  # the same fact stated twice
+    assert question_scores([CHUNKS[3]], q, CHUNKS)["recall_at_1"] == 1.0
+
+
+def test_a_miss_scores_zero() -> None:
+    s = question_scores([CHUNKS[0]], question(["1 #/tables/3"]), CHUNKS)
+    assert s["recall_at_10"] == s["mrr_at_10"] == s["ndcg_at_10"] == 0.0
+
+
+def test_aggregate_averages_and_breaks_down_by_type() -> None:
+    rows = [
+        {"type": "narrative", "recall_at_5": 1.0, "mrr_at_10": 1.0},
+        {"type": "multi_hop", "recall_at_5": 0.5, "mrr_at_10": 0.0},
+    ]
+    means = aggregate(rows)
+    assert means["recall_at_5"] == 0.75 and means["recall_at_5_multi_hop"] == 0.5
+
+
+def test_run_scores_every_answerable_question() -> None:
+    chunks = [
+        chunk(0, "#/texts/1", text="Water withdrawal was 409,814 cubic meters"),
+        chunk(1, "#/texts/2", text="Scope 1 emissions were 12,952 MT CO2e"),
+    ]
+    gold = QAGold(
+        doc_id="r",
+        status="draft",
+        questions=[
+            Question(id="q1", type="narrative", question="Scope 1 emissions?", answer="12,952",
+                     evidence=[["1 #/texts/2"]]),
+            Question(id="q2", type="unanswerable", question="Offsets?", answer=None, evidence=[]),
+        ],
+    )  # fmt: skip
+    rows = run(gold, chunks, "keyword")
+    assert [r["id"] for r in rows] == ["q1"]
+    assert rows[0]["recall_at_1"] == 1.0 and rows[0]["ranking"][0] == "r:element:1"

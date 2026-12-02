@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data eval-kpi app inspector airflow airflow-stop mlflow
+.PHONY: help setup lint format test check pipeline validate-data eval-kpi eval-retrieval app inspector airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are 
 
 eval-kpi:  ## Score the chosen KPI method on the dev gold sets (needs Ollama), logged to MLflow
 	uv run python -m esg.eval.kpi --method llm_mapper
+
+eval-retrieval:  ## Score every chunking and retriever on the QA gold sets (needs Ollama), logged to MLflow
+	uv run python -m esg.eval.retrieval
 
 # --- App --------------------------------------------------------------------
 app:  ## Report view on http://localhost:8502: a report's KPIs, each linked to its source cell

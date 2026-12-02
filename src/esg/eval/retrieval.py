@@ -1,0 +1,182 @@
+"""Score chunkings and retrievers on the QA gold sets (experiments E5 and E6).
+
+For every answerable gold question the retriever ranks the report's chunks. A chunk holds an
+evidence location when it contains that element. Per question:
+
+- recall@k: the share of the question's evidence groups held by the top k chunks (a two-hop
+  question needs both groups; any location within a group is enough)
+- MRR@10: 1 / the rank of the first chunk that holds evidence, 0 beyond rank 10
+- nDCG@10: binary relevance (the chunk holds evidence), against the ideal ranking
+
+The means over questions are reported overall and per question type. Unanswerable questions have
+no evidence and are scored with the answers, not here.
+
+Run with `make eval-retrieval`, or for a subset:
+`python -m esg.eval.retrieval --chunking element --retriever bm25 hybrid`. Every chunking,
+retriever and embedding model is one MLflow run in the experiment `retrieval`. The embedding and
+hybrid retrievers need Ollama with the embedding models.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+import time
+from collections import defaultdict
+from collections.abc import Sequence
+from importlib.metadata import version
+from typing import Any
+
+from esg import paths, viewer
+from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
+from esg.indexing.chunks import STRATEGIES, Chunk, chunk_elements
+from esg.indexing.retrieval import (
+    RETRIEVERS,
+    BM25Retriever,
+    EmbeddingRetriever,
+    HybridRetriever,
+    KeywordRetriever,
+    make_retriever,
+)
+
+EXPERIMENT = "retrieval"
+DEPTH = 10
+KS = (1, 3, 5, 10)
+EMBEDDING_MODELS = ("qwen3-embedding:8b", "nomic-embed-text")
+COLUMNS = ("recall_at_1", "recall_at_3", "recall_at_5", "recall_at_10", "mrr_at_10", "ndcg_at_10")
+
+
+def holds(chunk: Chunk, group: Sequence[Any]) -> bool:
+    return any(loc.element_id in chunk.element_ids for loc in group)
+
+
+def question_scores(ranking: Sequence[Chunk], q: Question, chunks: Sequence[Chunk]) -> dict:
+    top = list(ranking[:DEPTH])
+    groups = q.evidence
+    scores = {
+        f"recall_at_{k}": sum(any(holds(c, g) for c in top[:k]) for g in groups) / len(groups)
+        for k in KS
+    }
+    relevant = [any(holds(c, g) for g in groups) for c in top]
+    first = next((rank for rank, hit in enumerate(relevant, start=1) if hit), None)
+    scores["mrr_at_10"] = 1 / first if first else 0.0
+    dcg = sum(1 / math.log2(rank + 1) for rank, hit in enumerate(relevant, start=1) if hit)
+    n_ideal = min(DEPTH, sum(any(holds(c, g) for g in groups) for c in chunks))
+    ideal = sum(1 / math.log2(rank + 1) for rank in range(1, n_ideal + 1))
+    scores["ndcg_at_10"] = dcg / ideal if ideal else 0.0
+    return scores
+
+
+def run(gold: QAGold, chunks: Sequence[Chunk], retriever: Any) -> list[dict]:
+    """One row per answerable question: its scores and the ids of the top chunks."""
+    if isinstance(retriever, str):
+        retriever = make_retriever(retriever, chunks)
+    by_id = {c.chunk_id: c for c in chunks}
+    rows = []
+    for q in gold.questions:
+        if q.type == "unanswerable":
+            continue
+        ranking = [by_id[i] for i in retriever.search(q.question, DEPTH)]
+        rows.append(
+            {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranking]}
+            | question_scores(ranking, q, chunks)
+        )
+    return rows
+
+
+def aggregate(rows: Sequence[dict]) -> dict[str, float]:
+    """Mean of every metric over the questions, overall and per question type."""
+    metrics = [m for m in rows[0] if isinstance(rows[0][m], float)]
+    means = {m: sum(r[m] for r in rows) / len(rows) for m in metrics}
+    by_type: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_type[r["type"]].append(r)
+    for kind, group in by_type.items():
+        for m in metrics:
+            means[f"{m}_{kind}"] = sum(r[m] for r in group) / len(group)
+    return means
+
+
+def retrievers(chunks: Sequence[Chunk], names: Sequence[str], models: Sequence[str]):
+    """(name, embedding model, retriever, seconds to build) for every requested combination.
+    The chunks are embedded once per model and shared by the embedding and hybrid retrievers."""
+    start = time.perf_counter()
+    bm25 = BM25Retriever(chunks)
+    bm25_seconds = time.perf_counter() - start
+    if "keyword" in names:
+        yield "keyword", None, KeywordRetriever(chunks), 0.0
+    if "bm25" in names:
+        yield "bm25", None, bm25, bm25_seconds
+    if not {"embedding", "hybrid"} & set(names):
+        return
+    for model in models:
+        start = time.perf_counter()
+        embedding = EmbeddingRetriever(chunks, model=model)
+        seconds = time.perf_counter() - start
+        if "embedding" in names:
+            yield "embedding", model, embedding, seconds
+        if "hybrid" in names:
+            yield "hybrid", model, HybridRetriever(bm25, embedding), seconds + bm25_seconds
+
+
+def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
+    import mlflow  # slow to import; only needed when a run is logged
+
+    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
+    mlflow.set_experiment(EXPERIMENT)
+    name = " · ".join(str(params[k]) for k in ("retriever", "embedding_model", "chunking"))
+    with mlflow.start_run(run_name=name) as run:
+        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
+        mlflow.log_metrics(metrics)
+        mlflow.log_dict({"questions": rows}, "questions.json")
+        return run.info.run_id
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Score chunkings and retrievers (E5, E6).")
+    parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every QA gold file")
+    parser.add_argument("--chunking", nargs="+", choices=STRATEGIES, default=list(STRATEGIES))
+    parser.add_argument("--retriever", nargs="+", choices=RETRIEVERS, default=list(RETRIEVERS))
+    parser.add_argument("--embedding-model", nargs="+", default=list(EMBEDDING_MODELS))
+    parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    args = parser.parse_args(argv)
+    docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
+    print(f"{'doc':18} {'chunking':8} {'retriever':9} {'embedding model':19}"
+          + "".join(f"{c.replace('_at_', '@'):>10}" for c in COLUMNS) + "   build s")  # fmt: skip
+    for doc_id in docs:
+        gold = load_gold(doc_id)
+        elements, _ = viewer.read_clean(doc_id)
+        if not elements:
+            print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
+            return 1
+        for strategy in args.chunking:
+            chunks = chunk_elements(elements, strategy)
+            for name, model, retriever, seconds in retrievers(
+                chunks, args.retriever, args.embedding_model
+            ):
+                rows = run(gold, chunks, retriever)
+                means = aggregate(rows)
+                print(
+                    f"{doc_id:18} {strategy:8} {name:9} {model or '-':19}"
+                    + "".join(f"{means[c]:10.3f}" for c in COLUMNS)
+                    + f"{seconds:10.1f}"
+                )
+                if not args.no_mlflow:
+                    params = {
+                        "doc_id": doc_id,
+                        "gold_status": gold.status,
+                        "chunking": strategy,
+                        "retriever": name,
+                        "embedding_model": model or "-",
+                        "n_chunks": len(chunks),
+                        "n_questions": len(rows),
+                    }
+                    log_to_mlflow(params, means | {"build_seconds": seconds}, rows)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
