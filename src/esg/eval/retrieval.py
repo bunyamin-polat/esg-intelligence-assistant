@@ -57,7 +57,8 @@ DEPTH = 10
 POOL = 50  # chunks ranked per question: enough to fill the budget with the smallest chunks
 BUDGET = 1500  # words, about 2,000 tokens
 KS = (1, 3, 5, 10)
-EMBEDDING_MODELS = ("qwen3-embedding:8b", "nomic-embed-text")
+# nomic-embed-text was measured too and trailed qwen3-embedding everywhere (T67, T69)
+EMBEDDING_MODELS = ("qwen3-embedding:8b", "embeddinggemma-2:740m", "bge-m3")
 COLUMNS = (
     "recall_at_5",
     "mrr_at_10",

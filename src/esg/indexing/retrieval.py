@@ -37,9 +37,12 @@ STOPWORDS = frozenset(STOPWORDS_EN_PLUS)
 # prefixes of its model card. Qwen3-Embedding's card asks for an instruction before the query,
 # but through Ollama it lowered recall on the QA gold set (element chunks, recall@5 0.265 with
 # it, 0.441 without), so the query goes in plain.
+# EmbeddingGemma (1 and 2) takes the retrieval prompts of its model card; BGE-M3 needs none.
 PROMPTS = {
     "qwen3-embedding": ("{text}", "{text}"),
     "nomic-embed-text": ("search_query: {text}", "search_document: {text}"),
+    "embeddinggemma": ("task: search result | query: {text}", "title: none | text: {text}"),
+    "bge-m3": ("{text}", "{text}"),
 }
 
 
