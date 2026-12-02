@@ -41,7 +41,7 @@ from typing import Any
 from esg import paths, viewer
 from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
 from esg.extraction.llm import pdf_of
-from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements
+from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
 from esg.indexing.retrieval import (
     EMBEDDING_MODEL,
     RETRIEVERS,
@@ -85,18 +85,6 @@ def holds(chunk: Chunk, group: Sequence[Any], key_facts: Sequence[str] = ()) -> 
     if not any(loc.element_id in chunk.element_ids for loc in group):
         return False
     return chunk.row is None or not key_facts or any(f in chunk.text for f in key_facts)
-
-
-def within_budget(ranking: Sequence[Chunk], budget: int) -> list[Chunk]:
-    """The top chunks whose words fit the budget; the first chunk always counts."""
-    used, words = [], 0
-    for c in ranking:
-        n = len(c.text.split())
-        if used and words + n > budget:
-            break
-        used.append(c)
-        words += n
-    return used
 
 
 def question_scores(

@@ -22,7 +22,7 @@ cite its source and the app can highlight it. 380 words are about 512 tokens of 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -221,3 +221,16 @@ def chunk_elements(
     if strategy == "element":
         return grouped(element_groups(content), doc_id, strategy, tables, pdf_path)
     return grouped(section_groups(content, size), doc_id, strategy, tables, pdf_path)
+
+
+def within_budget(ranking: Sequence[Chunk], budget: int) -> list[Chunk]:
+    """The top chunks whose words fit the budget; the first chunk always counts."""
+    used: list[Chunk] = []
+    words = 0
+    for c in ranking:
+        n = len(c.text.split())
+        if used and words + n > budget:
+            break
+        used.append(c)
+        words += n
+    return used
