@@ -12,6 +12,8 @@
 #            unanswerable     the report does not say; the right answer is to abstain
 # answer     the reference answer, as the report gives it
 # value      numeric questions: the number as written, without separators; unit as written
+# paraphrase the same question in a user's words, avoiding the report's terms: retrieval is also
+#            scored on these, since questions copied from the report favour word matching
 # key_facts  strings a correct answer must contain (numbers as written in the report)
 # evidence   where the answer stands, as "page element_id". Each group is needed; any location
 #            within a group is enough (the same fact is often stated twice)
@@ -28,6 +30,7 @@ questions:
   - id: q01
     type: numeric_metric
     question: What were NVIDIA's Scope 1 emissions in FY25?
+    paraphrase: "How much greenhouse gas did NVIDIA release directly from its own operations in fiscal 2025?"
     answer: 12,952 MT CO2e (biogenic emissions of 26 MT CO2e are reported separately).
     value: 12952
     unit: MT CO2e
@@ -37,6 +40,7 @@ questions:
   - id: q02
     type: numeric_metric
     question: How much water did NVIDIA consume in FY25?
+    paraphrase: "How much water did NVIDIA use up in fiscal 2025 without returning it?"
     answer: 141,772 cubic meters.
     value: 141772
     unit: m³
@@ -46,6 +50,7 @@ questions:
   - id: q03
     type: numeric_metric
     question: What share of NVIDIA's electricity was renewable in FY24?
+    paraphrase: "In fiscal 2024, what portion of NVIDIA's power came from green sources?"
     answer: 76%.
     value: 76
     unit: "%"
@@ -56,6 +61,7 @@ questions:
   - id: q04
     type: numeric_table
     question: How much fuel did NVIDIA purchase in FY25, in MWh?
+    paraphrase: "How much energy did NVIDIA buy in the form of fuel in fiscal 2025?"
     answer: 41,066 MWh.
     value: 41066
     unit: MWh
@@ -65,6 +71,7 @@ questions:
   - id: q05
     type: numeric_table
     question: How much electronic waste did NVIDIA recycle in FY25?
+    paraphrase: "How many tonnes of old electronics did NVIDIA send for recycling in fiscal 2025?"
     answer: 335 metric tons.
     value: 335
     unit: metric tons
@@ -74,6 +81,7 @@ questions:
   - id: q06
     type: numeric_table
     question: What percentage of NVIDIA's Board of Directors were women in FY25?
+    paraphrase: "What share of NVIDIA's directors were female in fiscal 2025?"
     answer: 38.5%.
     value: 38.5
     unit: "%"
@@ -83,6 +91,7 @@ questions:
   - id: q07
     type: numeric_table
     question: How much renewable electricity did NVIDIA generate with onsite solar in FY23?
+    paraphrase: "How much power did the panels on NVIDIA's own roofs and sites produce in fiscal 2023?"
     answer: 1,079 MWh.
     value: 1079
     unit: MWh
@@ -93,6 +102,7 @@ questions:
   - id: q08
     type: narrative
     question: What is the total onsite solar generation capacity at NVIDIA's headquarters?
+    paraphrase: "How many kilowatts of panels are installed in total at NVIDIA's Santa Clara campus?"
     answer: >-
       845 kW, after a trellis with 390 kW of solar panels over the three-acre park that connects
       two Santa Clara headquarters buildings.
@@ -104,6 +114,7 @@ questions:
   - id: q09
     type: narrative
     question: How much of NVIDIA's GPU systems packaging was recyclable in FY25?
+    paraphrase: "What fraction of the boxes and materials NVIDIA ships its GPU systems in can go into recycling?"
     answer: 97% recyclable materials by weight.
     value: 97
     unit: "%"
@@ -113,6 +124,7 @@ questions:
   - id: q10
     type: narrative
     question: Which science-based targets has NVIDIA committed to?
+    paraphrase: "Which climate goals has NVIDIA had approved by an outside standards body?"
     answer: >-
       Two targets from a FY23 base year, validated by the SBTi as in line with 1.5°C: reduce
       absolute Scope 1 and 2 emissions 50% by FY30, and reduce Scope 3 emissions intensity from
@@ -123,6 +135,7 @@ questions:
   - id: q11
     type: narrative
     question: Did NVIDIA meet its renewable electricity goal for FY25?
+    paraphrase: "Did NVIDIA reach its plan to run its offices and data centers fully on clean power by 2025?"
     answer: >-
       Yes. In FY23 it set a goal to match 100% of its global electricity use for offices and data
       centers under its operational control with renewable electricity by FY25; it achieved this
@@ -133,6 +146,7 @@ questions:
   - id: q12
     type: narrative
     question: Which NVIDIA sites does its ISO 14001 environmental management system cover?
+    paraphrase: "Which NVIDIA locations have an externally certified environmental program?"
     answer: The Santa Clara, CA headquarters buildings and the Yokneam, Israel offices.
     key_facts: ["Santa Clara", "Yokneam"]
     evidence: [["12 #/texts/335"]]
@@ -140,6 +154,7 @@ questions:
   - id: q13
     type: narrative
     question: How is NVIDIA reducing water use in its data centers?
+    paraphrase: "What cooling approach is NVIDIA adopting so its server farms need less water?"
     answer: >-
       By introducing closed-loop liquid cooling, which circulates an engineered fluid in a sealed
       loop and removes the need for evaporative cooling (for example the GB200 NVL72 system).
@@ -149,6 +164,7 @@ questions:
   - id: q14
     type: narrative
     question: Which companies produce NVIDIA's semiconductor wafers?
+    paraphrase: "Who manufactures the chips for NVIDIA?"
     answer: >-
       Foundries such as Taiwan Semiconductor Manufacturing Company (TSMC) and Samsung Electronics;
       memory is purchased from SK Hynix.
@@ -158,6 +174,7 @@ questions:
   - id: q15
     type: narrative
     question: What kind of external assurance covers NVIDIA's reported GHG metrics?
+    paraphrase: "Did an outside firm check NVIDIA's carbon numbers, and how deep was that check?"
     answer: >-
       An external third party performed a limited assurance engagement over select metrics for
       FY25, FY24 and FY23 (Report of Independent Accountants).
@@ -170,6 +187,9 @@ questions:
     question: >-
       How much did NVIDIA's market-based Scope 1 and 2 emissions change from FY23 to FY25, and
       how does that compare with its science-based target for these emissions?
+    paraphrase: >-
+      How far have the emissions from NVIDIA's own operations and purchased power dropped since
+      fiscal 2023, and is that enough for its 2030 goal?
     answer: >-
       They fell from 70,343 to 12,952 MT CO2e, about 82% lower. The target is a 50% reduction of
       absolute Scope 1 and 2 emissions by FY30 from the FY23 base year, so the FY25 level is
@@ -182,6 +202,7 @@ questions:
   - id: q17
     type: multi_hop
     question: Which period does NVIDIA's FY25 data cover, and how much energy did it use then?
+    paraphrase: "What dates does NVIDIA's 2025 fiscal year span, and how much energy did the company consume over that time?"
     answer: January 29, 2024, to January 26, 2025; 821,200 MWh of energy used.
     value: 821200
     unit: MWh
