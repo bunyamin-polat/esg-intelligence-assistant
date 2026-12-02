@@ -90,3 +90,92 @@ Qwen3.8 27B does not take Amazon's total footprint (Scope 1 + 2 + 3) for "Scope 
 - The development sets are at the ceiling (F1 1.000), so they show when a candidate is worse but cannot show when it is better.
 - The test set is a single table from one company. Its two weaknesses, unit phrasings and a total-footprint row, call for a second test table rather than tuning.
 - All values are as reported by the companies. The gold sets check the extraction, not the reports.
+
+## Retrieval
+
+### Gold set
+
+`eval/qa/nvidia_fy2025_sr.yaml` holds 20 questions about the pilot report, checked by hand against the PDF:
+
+| Type | Questions |
+| --- | --- |
+| A value in the KPI store | 3 |
+| A value in a report table that is not a schema metric | 4 |
+| Running text | 8 |
+| Two places of the report | 2 |
+| Not in the report (the answer should abstain) | 3 |
+
+Each question has a reference answer, its evidence (page and clean-output element, in groups that are all needed, any location of a group being enough) and the key facts a correct answer must contain. The 17 answerable questions also carry a **paraphrase**: the same question in a user's words, avoiding the report's terms. The questions were drafted from the report text, so they share its vocabulary, which favours word matching.
+
+### Metrics
+
+For each answerable question the retriever ranks the report's chunks:
+
+- **Recall@k:** the share of the question's evidence groups held by the top k chunks.
+- **MRR@10:** 1 / the rank of the first chunk that holds evidence.
+- **Context precision@5:** as in RAGAS, the mean of precision@i over the ranks of the relevant chunks in the top 5. Relevance is decided by the gold evidence, not an LLM judge.
+- **Context recall@k:** as in RAGAS, the share of the key facts ("12,952", "FY30") found in the text of the top k chunks. The key facts stand in for an LLM judge.
+- **Recall@budget:** recall within the top chunks that fit 1,500 words (about 2,000 tokens), the text the answering model reads. Chunkings differ in size, so recall@k alone favours large chunks.
+
+A table row chunk counts only when it also holds a key fact, so the right table's wrong row does not count. All runs are logged to MLflow (experiment `retrieval`); `make eval-retrieval` repeats them.
+
+### E5 and E6: chunking and retriever
+
+Three chunkings were scored on the pilot report:
+- **element:** one paragraph, list or table each, about 50 words, 257 chunks;
+- **section:** a section's elements together up to 380 words, tables apart, 113 chunks;
+- **fixed:** 380-word windows with a 50-word overlap, 51 chunks.
+
+Four retrievers ran on each:
+- **keyword:** the number of question words a chunk holds;
+- **BM25;**
+- **embedding:** Ollama with ChromaDB;
+- **hybrid:** BM25 and embedding merged by reciprocal rank fusion.
+
+Recall@budget, questions as written → paraphrased (embedding: `qwen3-embedding:8b`):
+
+| Chunking | keyword | BM25 | embedding | hybrid |
+| --- | --- | --- | --- | --- |
+| element | 0.912 → 0.412 | 1.000 → 0.588 | 1.000 → 0.735 | 1.000 → 0.735 |
+| fixed | 0.706 → 0.382 | 0.971 → 0.529 | 0.735 → 0.765 | 0.882 → 0.618 |
+| section | 0.912 → 0.324 | 0.971 → 0.529 | 1.000 → 0.676 | 1.000 → 0.706 |
+
+- **Word matching collapses on paraphrases.** BM25 on element chunks drops from recall@5 0.912 to 0.324, so much of its score came from words copied from the report.
+- **Embeddings miss tables written as markdown.** A markdown table is a grid of numbers. Embedding recall@5 on the table questions was 0.00, while on the running-text questions it was 0.81.
+- **Hybrid is never the worst** and keeps most of the strength of both. Section chunking ties element chunking on recall@budget and ranks the evidence higher (recall@5 0.765 against 0.618, averaged over both wordings), so **section + hybrid** was chosen.
+- **The fixed windows mislead under recall@k.** They look good on recall@5 but trail at the same word budget.
+- **Qwen3-Embedding works better without its instruction.** The model card asks for an instruction before the query, but through Ollama it lowered recall (element chunks, recall@5 0.265 with it, 0.441 without). Queries go in plain.
+- **nomic-embed-text trailed** `qwen3-embedding:8b` everywhere.
+
+### E7: tables as text, and the embedding model
+
+On section chunks with the hybrid retriever, tables were written three ways:
+- **markdown;**
+- **sentences:** one line per data row, "GHG Emissions (MT CO2e) › Scope 1: FY25 12,952; FY24 11,896; FY23 9,672", with one chunk per table;
+- **rows:** the same lines, one chunk per row.
+
+Tables the parser broke are rebuilt from the PDF's words first, as for the KPIs. Hybrid, mean over both wordings:
+
+| Tables | Embedding model | Recall@5 | MRR@10 | Context precision@5 | Context recall@5 | Recall@budget |
+| --- | --- | --- | --- | --- | --- | --- |
+| markdown | qwen3-embedding:8b | 0.765 | 0.583 | 0.562 | 0.765 | 0.853 |
+| sentences | qwen3-embedding:8b | 0.794 | 0.587 | 0.573 | 0.794 | 0.883 |
+| rows | qwen3-embedding:8b | 0.809 | 0.603 | 0.600 | 0.814 | 0.883 |
+| rows | qwen3-embedding:4b | 0.794 | 0.617 | 0.618 | 0.794 | 0.853 |
+| rows | qwen3-embedding:0.6b | 0.706 | 0.556 | 0.547 | 0.706 | 0.824 |
+| **rows** | **embeddinggemma-2:740m** | **0.794** | **0.579** | **0.582** | **0.794** | **0.883** |
+| rows | bge-m3 | 0.588 | 0.463 | 0.453 | 0.618 | 0.735 |
+
+- **Table sentences help every retriever.** On the questions as written they lift BM25's MRR from 0.716 to 0.814 and hybrid recall@5 to 1.000. Row chunks also let an answer point at the exact row on the page.
+- **Memory decides between the close candidates.** The answering model (`qwen3.8:27b`, 18 GB) and the embedding model are both needed for every question.
+  - `qwen3-embedding:8b` (7.8 GB loaded) and `4b` do not fit beside it on a 32 GB Mac. Ollama unloads the answering model, which costs 10–14 s per question.
+  - `embeddinggemma-2:740m` (1.3 GB) and `qwen3-embedding:0.6b` (3.0 GB) fit.
+  - Of the two that fit, EmbeddingGemma 2 scores higher on every metric. It ties `qwen3-embedding:8b` within 0.025 (less than half a question) and builds the index 12 times faster.
+
+**Chosen:** section chunks, tables as one chunk per row, and hybrid retrieval (BM25 with `embeddinggemma-2:740m`, reciprocal rank fusion).
+
+### Limitations
+
+- **The set is small.** 17 answerable questions on one report: one question moves a score by 0.059, so differences below about 0.05 are ties. The choice is measured again on more reports in the scale-up phase.
+- **Absolute scores on paraphrases stay moderate** (recall@budget about 0.77). A reranker and query rewriting are planned for the query graph.
+- **Context recall matches key facts as strings.** A number that also appears in an unrelated chunk can count.
