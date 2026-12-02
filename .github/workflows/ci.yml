@@ -9,7 +9,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      UV_NO_GROUP: parse  # Docling + torch (several GB); the tests need only docling-core
+      UV_NO_GROUP: parse index  # Docling + torch (several GB) and ChromaDB; tests that need them skip
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7

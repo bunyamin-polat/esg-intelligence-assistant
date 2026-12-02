@@ -4,6 +4,7 @@ version = "0.3.0"
 description = "Source-grounded extraction, Q&A and comparison of corporate ESG reports."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "bm25s>=0.3.17",
     "docling-core>=2.108.0",
     "httpx>=0.29.0",
     "langchain-ollama>=1.1.0,<1.2",
@@ -12,6 +13,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pypdf>=7.2.0",
     "pypdfium2>=5.15.2",
+    "pystemmer>=3.1.0",
     "pyyaml>=6.0.4",
     "streamlit>=1.67.0",
     "streamlit-image-coordinates>=0.4.1",
@@ -22,9 +24,9 @@ requires = ["uv_build>=0.11.0,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv]
-# `parse` pulls Docling with torch (several GB). It is installed locally by default;
-# CI sets UV_NO_GROUP=parse and runs the tests that need only docling-core.
-default-groups = ["dev", "parse"]
+# `parse` pulls Docling with torch (several GB) and `index` pulls ChromaDB. Both are installed
+# locally by default; CI skips them (UV_NO_GROUP) and runs the tests that do not need them.
+default-groups = ["dev", "parse", "index"]
 
 [tool.uv.build-backend]
 module-name = "esg"
@@ -45,6 +47,9 @@ dev = [
     "fpdf2>=2.9.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+]
+index = [
+    "chromadb>=1.5.9",
 ]
 parse = [
     "docling==2.150.1",
