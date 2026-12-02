@@ -48,7 +48,7 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. KPI extraction also needs [Ollama](https://ollama.com) running locally with the model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull qwen3:30b-a3b`, about 18 GB).
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. KPI extraction also needs [Ollama](https://ollama.com) running locally with the model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull qwen3.8:27b`, about 18 GB).
 
 ```bash
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
@@ -119,14 +119,16 @@ The method was chosen by experiment. Each candidate was scored against hand-chec
 | LLM writes the values | 0.79 | 0.31 | 9 |
 | **LLM names the metric, code reads the value** | **1.00** | **0.84** | **0** |
 
-The model was compared the same way, with the method fixed, on the development sets:
+The method was chosen with Qwen3 30B-A3B. The model was then compared the same way, with the method fixed. The candidates were scored on the development sets, and the chosen one was measured once on the test set:
 
-| Model (local, through Ollama) | F1, development | LLM time, development |
-| --- | --- | --- |
-| **Qwen3 30B-A3B** (mixture of experts, about 3B parameters active) | **1.00** | 89 s |
-| Qwen3 4B Instruct | 0.65 | 92 s |
+| Model (local, through Ollama) | F1, development | LLM time, development | F1, held-out test |
+| --- | --- | --- | --- |
+| **Qwen3.8 27B** (dense, August 2026) | **1.00** | 299 s | **0.89** |
+| Qwen3 30B-A3B (mixture of experts, about 3B parameters active) | 1.00 | 90 s | 0.84 |
+| Qwen3.6 35B-A3B (mixture of experts) | 0.91 | 99 s | – |
+| Qwen3 4B Instruct | 0.65 | 92 s | – |
 
-The smaller model skips whole tables (water, waste) and the Scope 3 categories listed under group rows, and it is not faster.
+Qwen3.8 27B keeps the development score, and on the test table it no longer takes Amazon's total footprint for Scope 1 + 2. It is about three times slower, which suits a pipeline that runs offline. Its remaining test errors are 7 intensity values whose unit phrasing is not in the schema. The smaller and mixture-of-experts candidates skip whole tables, such as NVIDIA's energy, waste and water tables. The gold sets, the metric and every experiment are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
@@ -188,7 +190,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
-| LLM and storage | Qwen3 30B-A3B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
+| LLM and storage | Qwen3.8 27B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
 | Retrieval *(planned)* | LangGraph, ChromaDB, BM25 |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
 | Operations *(planned)* | Docker, Google Cloud Run |
