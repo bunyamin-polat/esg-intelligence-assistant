@@ -1,0 +1,211 @@
+"""Stage `index`: chunk each report and embed its chunks -> data/processed/chunks/, data/index/.
+
+For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage reads the clean
+output, splits it as configs/models.yaml `retrieval` says (section chunks, every table row a
+chunk of its own; chosen in E5, E6 and E6b) and writes:
+
+- `data/processed/chunks/<doc_id>.jsonl`: one chunk per line, with its text, pages, element ids,
+  boxes and table row
+- the chunks' embeddings in the persistent ChromaDB collection `chunks` (data/index/chroma), one
+  entry per chunk with its doc_id
+- `data/processed/chunks/<doc_id>.meta.json`, last: fingerprints of the inputs, counts, duration
+
+A report is skipped when its meta records the same clean output, retrieval settings and chunking
+code, and its embeddings are in the store. BM25 is not stored: `load_retriever()` rebuilds it
+from the chunk files in milliseconds and fuses it with the stored embeddings, for one report or
+several. The embedding model runs locally through Ollama, which has to be running.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import time
+from collections.abc import Sequence
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from esg import paths
+from esg.extraction.kpi import ollama_running, read_elements
+from esg.extraction.llm import pdf_of
+from esg.indexing import chunks as chunking
+from esg.indexing import retrieval
+from esg.indexing.chunks import Chunk, chunk_elements
+from esg.parsing.clean import OUT_DIR as CLEAN_DIR
+from esg.parsing.parse import select_docs, write_atomic
+
+OUT_DIR = paths.CHUNKS
+INDEX_DIR = paths.INDEX
+COLLECTION = "chunks"
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
+    """Fingerprints of everything the chunks and their embeddings depend on."""
+    settings = json.dumps(retrieval.SETTINGS, sort_keys=True).encode()
+    return {
+        "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
+        "settings": hashlib.sha256(settings).hexdigest(),
+        "code": sha256(Path(chunking.__file__)),
+    }
+
+
+def store(index_dir: Path = INDEX_DIR) -> Any:
+    """The persistent ChromaDB collection of every report's chunk embeddings."""
+    import chromadb  # the `index` dependency group
+
+    client = chromadb.PersistentClient(
+        path=str(index_dir / "chroma"), settings=chromadb.Settings(anonymized_telemetry=False)
+    )
+    return client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+
+
+def is_stored(collection: Any, doc_id: str) -> bool:
+    return bool(collection.get(where={"doc_id": doc_id}, limit=1, include=[])["ids"])
+
+
+def is_up_to_date(doc_id: str, out_dir: Path, collection: Any, clean_dir: Path = CLEAN_DIR) -> bool:
+    meta = out_dir / f"{doc_id}.meta.json"
+    if not meta.exists() or not (out_dir / f"{doc_id}.jsonl").exists():
+        return False
+    same = json.loads(meta.read_text(encoding="utf-8"))["inputs"] == inputs(doc_id, clean_dir)
+    return same and is_stored(collection, doc_id)
+
+
+def index_report(
+    doc_id: str, collection: Any, clean_dir: Path = CLEAN_DIR
+) -> tuple[list[Chunk], dict[str, Any]]:
+    """Chunk one report, replace its embeddings in the store, and return the chunks and meta."""
+    start = time.perf_counter()
+    settings = retrieval.SETTINGS
+    found = chunk_elements(
+        read_elements(doc_id, clean_dir),
+        settings["chunking"],
+        tables=settings["tables"],
+        pdf_path=pdf_of(doc_id),
+    )
+    _, embed_documents = retrieval.ollama_embed(settings["embedding_model"])
+    vectors = embed_documents([c.text for c in found])
+    collection.delete(where={"doc_id": doc_id})  # a changed report leaves no stale chunks
+    if found:
+        collection.add(
+            ids=[c.chunk_id for c in found],
+            embeddings=vectors,
+            documents=[c.text for c in found],
+            metadatas=[
+                {
+                    "doc_id": doc_id,
+                    "page": c.pages[0] if c.pages else 0,
+                    "row": -1 if c.row is None else c.row,
+                }
+                for c in found
+            ],
+        )
+    meta = {
+        "doc_id": doc_id,
+        "inputs": inputs(doc_id, clean_dir),
+        "settings": settings,
+        "n_chunks": len(found),
+        "n_table_rows": sum(c.row is not None for c in found),
+        "seconds": round(time.perf_counter() - start, 1),
+    }
+    return found, meta
+
+
+def write_outputs(doc_id: str, found: list[Chunk], meta: dict, out_dir: Path = OUT_DIR) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    lines = "".join(json.dumps(asdict(c), ensure_ascii=False) + "\n" for c in found)
+    write_atomic(out_dir / f"{doc_id}.jsonl", lines)
+    write_atomic(out_dir / f"{doc_id}.meta.json", json.dumps(meta, indent=2) + "\n")  # last
+
+
+def read_chunks(doc_id: str, chunk_dir: Path = OUT_DIR) -> list[Chunk]:
+    out = []
+    with (chunk_dir / f"{doc_id}.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            raw = json.loads(line)
+            raw["pages"] = tuple(raw["pages"])
+            raw["element_ids"] = tuple(raw["element_ids"])
+            raw["boxes"] = tuple((page, tuple(bbox)) for page, bbox in raw["boxes"])
+            out.append(Chunk(**raw))
+    return out
+
+
+def load_chunks(doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR) -> list[Chunk]:
+    """The chunks of the indexed reports among `doc_ids`."""
+    return [
+        c for d in doc_ids if (chunk_dir / f"{d}.jsonl").exists() for c in read_chunks(d, chunk_dir)
+    ]
+
+
+class StoredEmbeddingRetriever:
+    """Searches the stored embeddings of some reports (ChromaDB filtered by doc_id)."""
+
+    def __init__(self, collection: Any, doc_ids: Sequence[str], model: str) -> None:
+        self.collection = collection
+        self.where = {"doc_id": {"$in": list(doc_ids)}}
+        self.size = len(collection.get(where=self.where, include=[])["ids"])
+        self.embed_query = retrieval.ollama_embed(model)[0] if self.size else None
+
+    def search(self, question: str, k: int) -> list[str]:
+        if not self.size:
+            return []
+        found = self.collection.query(
+            query_embeddings=self.embed_query([question]),
+            n_results=min(k, self.size),
+            where=self.where,
+        )
+        return list(found["ids"][0])
+
+
+class NoChunks:
+    def search(self, question: str, k: int) -> list[str]:
+        return []
+
+
+def load_retriever(
+    doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR, index_dir: Path = INDEX_DIR
+) -> Any:
+    """The chosen retriever (hybrid: BM25 and stored embeddings) over the indexed reports."""
+    found = load_chunks(doc_ids, chunk_dir)
+    if not found:
+        return NoChunks()
+    embedding = StoredEmbeddingRetriever(
+        store(index_dir), doc_ids, retrieval.SETTINGS["embedding_model"]
+    )
+    return retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
+
+
+def main(
+    argv: list[str] | None = None,
+    out_dir: Path = OUT_DIR,
+    index_dir: Path = INDEX_DIR,
+    clean_dir: Path = CLEAN_DIR,
+) -> int:
+    docs = select_docs(argv)
+    collection = store(index_dir)
+    todo = [d for d in docs if not is_up_to_date(d, out_dir, collection, clean_dir)]
+    for doc_id in sorted(set(docs) - set(todo)):
+        print(f"{doc_id}: up to date, skipped")
+    if todo and not ollama_running():
+        print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
+        return 1
+    for doc_id in todo:
+        found, meta = index_report(doc_id, collection, clean_dir)
+        write_outputs(doc_id, found, meta, out_dir)
+        print(
+            f"{doc_id}: {meta['n_chunks']} chunks ({meta['n_table_rows']} table rows),"
+            f" embedded in {meta['seconds']} s -> {out_dir}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
