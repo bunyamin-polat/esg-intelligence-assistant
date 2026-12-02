@@ -147,7 +147,7 @@ Recall@budget, questions as written → paraphrased (embedding: `qwen3-embedding
 - **Qwen3-Embedding works better without its instruction.** The model card asks for an instruction before the query, but through Ollama it lowered recall (element chunks, recall@5 0.265 with it, 0.441 without). Queries go in plain.
 - **nomic-embed-text trailed** `qwen3-embedding:8b` everywhere.
 
-### E7: tables as text, and the embedding model
+### E6b: tables as text, and the embedding model
 
 On section chunks with the hybrid retriever, tables were written three ways:
 - **markdown;**
@@ -179,3 +179,4 @@ Tables the parser broke are rebuilt from the PDF's words first, as for the KPIs.
 - **The set is small.** 17 answerable questions on one report: one question moves a score by 0.059, so differences below about 0.05 are ties. The choice is measured again on more reports in the scale-up phase.
 - **Absolute scores on paraphrases stay moderate** (recall@budget about 0.77). A reranker and query rewriting are planned for the query graph.
 - **Context recall matches key facts as strings.** A number that also appears in an unrelated chunk can count.
+- **A row chunk counts when it holds a key fact**, so a wrong row that carries the same number counts too. In this report, NVIDIA's FY25 Scope 2 (market-based) is 0, so the Scope 1 row and the Scope 1 and 2 row both show 12,952.
