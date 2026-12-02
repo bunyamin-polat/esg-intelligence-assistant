@@ -66,6 +66,8 @@ Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless ou
 
 KPIs land in `data/processed/kpi/` (one observation per line, with its source page, table cell and flags) and in the SQLite database `data/db/esg.db`, which the app reads.
 
+For question answering, the `index` stage writes each report's chunks to `data/processed/chunks/` (one chunk per line, with its pages, elements and boxes) and their embeddings to a ChromaDB store in `data/index/`. It needs Ollama with the embedding model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull embeddinggemma-2:740m`, about 1.3 GB). A report is indexed again only when its clean output, the retrieval settings or the chunking code change.
+
 The pipeline processes the reports listed under `active_docs` in [`params.yaml`](params.yaml). To parse other reports without changing that list, name them:
 
 ```bash
@@ -179,12 +181,13 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
-├── eval/             hand-checked gold sets (KPIs)
+├── eval/             hand-checked gold sets (KPIs, questions)
 ├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   ├── ingestion/    manifest schema, download, register and validate stages
 │   ├── parsing/      parse (Docling) and clean stages
 │   ├── extraction/   KPI schema, rules, LLM mapper, checks and the kpi stage
+│   ├── indexing/     chunking, retrievers and the index stage
 │   ├── storage/      build_db stage (SQLite)
 │   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes
