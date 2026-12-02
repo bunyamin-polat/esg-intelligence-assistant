@@ -1,0 +1,82 @@
+"""The four retrievers of experiment E6 on a few hand-made chunks; embeddings are faked."""
+
+import pytest
+
+from esg.indexing.chunks import Chunk
+from esg.indexing.retrieval import (
+    BM25Retriever,
+    KeywordRetriever,
+    make_retriever,
+    rrf,
+    tokenize,
+)
+
+
+def chunk(n: int, text: str) -> Chunk:
+    return Chunk(f"r:element:{n}", "r", "element", text, (1,), (f"#/texts/{n}",), ())
+
+
+CHUNKS = [
+    chunk(0, "Water use in our offices and the water we recycle on site"),
+    chunk(1, "Water withdrawal 409,814 m³ in FY25, water consumption 141,772 m³"),
+    chunk(2, "Our employees volunteered in local communities"),
+    chunk(3, "Scope 1 emissions were 12,952 MT CO2e in FY25"),
+]
+
+VOCAB = ["water", "withdraw", "employe", "emiss", "scope", "volunt"]
+
+
+def fake_embed(texts: list[str]) -> list[list[float]]:
+    """A bag of stems over a tiny vocabulary: enough to test the plumbing, not semantics."""
+    return [[float(tokenize([t])[0].count(v)) + 0.01 for v in VOCAB] for t in texts]
+
+
+def test_tokens_are_lowercased_stemmed_and_keep_numbers() -> None:
+    [tokens] = tokenize(["The Scope 1 emissions were 12,952 MT in FY25"])
+    assert tokens == ["scope", "1", "emiss", "12,952", "mt", "fy25"]
+
+
+def test_keyword_ranks_by_the_number_of_question_words_a_chunk_holds() -> None:
+    ids = KeywordRetriever(CHUNKS).search("How much water did NVIDIA withdraw?", k=2)
+    assert ids[0] == "r:element:1"  # "water" and "withdraw"
+
+
+def test_bm25_weights_rare_words_above_common_ones() -> None:
+    ids = BM25Retriever(CHUNKS).search("water withdrawal", k=4)
+    assert ids[0] == "r:element:1"
+    assert "r:element:2" not in ids  # shares no word with the question
+
+
+def test_rrf_rewards_chunks_that_both_rankings_put_high() -> None:
+    assert rrf([["a", "b", "c"], ["c", "a"]]) == ["a", "c", "b"]
+
+
+def test_embedding_and_hybrid_retrievers_find_the_nearest_chunk() -> None:
+    pytest.importorskip("chromadb")
+    for name in ("embedding", "hybrid"):
+        retriever = make_retriever(name, CHUNKS, embed=fake_embed)
+        assert retriever.search("scope 1 emissions", k=1) == ["r:element:3"], name
+
+
+def test_an_unknown_retriever_is_an_error() -> None:
+    with pytest.raises(ValueError):
+        make_retriever("tfidf", CHUNKS)
+
+
+def test_embedding_retrievers_in_one_process_do_not_share_a_collection() -> None:
+    pytest.importorskip("chromadb")
+    from esg.indexing.retrieval import EmbeddingRetriever
+
+    first = EmbeddingRetriever(CHUNKS, embed=fake_embed)
+    second = EmbeddingRetriever(CHUNKS[:1], embed=fake_embed)
+    assert first.collection.name != second.collection.name
+    assert second.search("water", k=4) == ["r:element:0"]
+    assert EmbeddingRetriever([], embed=fake_embed).search("water", k=4) == []
+
+
+def test_an_embedding_model_without_prompts_is_an_error() -> None:
+    from esg.indexing.retrieval import prompts_of
+
+    assert prompts_of("embeddinggemma-2:740m")[0].startswith("task: search result")
+    with pytest.raises(ValueError, match="no prompts for"):
+        prompts_of("hf.co/some/model")
