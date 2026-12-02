@@ -26,7 +26,8 @@ from bm25s.stopwords import STOPWORDS_EN_PLUS
 from esg.indexing.chunks import Chunk
 
 RETRIEVERS = ("keyword", "bm25", "embedding", "hybrid")
-EMBEDDING_MODEL = "qwen3-embedding:8b"
+# E7: ties qwen3-embedding:8b and, unlike it, fits in memory beside the answering model
+EMBEDDING_MODEL = "embeddinggemma-2:740m"
 RRF_K = 60  # the constant of Cormack et al. (2009); it damps the weight of the top ranks
 CANDIDATES = 50  # how deep each ranking goes before fusion
 
