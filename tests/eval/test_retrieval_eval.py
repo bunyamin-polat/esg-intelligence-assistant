@@ -83,3 +83,15 @@ def test_recall_at_budget_counts_only_the_chunks_that_fit_the_word_budget() -> N
     s = question_scores(long, q, long, budget=1500)
     assert s["recall_at_budget"] == 0.0  # 600 + 600 fit, the third chunk would pass 1,500 words
     assert question_scores(long, q, long, budget=1800)["recall_at_budget"] == 1.0
+
+
+def test_run_can_ask_the_paraphrase_instead_of_the_question() -> None:
+    chunks = [
+        chunk(0, "#/texts/1", text="Scope 1 emissions were 12,952 MT CO2e"),
+        chunk(1, "#/texts/2", text="Direct greenhouse gas from our own operations"),
+    ]
+    q = Question(id="q1", type="narrative", question="Scope 1 emissions?", answer="12,952",
+                 paraphrase="direct greenhouse gas?", evidence=[["1 #/texts/1"]])  # fmt: skip
+    gold = QAGold(doc_id="r", status="draft", questions=[q])
+    assert run(gold, chunks, "keyword")[0]["ranking"][0] == "r:element:0"
+    assert run(gold, chunks, "keyword", wording="paraphrase")[0]["ranking"][0] == "r:element:1"

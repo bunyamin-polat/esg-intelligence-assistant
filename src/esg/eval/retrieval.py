@@ -99,16 +99,20 @@ def question_scores(
     return scores
 
 
-def run(gold: QAGold, chunks: Sequence[Chunk], retriever: Any) -> list[dict]:
-    """One row per answerable question: its scores and the ids of the top chunks."""
+def run(
+    gold: QAGold, chunks: Sequence[Chunk], retriever: Any, wording: str = "question"
+) -> list[dict]:
+    """One row per answerable question: its scores and the ids of the top chunks. With
+    `wording="paraphrase"` the paraphrase is asked instead (questions without one are left out)."""
     if isinstance(retriever, str):
         retriever = make_retriever(retriever, chunks)
     by_id = {c.chunk_id: c for c in chunks}
     rows = []
     for q in gold.questions:
-        if q.type == "unanswerable":
+        text = q.paraphrase if wording == "paraphrase" else q.question
+        if q.type == "unanswerable" or not text:
             continue
-        ranking = [by_id[i] for i in retriever.search(q.question, POOL)]
+        ranking = [by_id[i] for i in retriever.search(text, POOL)]
         rows.append(
             {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranking[:DEPTH]]}
             | question_scores(ranking, q, chunks)
@@ -171,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chunking", nargs="+", choices=STRATEGIES, default=list(STRATEGIES))
     parser.add_argument("--retriever", nargs="+", choices=RETRIEVERS, default=list(RETRIEVERS))
     parser.add_argument("--embedding-model", nargs="+", default=list(EMBEDDING_MODELS))
+    parser.add_argument(
+        "--wording",
+        choices=["question", "paraphrase"],
+        default="question",
+        help="ask the gold questions as written, or their paraphrases in a user's words",
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     args = parser.parse_args(argv)
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
@@ -187,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             for name, model, retriever, seconds in retrievers(
                 chunks, args.retriever, args.embedding_model
             ):
-                rows = run(gold, chunks, retriever)
+                rows = run(gold, chunks, retriever, args.wording)
                 means = aggregate(rows)
                 print(
                     f"{doc_id:18} {strategy:8} {name:9} {model or '-':19}"
@@ -199,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
                         "doc_id": doc_id,
                         "gold_status": gold.status,
                         "chunking": strategy,
+                        "wording": args.wording,
                         "retriever": name,
                         "embedding_model": model or "-",
                         "query_prompt": prompts_of(model)[0] if model else "-",

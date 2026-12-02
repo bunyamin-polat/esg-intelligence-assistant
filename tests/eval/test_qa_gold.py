@@ -48,3 +48,9 @@ def test_evidence_is_read_as_page_and_element() -> None:
 def test_inconsistent_questions_are_rejected(fields: dict) -> None:
     with pytest.raises(ValidationError):
         Question(id="q1", question="?", **fields)
+
+
+def test_every_answerable_pilot_question_has_a_paraphrase() -> None:
+    gold = load_gold("nvidia_fy2025_sr")
+    answerable = [q for q in gold.questions if q.type != "unanswerable"]
+    assert all(q.paraphrase and q.paraphrase != q.question for q in answerable)

@@ -2,6 +2,9 @@
 it stands in the report. They score retrieval (is the evidence among the retrieved chunks?) and
 answers (right number, right page, abstains when the report does not say).
 
+A question may carry a paraphrase: the same question asked without the report's wording, to
+test retrieval on how users ask rather than on words copied from the answer.
+
 Evidence is a list of groups, written "page element_id" as in the clean output. Every group is
 needed to answer; any location within a group is enough, because reports often state a fact
 twice (a highlights page and a section).
@@ -36,6 +39,7 @@ class Question(BaseModel):
     id: str
     type: QuestionType
     question: str
+    paraphrase: str | None = None  # the same question in a user's words, not the report's
     answer: str | None
     value: float | None = None
     unit: str | None = None
