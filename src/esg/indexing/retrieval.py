@@ -24,13 +24,14 @@ import bm25s
 import Stemmer
 from bm25s.stopwords import STOPWORDS_EN_PLUS
 
+from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
 
 RETRIEVERS = ("keyword", "bm25", "embedding", "hybrid")
-# E6b: ties qwen3-embedding:8b and, unlike it, fits in memory beside the answering model
-EMBEDDING_MODEL = "embeddinggemma-2:740m"
-RRF_K = 60  # the constant of Cormack et al. (2009); it damps the weight of the top ranks
-CANDIDATES = 50  # how deep each ranking goes before fusion
+SETTINGS = model_config("retrieval")  # configs/models.yaml, chosen in E5, E6 and E6b
+EMBEDDING_MODEL = SETTINGS["embedding_model"]
+RRF_K = SETTINGS["rrf_k"]  # damps the weight of the top ranks
+CANDIDATES = SETTINGS["candidates"]  # how deep each ranking goes before fusion
 
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[a-z][a-z0-9]*")
 STOPWORDS = frozenset(STOPWORDS_EN_PLUS)

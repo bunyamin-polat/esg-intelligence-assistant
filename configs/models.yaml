@@ -12,3 +12,9 @@ kpi_mapper:
     llm_writer: kpi_writer_v2.md
   one_row_per_metric: true  # a table reports each metric once per boundary (D55)
   pdf_fallback: true  # rebuild tables that name no years from the PDF's words (E4)
+retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
+  chunking: section
+  tables: rows  # one chunk per table row, written as a sentence with its group and years
+  embedding_model: embeddinggemma-2:740m  # ties qwen3-embedding:8b, fits beside the answering model
+  rrf_k: 60  # reciprocal rank fusion constant (Cormack et al., 2009)
+  candidates: 50  # how deep each ranking goes before fusion

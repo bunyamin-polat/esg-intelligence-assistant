@@ -1,0 +1,79 @@
+"""The index stage on a hand-made clean report; Ollama is replaced by fake embeddings."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("chromadb")
+
+from esg.indexing import index  # noqa: E402
+from esg.indexing import retrieval as retrieval_module  # noqa: E402
+
+DOC = "nvidia_fy2025_sr"  # a real doc_id; its clean output is a hand-made one
+VOCAB = ["water", "withdraw", "scope", "emiss", "solar"]
+
+
+def fake_embed(texts: list[str]) -> list[list[float]]:
+    tokens = retrieval_module.tokenize(texts)
+    return [[float(t.count(v)) + 0.01 for v in VOCAB] for t in tokens]
+
+
+@pytest.fixture
+def dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
+    monkeypatch.setattr(retrieval_module, "ollama_embed", lambda model: (fake_embed, fake_embed))
+    monkeypatch.setattr(index, "ollama_running", lambda: True)
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    write_clean(clean, ["Water withdrawal rose at our sites.", "Scope 1 emissions fell."])
+    return {"clean_dir": clean, "out_dir": tmp_path / "chunks", "index_dir": tmp_path / "index"}
+
+
+def write_clean(clean: Path, texts: list[str]) -> None:
+    elements = [
+        {
+            "doc_id": DOC,
+            "element_id": f"#/texts/{i}",
+            "type": "text",
+            "page": i + 1,
+            "bbox": [10.0, 10.0, 100.0, 20.0],
+            "section_path": [f"Section {i}"],
+            "text": text,
+        }
+        for i, text in enumerate(texts)
+    ]
+    lines = "".join(json.dumps(e) + "\n" for e in elements)
+    (clean / f"{DOC}.jsonl").write_text(lines, encoding="utf-8")
+
+
+def test_writes_chunks_meta_and_embeddings_then_skips(dirs, capsys) -> None:
+    assert index.main(["--docs", DOC], **dirs) == 0
+    chunks = index.read_chunks(DOC, dirs["out_dir"])
+    assert [c.element_ids for c in chunks] == [("#/texts/0",), ("#/texts/1",)]
+    meta = json.loads((dirs["out_dir"] / f"{DOC}.meta.json").read_text(encoding="utf-8"))
+    assert meta["n_chunks"] == 2 and set(meta["inputs"]) == {"clean", "settings", "code"}
+    assert index.store(dirs["index_dir"]).count() == 2
+
+    assert index.main(["--docs", DOC], **dirs) == 0
+    assert "up to date" in capsys.readouterr().out
+
+
+def test_a_changed_report_replaces_its_old_chunks(dirs) -> None:
+    index.main(["--docs", DOC], **dirs)
+    write_clean(dirs["clean_dir"], ["Only one element now, about solar panels."])
+    index.main(["--docs", DOC], **dirs)
+    assert len(index.read_chunks(DOC, dirs["out_dir"])) == 1
+    assert index.store(dirs["index_dir"]).count() == 1  # no stale embeddings left
+
+
+def test_the_loaded_retriever_searches_the_indexed_reports(dirs) -> None:
+    index.main(["--docs", DOC], **dirs)
+    retriever = index.load_retriever([DOC], dirs["out_dir"], dirs["index_dir"])
+    assert retriever.search("scope 1 emissions", k=1) == [f"{DOC}:section:1"]
+    assert index.load_retriever(["other"], dirs["out_dir"], dirs["index_dir"]).search("x", 3) == []
+
+
+def test_stops_when_ollama_is_not_running(dirs, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(index, "ollama_running", lambda: False)
+    assert index.main(["--docs", DOC], **dirs) == 1
+    assert "Ollama is not running" in capsys.readouterr().err
