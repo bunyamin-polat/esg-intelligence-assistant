@@ -19,6 +19,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | Planned |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
+| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | In progress (pilot report, evaluated; answers next) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -136,6 +137,27 @@ uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out t
 uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # another Ollama model
 ```
 
+## Retrieval
+
+Questions are answered from passages of the report, found by a hybrid search:
+
+1. **Chunks.** The report is split by section (up to about 380 words), and every table row becomes a chunk of its own, written as a sentence with its group and years: "GHG Emissions (MT CO2e) › Scope 1: FY25 12,952; FY24 11,896; FY23 9,672". A table the parser broke is rebuilt from the PDF's words first.
+2. **Search.** BM25 ranks the chunks by the question's words, an embedding model (EmbeddingGemma 2, through Ollama, stored in ChromaDB) by meaning, and reciprocal rank fusion merges the two rankings.
+
+The setup was chosen by experiment, scored against 20 hand-checked questions about the pilot report. Each question was asked as written and again in a user's own words. Word matching alone collapses on the paraphrased questions, embeddings alone miss tables, and the hybrid holds up on both:
+
+| Retriever (section chunks, table rows) | Recall@5, as written | Recall@5, paraphrased |
+| --- | --- | --- |
+| BM25 | 0.91 | 0.53 |
+| Embeddings | 0.53 | 0.47 |
+| **Hybrid** | **1.00** | **0.59** |
+
+Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
+
+```bash
+make eval-retrieval  # score every chunking and retriever on the QA gold set, logged to MLflow
+```
+
 ## Data
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
@@ -191,7 +213,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
 | LLM and storage | Qwen3.8 27B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
-| Retrieval *(planned)* | LangGraph, ChromaDB, BM25 |
+| Retrieval | ChromaDB, BM25 (`bm25s`), EmbeddingGemma 2 (via Ollama); LangGraph *(planned)* |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
 | Operations *(planned)* | Docker, Google Cloud Run |
 
