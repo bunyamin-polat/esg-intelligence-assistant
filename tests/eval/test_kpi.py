@@ -2,7 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from esg.eval.kpi import Gold, load_gold, score
+from esg.eval.kpi import Gold, load_gold, method_options, method_params, score
+from esg.extraction import llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import load_schema
 
@@ -117,3 +118,11 @@ def test_flags_are_counted_on_errors_and_on_correct_facts() -> None:
     flagged_wrong = replace(obs("scope1", 2024, 11000), flags=("total_mismatch",))
     result = score([flagged_right, flagged_wrong, obs("scope3", 2025, 6912577)], GOLD)
     assert (result.flagged_correct, result.flagged_errors) == (1, 1)
+
+
+def test_an_llm_run_records_the_model_it_used() -> None:
+    default = method_options(llm.MAPPER, None, False, False)
+    chosen = method_options(llm.MAPPER, None, False, False, model="gpt-oss:20b")
+    assert default["model"] == llm.model_config()["model"]
+    assert method_params(llm.MAPPER, chosen)["model"] == "gpt-oss:20b"
+    assert method_options(rules.METHOD, None, False, False, model="gpt-oss:20b") == {}

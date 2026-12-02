@@ -119,9 +119,19 @@ The method was chosen by experiment. Each candidate was scored against hand-chec
 | LLM writes the values | 0.79 | 0.31 | 9 |
 | **LLM names the metric, code reads the value** | **1.00** | **0.84** | **0** |
 
+The model was compared the same way, with the method fixed, on the development sets:
+
+| Model (local, through Ollama) | F1, development | LLM time, development |
+| --- | --- | --- |
+| **Qwen3 30B-A3B** (mixture of experts, about 3B parameters active) | **1.00** | 89 s |
+| Qwen3 4B Instruct | 0.65 | 92 s |
+
+The smaller model skips whole tables (water, waste) and the Scope 3 categories listed under group rows, and it is not faster.
+
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
 uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out test set
+uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # another Ollama model
 ```
 
 ## Data
