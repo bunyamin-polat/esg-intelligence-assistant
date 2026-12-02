@@ -33,16 +33,19 @@ CANDIDATES = 50  # how deep each ranking goes before fusion
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[a-z][a-z0-9]*")
 STOPWORDS = frozenset(STOPWORDS_EN_PLUS)
 
-# How each embedding model wants its input (from the model cards). Qwen3-Embedding takes an
-# instruction on the query side only; nomic-embed-text takes a task prefix on both sides.
+# The query and document templates of each embedding model. nomic-embed-text takes the task
+# prefixes of its model card. Qwen3-Embedding's card asks for an instruction before the query,
+# but through Ollama it lowered recall on the QA gold set (element chunks, recall@5 0.265 with
+# it, 0.441 without), so the query goes in plain.
 PROMPTS = {
-    "qwen3-embedding": (
-        "Instruct: Given a question about a corporate sustainability report, retrieve the"
-        " passages that answer it\nQuery: {text}",
-        "{text}",
-    ),
+    "qwen3-embedding": ("{text}", "{text}"),
     "nomic-embed-text": ("search_query: {text}", "search_document: {text}"),
 }
+
+
+def prompts_of(model: str) -> tuple[str, str]:
+    return next(p for name, p in PROMPTS.items() if model.startswith(name))
+
 
 Embed = Callable[[list[str]], list[list[float]]]
 
@@ -92,7 +95,7 @@ def ollama_embed(model: str) -> tuple[Embed, Embed]:
     """Functions that embed questions and chunks with an Ollama model, with its prompts."""
     import ollama  # only the embedding runs need Ollama
 
-    query, document = next(p for name, p in PROMPTS.items() if model.startswith(name))
+    query, document = prompts_of(model)
     client = ollama.Client()
 
     def embed(template: str) -> Embed:

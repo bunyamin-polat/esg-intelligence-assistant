@@ -42,6 +42,7 @@ from esg.indexing.retrieval import (
     HybridRetriever,
     KeywordRetriever,
     make_retriever,
+    prompts_of,
 )
 
 EXPERIMENT = "retrieval"
@@ -200,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
                         "chunking": strategy,
                         "retriever": name,
                         "embedding_model": model or "-",
+                        "query_prompt": prompts_of(model)[0] if model else "-",
                         "n_chunks": len(chunks),
                         "n_questions": len(rows),
                     }
