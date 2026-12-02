@@ -117,7 +117,7 @@ For each answerable question the retriever ranks the report's chunks:
 - **Context recall@k:** as in RAGAS, the share of the key facts ("12,952", "FY30") found in the text of the top k chunks. The key facts stand in for an LLM judge.
 - **Recall@budget:** recall within the top chunks that fit 1,500 words (about 2,000 tokens), the text the answering model reads. Chunkings differ in size, so recall@k alone favours large chunks.
 
-A table row chunk counts only when it also holds a key fact, so the right table's wrong row does not count. All runs are logged to MLflow (experiment `retrieval`); `make eval-retrieval` repeats them.
+A table row chunk counts only when it also holds a key fact, so the right table's wrong row does not count. All runs are logged to MLflow (experiment `retrieval`). `make eval-retrieval` scores the chosen embedding model. To repeat the comparison, pull the other candidates with `ollama pull` and pass them with `--embedding-model`.
 
 ### E5 and E6: chunking and retriever
 

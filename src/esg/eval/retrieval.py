@@ -43,6 +43,7 @@ from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
 from esg.extraction.llm import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements
 from esg.indexing.retrieval import (
+    EMBEDDING_MODEL,
     RETRIEVERS,
     BM25Retriever,
     EmbeddingRetriever,
@@ -57,8 +58,9 @@ DEPTH = 10
 POOL = 50  # chunks ranked per question: enough to fill the budget with the smallest chunks
 BUDGET = 1500  # words, about 2,000 tokens
 KS = (1, 3, 5, 10)
-# nomic-embed-text was measured too and trailed qwen3-embedding everywhere (T67, T69)
-EMBEDDING_MODELS = ("qwen3-embedding:8b", "embeddinggemma-2:740m", "bge-m3")
+# The chosen model by default. The experiments also scored qwen3-embedding (8b, 4b, 0.6b),
+# bge-m3 and nomic-embed-text: pull them and pass --embedding-model to run them again.
+EMBEDDING_MODELS = (EMBEDDING_MODEL,)
 COLUMNS = (
     "recall_at_5",
     "mrr_at_10",
