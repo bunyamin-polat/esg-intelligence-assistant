@@ -28,6 +28,7 @@ hybrid retrievers need Ollama with the embedding models.
 from __future__ import annotations
 
 import argparse
+import itertools
 import math
 import os
 import sys
@@ -39,7 +40,8 @@ from typing import Any
 
 from esg import paths, viewer
 from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
-from esg.indexing.chunks import STRATEGIES, Chunk, chunk_elements
+from esg.extraction.llm import pdf_of
+from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements
 from esg.indexing.retrieval import (
     RETRIEVERS,
     BM25Retriever,
@@ -74,8 +76,12 @@ LABELS = {
 }
 
 
-def holds(chunk: Chunk, group: Sequence[Any]) -> bool:
-    return any(loc.element_id in chunk.element_ids for loc in group)
+def holds(chunk: Chunk, group: Sequence[Any], key_facts: Sequence[str] = ()) -> bool:
+    """Whether a chunk holds one location of an evidence group. A row chunk holds its table
+    only when it also holds a key fact: the right table's wrong row does not answer."""
+    if not any(loc.element_id in chunk.element_ids for loc in group):
+        return False
+    return chunk.row is None or not key_facts or any(f in chunk.text for f in key_facts)
 
 
 def within_budget(ranking: Sequence[Chunk], budget: int) -> list[Chunk]:
@@ -96,14 +102,15 @@ def question_scores(
     top = list(ranking[:DEPTH])
     groups = q.evidence
     scores = {
-        f"recall_at_{k}": sum(any(holds(c, g) for c in top[:k]) for g in groups) / len(groups)
+        f"recall_at_{k}": sum(any(holds(c, g, q.key_facts) for c in top[:k]) for g in groups)
+        / len(groups)
         for k in KS
     }
-    relevant = [any(holds(c, g) for g in groups) for c in top]
+    relevant = [any(holds(c, g, q.key_facts) for g in groups) for c in top]
     first = next((rank for rank, hit in enumerate(relevant, start=1) if hit), None)
     scores["mrr_at_10"] = 1 / first if first else 0.0
     dcg = sum(1 / math.log2(rank + 1) for rank, hit in enumerate(relevant, start=1) if hit)
-    n_ideal = min(DEPTH, sum(any(holds(c, g) for g in groups) for c in chunks))
+    n_ideal = min(DEPTH, sum(any(holds(c, g, q.key_facts) for g in groups) for c in chunks))
     ideal = sum(1 / math.log2(rank + 1) for rank in range(1, n_ideal + 1))
     scores["ndcg_at_10"] = dcg / ideal if ideal else 0.0
     found, precision = 0, 0.0
@@ -113,7 +120,9 @@ def question_scores(
             precision += found / rank
     scores["context_precision_at_5"] = precision / found if found else 0.0
     used = within_budget(ranking, budget)
-    scores["recall_at_budget"] = sum(any(holds(c, g) for c in used) for g in groups) / len(groups)
+    scores["recall_at_budget"] = sum(
+        any(holds(c, g, q.key_facts) for c in used) for g in groups
+    ) / len(groups)
     scores["chunks_in_budget"] = float(len(used))
     if q.key_facts:
         for name, context in (("1", top[:1]), ("5", top[:5]), ("budget", used)):
@@ -205,6 +214,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every QA gold file")
     parser.add_argument("--chunking", nargs="+", choices=STRATEGIES, default=list(STRATEGIES))
     parser.add_argument("--retriever", nargs="+", choices=RETRIEVERS, default=list(RETRIEVERS))
+    parser.add_argument(
+        "--tables", nargs="+", choices=TABLES, default=["markdown"], help="how tables are written"
+    )
     parser.add_argument("--embedding-model", nargs="+", default=list(EMBEDDING_MODELS))
     parser.add_argument(
         "--wording",
@@ -215,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     args = parser.parse_args(argv)
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
-    print(f"{'doc':18} {'chunking':8} {'retriever':9} {'embedding model':19}"
+    print(f"{'doc':18} {'chunking':8} {'tables':9} {'retriever':9} {'embedding model':19}"
           + "".join(f"{LABELS[c]:>12}" for c in COLUMNS) + "   build s")  # fmt: skip
     for doc_id in docs:
         gold = load_gold(doc_id)
@@ -223,15 +235,16 @@ def main(argv: list[str] | None = None) -> int:
         if not elements:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
-        for strategy in args.chunking:
-            chunks = chunk_elements(elements, strategy)
+        pdf_path = pdf_of(doc_id)
+        for strategy, tables in itertools.product(args.chunking, args.tables):
+            chunks = chunk_elements(elements, strategy, tables=tables, pdf_path=pdf_path)
             for name, model, retriever, seconds in retrievers(
                 chunks, args.retriever, args.embedding_model
             ):
                 rows = run(gold, chunks, retriever, args.wording)
                 means = aggregate(rows)
                 print(
-                    f"{doc_id:18} {strategy:8} {name:9} {model or '-':19}"
+                    f"{doc_id:18} {strategy:8} {tables:9} {name:9} {model or '-':19}"
                     + "".join(f"{means[c]:12.3f}" for c in COLUMNS)
                     + f"{seconds:10.1f}"
                 )
@@ -240,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
                         "doc_id": doc_id,
                         "gold_status": gold.status,
                         "chunking": strategy,
+                        "tables": tables,
                         "wording": args.wording,
                         "retriever": name,
                         "embedding_model": model or "-",

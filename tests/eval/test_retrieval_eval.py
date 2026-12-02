@@ -115,3 +115,15 @@ def test_context_recall_is_the_share_of_key_facts_in_the_context() -> None:
                  key_facts=facts, evidence=[["1 #/texts/1"]])  # fmt: skip
     s = question_scores(chunks, q, chunks)
     assert s["context_recall_at_1"] == 0.5 and s["context_recall_at_5"] == 0.75
+
+
+def test_a_row_chunk_counts_only_when_it_holds_a_key_fact() -> None:
+    right = Chunk(
+        "r:section:0", "r", "section", "Scope 1: FY25 12,952", (29,), ("#/tables/11",), (), 3
+    )
+    wrong = Chunk(
+        "r:section:1", "r", "section", "Scope 3: FY25 6,912,577", (29,), ("#/tables/11",), (), 7
+    )
+    q = Question(id="q", type="numeric_table", question="?", answer="12,952", value=12952,
+                 key_facts=["12,952"], evidence=[["29 #/tables/11"]])  # fmt: skip
+    assert question_scores([wrong, right], q, [wrong, right])["mrr_at_10"] == 0.5
