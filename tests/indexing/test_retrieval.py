@@ -61,3 +61,22 @@ def test_embedding_and_hybrid_retrievers_find_the_nearest_chunk() -> None:
 def test_an_unknown_retriever_is_an_error() -> None:
     with pytest.raises(ValueError):
         make_retriever("tfidf", CHUNKS)
+
+
+def test_embedding_retrievers_in_one_process_do_not_share_a_collection() -> None:
+    pytest.importorskip("chromadb")
+    from esg.indexing.retrieval import EmbeddingRetriever
+
+    first = EmbeddingRetriever(CHUNKS, embed=fake_embed)
+    second = EmbeddingRetriever(CHUNKS[:1], embed=fake_embed)
+    assert first.collection.name != second.collection.name
+    assert second.search("water", k=4) == ["r:element:0"]
+    assert EmbeddingRetriever([], embed=fake_embed).search("water", k=4) == []
+
+
+def test_an_embedding_model_without_prompts_is_an_error() -> None:
+    from esg.indexing.retrieval import prompts_of
+
+    assert prompts_of("embeddinggemma-2:740m")[0].startswith("task: search result")
+    with pytest.raises(ValueError, match="no prompts for"):
+        prompts_of("hf.co/some/model")

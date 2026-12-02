@@ -16,6 +16,7 @@ Words are lowercased, English stopwords dropped and the rest stemmed ("emissions
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Callable, Sequence
 from functools import cache
 
@@ -48,7 +49,11 @@ PROMPTS = {
 
 
 def prompts_of(model: str) -> tuple[str, str]:
-    return next(p for name, p in PROMPTS.items() if model.startswith(name))
+    """The (query, document) templates of an embedding model."""
+    for name, prompts in PROMPTS.items():
+        if model.startswith(name):
+            return prompts
+    raise ValueError(f"no prompts for embedding model {model!r}: add its templates to PROMPTS")
 
 
 Embed = Callable[[list[str]], list[list[float]]]
@@ -130,17 +135,22 @@ class EmbeddingRetriever:
         if embed is None:
             embed_query, embed = ollama_embed(model)
         self.embed_query = embed_query or embed
+        # In-memory clients of one process share their collections: every retriever needs a
+        # name of its own, or a second one with the same name fails.
         client = chromadb.EphemeralClient(chromadb.Settings(anonymized_telemetry=False))
-        name = f"chunks-{id(self)}"
+        name = f"chunks-{uuid.uuid4().hex}"
         self.collection = client.create_collection(name, metadata={"hnsw:space": "cosine"})
-        self.collection.add(
-            ids=[c.chunk_id for c in chunks],
-            documents=[c.text for c in chunks],
-            embeddings=embed([c.text for c in chunks]),
-        )
+        if chunks:
+            self.collection.add(
+                ids=[c.chunk_id for c in chunks],
+                documents=[c.text for c in chunks],
+                embeddings=embed([c.text for c in chunks]),
+            )
         self.size = len(chunks)
 
     def search(self, question: str, k: int) -> list[str]:
+        if not self.size:
+            return []
         found = self.collection.query(
             query_embeddings=self.embed_query([question]), n_results=min(k, self.size)
         )
