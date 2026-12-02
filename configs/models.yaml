@@ -18,3 +18,14 @@ retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
   embedding_model: embeddinggemma-2:740m  # ties qwen3-embedding:8b, fits beside the answering model
   rrf_k: 60  # reciprocal rank fusion constant (Cormack et al., 2009)
   candidates: 50  # how deep each ranking goes before fusion
+qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
+  provider: ollama
+  model: qwen3.8:27b  # the KPI model; fits in memory beside the embedding model
+  temperature: 0
+  seed: 42
+  reasoning: false  # thinking mode off: the answer is a JSON object
+  num_ctx: 8192  # passages within the word budget and the prompt fit easily
+  full_num_ctx: 32768  # the full-report baseline: every chunk of the report, about 23k tokens
+  prompt: qa_answer_v1.md
+  context: retrieved  # retrieved · expand_tables (a table row brings its whole table) · full
+  budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
