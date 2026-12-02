@@ -16,7 +16,12 @@
 # evidence   where the answer stands, as "page element_id". Each group is needed; any location
 #            within a group is enough (the same fact is often stated twice)
 doc_id: nvidia_fy2025_sr
-status: draft
+status: verified
+verified_by: >-
+  Checked by hand against the rendered PDF pages on 2026-12-02: each reference answer against
+  its highlighted evidence. The questions were first drafted from the clean output and checked
+  automatically (every evidence element exists and holds the key facts; the unanswerable ones
+  were searched for in the whole report).
 
 questions:
   # --- numeric, in the KPI store -------------------------------------------------------------
