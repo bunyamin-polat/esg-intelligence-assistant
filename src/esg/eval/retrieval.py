@@ -204,7 +204,8 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
     default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
     mlflow.set_experiment(EXPERIMENT)
-    name = " · ".join(str(params[k]) for k in ("retriever", "embedding_model", "chunking"))
+    keys = ("retriever", "embedding_model", "chunking", "tables", "wording")
+    name = " · ".join(str(params[k]) for k in keys)
     with mlflow.start_run(run_name=name) as run:
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)
@@ -239,8 +240,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
         pdf_path = pdf_of(doc_id)
-        for strategy, tables in itertools.product(args.chunking, args.tables):
-            chunks = chunk_elements(elements, strategy, tables=tables, pdf_path=pdf_path)
+        # fixed windows cut the text as written, whatever the table form: one run is enough
+        combos = [(s, t) for s, t in itertools.product(args.chunking, args.tables) if s != "fixed"]
+        combos += [("fixed", "-")] if "fixed" in args.chunking else []
+        for strategy, tables in combos:
+            form = "markdown" if tables == "-" else tables
+            chunks = chunk_elements(elements, strategy, tables=form, pdf_path=pdf_path)
             for name, model, retriever, seconds in retrievers(
                 chunks, args.retriever, args.embedding_model
             ):
