@@ -7,6 +7,9 @@ evidence location when it contains that element. Per question:
   question needs both groups; any location within a group is enough)
 - MRR@10: 1 / the rank of the first chunk that holds evidence, 0 beyond rank 10
 - nDCG@10: binary relevance (the chunk holds evidence), against the ideal ranking
+- recall@budget: recall within the top chunks that fit BUDGET words, the text the answering LLM
+  reads. Chunkings differ in size (an element chunk has about 50 words, a fixed one 380), so
+  recall@k alone favours large chunks; the budget compares them on the same amount of text
 
 The means over questions are reported overall and per question type. Unanswerable questions have
 no evidence and are scored with the answers, not here.
@@ -43,16 +46,39 @@ from esg.indexing.retrieval import (
 
 EXPERIMENT = "retrieval"
 DEPTH = 10
+POOL = 50  # chunks ranked per question: enough to fill the budget with the smallest chunks
+BUDGET = 1500  # words, about 2,000 tokens
 KS = (1, 3, 5, 10)
 EMBEDDING_MODELS = ("qwen3-embedding:8b", "nomic-embed-text")
-COLUMNS = ("recall_at_1", "recall_at_3", "recall_at_5", "recall_at_10", "mrr_at_10", "ndcg_at_10")
+COLUMNS = (
+    "recall_at_1",
+    "recall_at_5",
+    "recall_at_10",
+    "mrr_at_10",
+    "ndcg_at_10",
+    "recall_at_budget",
+)
 
 
 def holds(chunk: Chunk, group: Sequence[Any]) -> bool:
     return any(loc.element_id in chunk.element_ids for loc in group)
 
 
-def question_scores(ranking: Sequence[Chunk], q: Question, chunks: Sequence[Chunk]) -> dict:
+def within_budget(ranking: Sequence[Chunk], budget: int) -> list[Chunk]:
+    """The top chunks whose words fit the budget; the first chunk always counts."""
+    used, words = [], 0
+    for c in ranking:
+        n = len(c.text.split())
+        if used and words + n > budget:
+            break
+        used.append(c)
+        words += n
+    return used
+
+
+def question_scores(
+    ranking: Sequence[Chunk], q: Question, chunks: Sequence[Chunk], budget: int = BUDGET
+) -> dict:
     top = list(ranking[:DEPTH])
     groups = q.evidence
     scores = {
@@ -66,6 +92,9 @@ def question_scores(ranking: Sequence[Chunk], q: Question, chunks: Sequence[Chun
     n_ideal = min(DEPTH, sum(any(holds(c, g) for g in groups) for c in chunks))
     ideal = sum(1 / math.log2(rank + 1) for rank in range(1, n_ideal + 1))
     scores["ndcg_at_10"] = dcg / ideal if ideal else 0.0
+    used = within_budget(ranking, budget)
+    scores["recall_at_budget"] = sum(any(holds(c, g) for c in used) for g in groups) / len(groups)
+    scores["chunks_in_budget"] = float(len(used))
     return scores
 
 
@@ -78,9 +107,9 @@ def run(gold: QAGold, chunks: Sequence[Chunk], retriever: Any) -> list[dict]:
     for q in gold.questions:
         if q.type == "unanswerable":
             continue
-        ranking = [by_id[i] for i in retriever.search(q.question, DEPTH)]
+        ranking = [by_id[i] for i in retriever.search(q.question, POOL)]
         rows.append(
-            {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranking]}
+            {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranking[:DEPTH]]}
             | question_scores(ranking, q, chunks)
         )
     return rows
@@ -145,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     print(f"{'doc':18} {'chunking':8} {'retriever':9} {'embedding model':19}"
-          + "".join(f"{c.replace('_at_', '@'):>10}" for c in COLUMNS) + "   build s")  # fmt: skip
+          + "".join(f"{c.replace('_at_', '@'):>14}" for c in COLUMNS) + "   build s")  # fmt: skip
     for doc_id in docs:
         gold = load_gold(doc_id)
         elements, _ = viewer.read_clean(doc_id)
@@ -161,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
                 means = aggregate(rows)
                 print(
                     f"{doc_id:18} {strategy:8} {name:9} {model or '-':19}"
-                    + "".join(f"{means[c]:10.3f}" for c in COLUMNS)
+                    + "".join(f"{means[c]:14.3f}" for c in COLUMNS)
                     + f"{seconds:10.1f}"
                 )
                 if not args.no_mlflow:

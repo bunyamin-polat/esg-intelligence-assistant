@@ -75,3 +75,11 @@ def test_run_scores_every_answerable_question() -> None:
     rows = run(gold, chunks, "keyword")
     assert [r["id"] for r in rows] == ["q1"]
     assert rows[0]["recall_at_1"] == 1.0 and rows[0]["ranking"][0] == "r:element:1"
+
+
+def test_recall_at_budget_counts_only_the_chunks_that_fit_the_word_budget() -> None:
+    long = [chunk(i, f"#/texts/{i}", text=" ".join(["w"] * 600)) for i in range(4)]
+    q = question(["1 #/texts/2"])
+    s = question_scores(long, q, long, budget=1500)
+    assert s["recall_at_budget"] == 0.0  # 600 + 600 fit, the third chunk would pass 1,500 words
+    assert question_scores(long, q, long, budget=1800)["recall_at_budget"] == 1.0
