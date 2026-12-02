@@ -2,10 +2,10 @@
 # A change here is re-evaluated (`make eval-kpi`) and logged to MLflow with the model name.
 kpi_mapper:
   provider: ollama
-  model: qwen3:30b-a3b
+  model: qwen3.8:27b  # E3 (D66): dev F1 as Qwen3 30B-A3B, test F1 0.891 instead of 0.844, ~3x slower
   temperature: 0
   num_ctx: 16384
-  reasoning: false  # Qwen3's thinking mode off: the output is a JSON object, not an essay
+  reasoning: false  # thinking mode off: the output is a JSON object, not an essay
   seed: 42  # temperature 0 alone still let two runs differ (T53)
   prompts:  # files in prompts/; E2 kept v1 for the mapper (v2 skipped Scope 3 categories)
     llm_mapper: kpi_mapper_v1.md
