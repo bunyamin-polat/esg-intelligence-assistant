@@ -220,3 +220,16 @@ def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -
     found = llm.extract(llm.MAPPER, "r", [merged], SCHEMA, stats)
     assert [(o.fiscal_year, o.value) for o in found] == [(2025, 86100)]
     assert stats["cells_not_read"] == 1
+
+
+def test_the_model_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    models: list[str] = []
+
+    def fake_ask(prompt, output, config):
+        models.append(config["model"])
+        return ROWS(rows=[])
+
+    monkeypatch.setattr(llm, "ask", fake_ask)
+    llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA)
+    llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, model="qwen3:4b-instruct")
+    assert models == [llm.model_config()["model"], "qwen3:4b-instruct"]

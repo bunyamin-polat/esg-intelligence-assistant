@@ -284,12 +284,16 @@ def extract(
     prompt: str | None = None,
     one_row: bool | None = None,
     pdf_fallback: bool | None = None,
+    model: str | None = None,
 ) -> list[Observation]:
     """Ask the model about every table with a year header (only on `pages`, if given). With
     `pdf_fallback`, a table that names no years is first rebuilt from the PDF's words (E4).
-    `prompt`, `one_row` and `pdf_fallback` override configs/models.yaml, for experiments."""
+    `prompt`, `one_row`, `pdf_fallback` and `model` override configs/models.yaml, for
+    experiments (E2-E4)."""
     stats = Counter() if stats is None else stats
     config = model_config()
+    if model is not None:
+        config["model"] = model
     prompt = prompt_file(method, config, prompt)
     one_row = config.get("one_row_per_metric", True) if one_row is None else one_row
     if pdf_fallback is None:

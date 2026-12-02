@@ -221,13 +221,15 @@ def log_to_mlflow(
 
 
 def method_options(
-    method: str, prompt: str | None, all_rows: bool, pdf_fallback: bool
+    method: str, prompt: str | None, all_rows: bool, pdf_fallback: bool, model: str | None = None
 ) -> dict[str, Any]:
-    """Keyword options of an LLM method: the prompt file, the one-row rule, the PDF fallback."""
+    """Keyword options of an LLM method: the model, the prompt file, the one-row rule, the PDF
+    fallback."""
     if method not in (llm.MAPPER, llm.WRITER):
         return {}
     config = llm.model_config()
     return {
+        "model": model or config["model"],
         "prompt": llm.prompt_file(method, config, prompt),
         "one_row": False if all_rows else config.get("one_row_per_metric", True),
         "pdf_fallback": pdf_fallback or config.get("pdf_fallback", False),
@@ -240,7 +242,7 @@ def method_params(method: str, options: dict[str, Any]) -> dict[str, Any]:
         return {}
     config = llm.model_config()
     settings = {f"model_{k}": v for k, v in config.items() if k not in ("model", "prompts")}
-    return {"model": config["model"]} | options | settings
+    return options | settings  # options name the model
 
 
 def pooled(results: list[Score]) -> tuple[float, float, float]:
@@ -287,11 +289,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--pdf-fallback", action="store_true", help="LLM methods: rebuild tables from the PDF (E4)"
     )
+    parser.add_argument(
+        "--model", help="LLM methods: an Ollama model instead of configs/models.yaml (E3)"
+    )
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
     schema = load_schema()
     docs = args.docs or gold_docs(args.split)
-    options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback)
+    options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback, args.model)
     params = method_params(args.method, options)
     golds, elements = {}, {}
     for doc_id in docs:
