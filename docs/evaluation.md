@@ -286,7 +286,42 @@ Overlap F1 per label for the LLM: location 0.92, standard 0.77, initiative 0.74,
 
 The candidates also extracted relations between entities (such as "member of" or "reports under"). They were dropped from the scope after this run: the app shows a table of entities with a short description of each, which needs no relations, and the best relation F1 was 0.418.
 
+### E8: prompt, name cleaning and reading unit
+
+Three changes came from the E7 errors:
+- **Name cleaning in code** (`esg.ner.names`):
+  - a name with its abbreviation in brackets becomes two names;
+  - a leading "the" is cut, and so is a trailing lowercase "program", "campus", "region" or "standards";
+  - for the labels that name things, a "name" with more lowercase words than capitalized ones is dropped as a description.
+- **Prompt v2** (`prompts/ner_llm_v2.md`):
+  - leaves out events, the company's own units and generic terms;
+  - says how to tell an initiative from an organization and a standard from a certification;
+  - narrows technology.
+- **Reading unit:** one element at a time, as in E7, or one page at a time. A page's elements are joined into one passage, and the names found are located in each of its elements.
+
+| Configuration | Exact P | Exact R | Exact F1 | Overlap F1 | Model calls |
+| --- | --- | --- | --- | --- | --- |
+| E7: prompt v1, element | 0.636 | 0.662 | 0.648 | 0.736 | 267 |
+| prompt v1, element, names cleaned (E7's predictions rescored) | 0.696 | 0.740 | 0.717 | 0.764 | 267 |
+| prompt v2, element, names cleaned | 0.730 | 0.662 | 0.694 | 0.749 | 267 |
+| **prompt v2, page, names cleaned** | **0.790** | **0.770** | **0.780** | **0.821** | **12** |
+
+- **Cleaning names is worth 0.07 F1** on the same predictions. It turns boundary misses ("Corporate Eco Forum (CEF)", "Wellness4All program") into matches and drops descriptions that were extracted as names.
+- **Prompt v2 alone trades recall for precision** when it reads one element at a time.
+- **Reading a page gains the most.** A page gives context that a single element lacks. For example, on Apple's partner page a partner's name is a heading and "MEMBER" is a separate element.
+- **Reading a page is also faster.** It needs 22 times fewer calls and ran 6 times faster per element than element reading in the same session (1.07 s against 6.82 s). Times on the same machine varied between days: E7 took 2.42 s per element. So only times from the same session are compared.
+- **Prompt v1 was not rerun.** Run again without the relation fields in its output schema, prompt v1 scored lower than in E7 (exact F1 0.605), because it still asked for relations the schema no longer held. The effect of cleaning was therefore measured on E7's own predictions.
+- **No configuration reached precision 0.80.** Most of what remains is where the guidelines leave room:
+  - the model calls the Responsible Business Alliance and SBTi organizations where the gold set has initiatives;
+  - it calls ISO 27001 a certification where the text follows it as a standard;
+  - it splits "Tokyo, Japan" into two places.
+
+  Tuning the prompt to these cases would fit it to this gold set, so tuning stopped here.
+
+**Chosen:** prompt v2, read a page at a time, names cleaned (`configs/ner.yaml`). It has the best F1 and the best precision, and needs the fewest calls. The changes were found from errors on this same set, so these scores are optimistic for reports the set does not cover.
+
 ### Limitations
 
 - **The set is small,** and five labels have fewer than 10 mentions, so they are not scored on their own.
 - **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
+- **E8 was tuned on the same set it is scored on;** there is no held-out NER set.

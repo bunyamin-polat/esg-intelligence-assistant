@@ -14,7 +14,7 @@ labels:
 
 models:
   # unit: what the model reads at once, one element (paragraph, list item, heading) or one page
-  llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v1.md, unit: element}
+  llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v2.md, unit: page}  # chosen in E8
 
 # One-sentence definitions of entities (esg.ner.definitions): Wikipedia first, the report second.
 definitions:
