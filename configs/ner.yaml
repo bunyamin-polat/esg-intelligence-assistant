@@ -15,3 +15,11 @@ labels:
 models:
   # unit: what the model reads at once, one element (paragraph, list item, heading) or one page
   llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v1.md, unit: element}
+
+# One-sentence definitions of entities (esg.ner.definitions): Wikipedia first, the report second.
+definitions:
+  model: "qwen3.8:27b"
+  num_ctx: 8192
+  choose_prompt: definition_choose_v1.md  # picks the Wikipedia article about the entity, or none
+  report_prompt: definition_report_v1.md  # one sentence from the report when Wikipedia has none
+  search_results: 3  # Wikipedia search results the model reads when no article has the name
