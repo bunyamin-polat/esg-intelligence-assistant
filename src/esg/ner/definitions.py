@@ -120,7 +120,10 @@ class Wikipedia:
             "exsentences": "1",
             "ppprop": "disambiguation",
         }
-        return self.fetch(API + "?" + urllib.parse.urlencode(base | params))["query"]
+        answer = self.fetch(API + "?" + urllib.parse.urlencode(base | params))
+        if "error" in answer:
+            raise RuntimeError(f"Wikipedia refused the query: {answer['error']}")
+        return answer.get("query", {})  # a search without results has no "query" part
 
     def articles(self, names: Iterable[str]) -> dict[str, Article | None]:
         """The article each name leads to, following Wikipedia's normalization and redirects."""

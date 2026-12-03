@@ -38,8 +38,10 @@ def fake_fetch(calls: list):
                 for t in targets
             ]
             return {"query": {"redirects": redirects, "pages": pages}}
-        hits = ["Ceres (organization)"] if "Ceres" in params["gsrsearch"] else []
-        return {"query": {"pages": [{"title": t, "index": 1, **PAGES[t]} for t in hits]}}
+        if "Ceres" not in params["gsrsearch"]:
+            return {"batchcomplete": True}  # what Wikipedia sends when a search finds nothing
+        pages = [{"title": "Ceres (organization)", "index": 1, **PAGES["Ceres (organization)"]}]
+        return {"query": {"pages": pages}}
 
     return fetch
 
@@ -118,3 +120,12 @@ def test_cached_entities_are_not_looked_up_again() -> None:
 def test_a_name_must_occur_in_the_title_or_first_sentence() -> None:
     article = d.Article("Asia-Pacific", "region", "The Asia-Pacific (APAC) is a region.", False)
     assert d.names_match(["APAC"], article) and not d.names_match(["EMEA"], article)
+
+
+def test_a_search_without_results_falls_back_to_the_report() -> None:
+    calls: list = []
+    unknown = entity("Wellness4All", "initiative", text="Wellness4All is a worker programme.")
+    answers = [d.Described(found=True, sentence="Wellness4All is ...", page=72)]
+    [found] = definer(answers, calls).define([unknown], {})
+    assert calls[1]["gsrsearch"] == "Wellness4All initiative"
+    assert found.source == "report"
