@@ -243,7 +243,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [x] Report catalogue and ingestion pipeline
 - [x] Document parsing with Docling
 - [x] KPI extraction and structured store
-- [ ] Retrieval baseline and evaluation
+- [x] Retrieval baseline and evaluation
 - [ ] Entity extraction and summarization
 - [ ] Query graph with LangGraph
 - [ ] Streamlit app: single- and multi-report modes
