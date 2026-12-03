@@ -180,3 +180,58 @@ Tables the parser broke are rebuilt from the PDF's words first, as for the KPIs.
 - **Absolute scores on paraphrases stay moderate** (recall@budget about 0.77). A reranker and query rewriting are planned for the query graph.
 - **Context recall matches key facts as strings.** A number that also appears in an unrelated chunk can count.
 - **A row chunk counts when it holds a key fact**, so a wrong row that carries the same number counts too. In this report, NVIDIA's FY25 Scope 2 (market-based) is 0, so the Scope 1 row and the Scope 1 and 2 row both show 12,952.
+
+## Question answering
+
+### Setup
+
+`esg.qa.answer` answers a question from the report's passages.
+- **Model:** `qwen3.8:27b`, temperature 0, fixed seed, thinking off.
+- **Passages:** each is labelled `[C3] (p. 29)`. The model returns a JSON object with the answer, whether the report covers the question (`found`), the value and unit, and the passages it used. The citations map back to chunks, so every answer points at pages and cells.
+- **Context modes** (`prompts/qa_answer_v1.md`, `configs/models.yaml` `qa_answer`):
+  - **retrieved:** the hybrid retriever's chunks within 1,500 words;
+  - **expand_tables:** the same, with a retrieved table row bringing its whole table;
+  - **full:** every chunk of the report, about 23,000 tokens, the long-context baseline.
+
+### Metrics
+
+All metrics are scored against the QA gold set, without an LLM judge:
+
+- **Correctness:**
+  - a numeric question is right when the value is within 0.5 % of the gold value or its key facts appear as written;
+  - running-text and two-place questions score the share of their key facts in the answer;
+  - an unanswerable question is right when the answer says the report does not cover it.
+- **False abstention:** an answerable question answered with "the report does not say".
+- **Citation precision and recall:** the share of cited passages that hold evidence, and the share of evidence groups the citations cover.
+- **Numeric faithfulness:** the share of the answer's numbers that appear in the passages the model read. A number it calculated counts as not found.
+- **Context recall:** the share of evidence groups in the passages at all. It separates retrieval misses from generation errors.
+
+### Results
+
+| Context | Wording | Correctness | False abstention | Citation precision | Citation recall | Numeric faithfulness | Context recall | Seconds per question |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **retrieved** | as written | **1.000** | 0.000 | 0.941 | 1.000 | 0.996 | 1.000 | **21** |
+| **retrieved** | paraphrased | 0.783 | 0.235 | 0.962 | 0.962 | 1.000 | 0.765 | **19** |
+| expand_tables | as written | 1.000 | 0.000 | 0.941 | 1.000 | 0.996 | 1.000 | 24 |
+| expand_tables | paraphrased | 0.783 | 0.235 | 0.962 | 0.962 | 1.000 | 0.765 | 24 |
+| full | as written | 1.000 | 0.000 | 0.882 | 0.912 | 0.996 | 1.000 | 286 |
+| full | paraphrased | 1.000 | 0.000 | 0.833 | 0.912 | 0.992 | 1.000 | 356 |
+
+No output failed to parse (0 of 120).
+
+- **On questions as written, retrieval is enough.** Every answer is right, its citations point at the evidence, and every number it gives is in the passages it read.
+- **Every miss on the paraphrased questions is a retrieval miss.** The evidence was not among the passages, so the model said the report does not say. It never filled the gap with a number from elsewhere (numeric faithfulness 1.000). That is the safer kind of error for a source-grounded assistant.
+- **Reading the whole report answers everything, at a cost.** It takes 14 to 17 times longer (about five minutes a question on an M1 Max), cites less precisely, and cannot hold 25 reports at once.
+- **Expanding tables changed nothing here,** because every table question in the set needs a single row. It stays an option for questions that span rows.
+
+**Chosen:** the `retrieved` context. The gap on paraphrased questions is left to query rewriting and a reranker in the query graph.
+
+### Quality gate
+
+`make eval` scores the chosen setup, retrieval and answers in both wordings, against the limits in `configs/eval_thresholds.yaml`. The limits sit about one question below this baseline, and the command exits with an error when a change falls under them.
+
+### Limitations
+
+- **The set is small:** 20 questions on one report.
+- **Correctness on running text is key-fact coverage,** not a full judgement of the answer. Faithfulness of claims and answer relevancy need an LLM judge and come with the query graph.
+- **The model never filled the value field** (0 of 7 numeric questions in every run), so numeric answers were scored by their key facts in the text. A prompt that gets the value filled is part of the answer-quality experiment in the query graph.
