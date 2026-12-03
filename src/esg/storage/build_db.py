@@ -8,6 +8,8 @@ so a reader never sees half a database. Tables:
 - `metric_observations`: every KPI in data/processed/kpi/*.jsonl, with the metric's name, topic
   and role from the schema, its source (page, table, row, column, cell box) and its flags. Role
   `check` marks a value kept only to validate others, such as the Scope 1 and 2 total
+- `entities`: every entity in data/processed/entities/*.jsonl, with its definition and source
+- `entity_mentions`: where each entity occurs (element and character span), for highlighting
 """
 
 from __future__ import annotations
@@ -61,7 +63,33 @@ CREATE TABLE metric_observations (
 );
 CREATE INDEX observations_by_doc ON metric_observations (doc_id, page);
 CREATE INDEX observations_by_metric ON metric_observations (metric, fiscal_year);
+CREATE TABLE entities (
+    id INTEGER PRIMARY KEY,
+    doc_id TEXT NOT NULL REFERENCES documents (doc_id),
+    label TEXT NOT NULL,
+    name TEXT NOT NULL,
+    aliases TEXT NOT NULL,  -- JSON list, such as an abbreviation
+    description TEXT NOT NULL,  -- one sentence; empty when no source says what it is
+    source TEXT NOT NULL,  -- wikipedia (first sentence, verbatim) · report · none
+    url TEXT,  -- the Wikipedia article
+    description_page INTEGER,  -- for source report
+    pages TEXT NOT NULL,  -- JSON list
+    n_mentions INTEGER NOT NULL
+);
+CREATE TABLE entity_mentions (
+    entity_id INTEGER NOT NULL REFERENCES entities (id),
+    page INTEGER NOT NULL,
+    element_id TEXT NOT NULL,
+    start INTEGER NOT NULL,  -- character offsets in the clean element text
+    "end" INTEGER NOT NULL,
+    text TEXT NOT NULL
+);
+CREATE INDEX entities_by_doc ON entities (doc_id, label);
+CREATE INDEX mentions_by_entity ON entity_mentions (entity_id);
 """
+
+
+ENTITIES = paths.PROCESSED / "entities"
 
 
 def read_records(kpi_dir: Path) -> list[dict[str, Any]]:
@@ -72,11 +100,14 @@ def read_records(kpi_dir: Path) -> list[dict[str, Any]]:
     return records
 
 
-def build(db_path: Path = paths.DB, kpi_dir: Path = paths.KPI) -> dict[str, int]:
+def build(
+    db_path: Path = paths.DB, kpi_dir: Path = paths.KPI, entities_dir: Path = ENTITIES
+) -> dict[str, int]:
     """Write a fresh database and return the row count per table."""
     schema = load_schema()
     reports = load_manifest()
     records = read_records(kpi_dir)
+    entities = read_records(entities_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = db_path.with_name(db_path.name + ".part")
     tmp.unlink(missing_ok=True)
@@ -105,11 +136,44 @@ def build(db_path: Path = paths.DB, kpi_dir: Path = paths.KPI) -> dict[str, int]
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 [row(record, schema) for record in records],
             )
+            insert_entities(con, entities)
         con.close()
         tmp.replace(db_path)
     finally:
         tmp.unlink(missing_ok=True)
-    return {"documents": len(reports), "metric_observations": len(records)}
+    return {
+        "documents": len(reports),
+        "metric_observations": len(records),
+        "entities": len(entities),
+    }
+
+
+def insert_entities(con: sqlite3.Connection, entities: list[dict[str, Any]]) -> None:
+    for e in entities:
+        cursor = con.execute(
+            """INSERT INTO entities (doc_id, label, name, aliases, description, source, url,
+            description_page, pages, n_mentions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                e["doc_id"],
+                e["label"],
+                e["name"],
+                json.dumps(e["aliases"]),
+                e["description"],
+                e["source"],
+                e["url"] or None,
+                e["description_page"],
+                json.dumps(e["pages"]),
+                len(e["mentions"]),
+            ),
+        )
+        con.executemany(
+            'INSERT INTO entity_mentions (entity_id, page, element_id, start, "end", text)'
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (cursor.lastrowid, m["page"], m["element_id"], m["start"], m["end"], m["text"])
+                for m in e["mentions"]
+            ],
+        )
 
 
 def row(record: dict[str, Any], schema) -> tuple:
