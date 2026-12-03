@@ -8,7 +8,10 @@
 # Corporation Law" are not entities under the guidelines, so a model that extracts them loses
 # precision.
 doc_id: nvidia_fy2025_sr
-status: draft
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
 pages: [5, 8, 12, 19, 20, 23, 26, 40]
 
 entities:
@@ -31,6 +34,7 @@ entities:
   "#/texts/338": [[ISO 50001, certification]]
   "#/texts/340": [["Santa Clara, CA", location], [Santa Clara, location], ["Hyderabad, India", location], [Hyderabad, location], [LEED Gold, certification], [solar panels, technology]]
   "#/texts/346": [[Santa Clara, location]]
+  "#/texts/347": [[NVIDIA Foundation, organization]]
   # page 19: responsible minerals and supply chain
   "#/texts/485": [[Public Private Alliance, initiative], [PPA, initiative], [RMI, initiative], [Democratic Republic of Congo, location]]
   "#/texts/486": [[RMI, initiative], [EU Conflict Minerals Regulations, standard]]

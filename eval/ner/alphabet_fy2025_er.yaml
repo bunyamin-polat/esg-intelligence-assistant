@@ -2,13 +2,16 @@
 # format is described in nvidia_fy2025_sr.yaml. Events (summits, forums, "energy weeks") are
 # not a label, so they are not annotated; organizations named inside them are.
 doc_id: alphabet_fy2025_er
-status: draft
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
 pages: [104]
 
 entities:
   "#/texts/2346": [[Asia Pacific, location]]
   "#/texts/2347": [[Climate Group, organization], [APAC, location]]
-  "#/texts/2348": [["Tokyo, Japan", location], [F-GHG, material]]
+  "#/texts/2348": [["Tokyo, Japan", location]]
   "#/texts/2349": [[APAC, location], [Asia Clean Energy Coalition, initiative], [ACEC, initiative], [Corporate Energy Buyers Association, initiative], [CEBA, initiative], [Asia Pacific, location]]
   "#/texts/2350": [[Net-Zero Korea, initiative], [Korea Advanced Institute of Science and Technology, organization], [Princeton University, organization]]
   "#/texts/2351": [[APEC, organization]]

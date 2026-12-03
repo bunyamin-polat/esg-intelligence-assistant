@@ -1,17 +1,21 @@
 # Gold entities and relations for amazon_fy2025_sr, annotated by eval/ner/GUIDELINES.md. The
-# format is described in nvidia_fy2025_sr.yaml. Amazon's own units and programmes (Amazon
-# Grocery, Amazon Devices, Climate Pledge Friendly, Wellness4All) are not annotated.
+# format is described in nvidia_fy2025_sr.yaml. Amazon's own units (Amazon Grocery, Amazon
+# Devices) are not annotated; its outward-facing programmes and labels are.
 doc_id: amazon_fy2025_sr
-status: draft
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
 pages: [38]
 
 entities:
+  "#/texts/883": [[Climate Pledge Friendly, certification]]
   "#/texts/885": [[Centre for Child Rights and Business, organization], [Virginia, location], [Kansas, location], [U.S., location]]
   "#/texts/886": [["Mars, Inc.", organization], [Responsible Labor Initiative, initiative], [RLI, initiative], [Responsible Business Alliance, initiative]]
   "#/texts/887": [[Harvesting the Future, initiative], [Fair Labor Association, initiative], ["Madhya Pradesh, India", location]]
   "#/texts/891": [[Life and Building Safety, initiative], [LABS, initiative]]
   "#/texts/892": [[Bangladesh, location], [Nirapon, organization], [Amader Kotha Helpline, initiative]]
-  "#/texts/893": [[Pakistan, location], [Vietnam, location], [PATH, organization]]
+  "#/texts/893": [[Pakistan, location], [Vietnam, location], [PATH, organization], [Wellness4All, initiative]]
   "#/texts/894": [[Bangladesh, location], [Cambodia, location], [India, location], [Indonesia, location], [Pakistan, location], [Vietnam, location]]
   "#/texts/895": [[Clean Electronics Production Network, initiative]]
 

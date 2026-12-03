@@ -2,7 +2,10 @@
 # The format is described in nvidia_fy2025_sr.yaml. The forward-looking statements on this page
 # name securities laws and the SEC: legal boilerplate, so not entities.
 doc_id: microsoft_fy2025_esr
-status: draft
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
 pages: [63]
 
 entities:

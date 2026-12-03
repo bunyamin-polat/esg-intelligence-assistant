@@ -2,7 +2,10 @@
 # format is described in nvidia_fy2025_sr.yaml. On this page a partner's name is a heading and
 # "MEMBER" a separate element, so only memberships stated within one element are relations.
 doc_id: apple_fy2025_epr
-status: draft
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
 pages: [72]
 
 entities:

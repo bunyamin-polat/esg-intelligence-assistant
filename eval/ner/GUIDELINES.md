@@ -9,7 +9,7 @@ These rules define the gold sets in this folder (`eval/ner/<doc_id>.yaml`). They
   - Names in legal boilerplate (forward-looking statements, securities law, filings such as "Form 10-K") are not annotated.
   - Names used only as decoration ("the era of AI") are not annotated.
   - Navigation text is not annotated.
-- **The reporting company itself** ("NVIDIA", "Google", "Amazon", "Apple", "Microsoft") is not annotated as an entity. It is the subject of the whole report. Its own named teams and committees are not annotated either.
+- **The reporting company itself** ("NVIDIA", "Google", "Amazon", "Apple", "Microsoft") is not annotated as an entity. It is the subject of the whole report. Its internal teams, committees and policies are not annotated either ("NCG Committee", "Human Rights Policy"). Its outward-facing named programmes, labels and foundations are annotated ("Climate Pledge Friendly" as a `certification`, "Wellness4All" as an `initiative`, "NVIDIA Foundation" as an `organization`).
 
 ## Labels
 
