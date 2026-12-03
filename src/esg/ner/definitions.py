@@ -28,6 +28,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -218,6 +219,7 @@ class Definer:
         self.wikipedia = wikipedia or Wikipedia()
         self.ask = ask
         self.today = today or date.today().isoformat()
+        self.stats: Counter = Counter()  # what happened at each step, for the run's metadata
 
     def fills(self, entity: Entity) -> dict[str, str]:
         return {
@@ -235,10 +237,12 @@ class Definer:
             query = f"{entity.aliases[0] if entity.aliases else entity.name}"
             query += f" {SEARCH_HINT[entity.label]}" if entity.label in SEARCH_HINT else ""
             usable += self.wikipedia.search(query, settings()["search_results"])
+            self.stats["searched"] += 1
         return list({a.title: a for a in usable if not a.disambiguation}.values())
 
     def from_wikipedia(self, entity: Entity, candidates: Sequence[Article]) -> Article | None:
         if not candidates:
+            self.stats["no_article"] += 1
             return None
         listing = "\n".join(
             f"{i}. {a.title} ({a.description}): {a.sentence}" for i, a in enumerate(candidates, 1)
@@ -246,9 +250,13 @@ class Definer:
         prompt = fill(settings()["choose_prompt"], **self.fills(entity), articles=listing)
         answer = self.ask(prompt, Choice, run_config())
         if answer is None or not 1 <= answer.article <= len(candidates):
+            self.stats["model_chose_none"] += 1
             return None
         chosen = candidates[answer.article - 1]
-        return chosen if names_match((entity.name, *entity.aliases), chosen) else None
+        if not names_match((entity.name, *entity.aliases), chosen):
+            self.stats["refused_by_name_check"] += 1
+            return None
+        return chosen
 
     def from_report(self, entity: Entity) -> tuple[str, int | None]:
         """A sentence from the report's passages and the page it comes from, or ("", None)."""

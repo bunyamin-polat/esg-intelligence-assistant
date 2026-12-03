@@ -141,7 +141,12 @@ def summary(mentions: dict[str, Counter]) -> dict[str, float]:
     return out
 
 
-def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
+def log_to_mlflow(
+    params: dict[str, Any],
+    metrics: dict[str, float],
+    rows: list[dict],
+    experiment: str = EXPERIMENT,
+) -> str:
     import os
     from importlib.metadata import version
 
@@ -149,7 +154,7 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
 
     default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
+    mlflow.set_experiment(experiment)
     with mlflow.start_run(run_name=params["extractor"]) as run:
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)

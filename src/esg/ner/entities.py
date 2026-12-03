@@ -158,7 +158,8 @@ def extract_report(
         definitions.Entity(doc_id, e.label, e.name, passages(e, text_of), tuple(e.aliases))
         for e in found
     ]
-    defined = (definer or definitions.Definer()).define(to_define, cache)
+    definer = definer or definitions.Definer()
+    defined = definer.define(to_define, cache)
     for entity, d in zip(found, defined, strict=True):
         entity.description, entity.source, entity.url = d.description, d.source, d.url
         entity.description_page = d.page
@@ -172,7 +173,7 @@ def extract_report(
         "n_mentions": len(result.mentions),
         "n_entities": len(found),
         "sources": {s: sum(e.source == s for e in found) for s in ("wikipedia", "report", "none")},
-        "stats": dict(result.stats),
+        "stats": dict(result.stats) | dict(getattr(definer, "stats", {})),
         "seconds_extraction": round(seconds_extraction, 1),
         "seconds": round(time.perf_counter() - start, 1),
     }
