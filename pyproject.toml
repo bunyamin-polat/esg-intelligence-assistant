@@ -24,9 +24,10 @@ requires = ["uv_build>=0.11.0,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv]
-# `parse` pulls Docling with torch (several GB) and `index` pulls ChromaDB. Both are installed
-# locally by default; CI skips them (UV_NO_GROUP) and runs the tests that do not need them.
-default-groups = ["dev", "parse", "index"]
+# `parse` pulls Docling with torch (several GB), `index` ChromaDB and `ner` the GLiNER models'
+# libraries. All are installed locally by default; CI skips them (UV_NO_GROUP) and runs the
+# tests that do not need them.
+default-groups = ["dev", "parse", "index", "ner"]
 
 [tool.uv.build-backend]
 module-name = "esg"
@@ -50,6 +51,10 @@ dev = [
 ]
 index = [
     "chromadb>=1.5.9",
+]
+ner = [
+    "gliner>=0.2.30",
+    "gliner2[local]>=2.2.0",
 ]
 parse = [
     "docling==2.150.1",
