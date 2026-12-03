@@ -165,13 +165,19 @@ def main(argv: list[str] | None = None) -> int:
     from dataclasses import asdict
 
     from esg import viewer
-    from esg.ner.extractors import EXTRACTORS, make_extractor
+    from esg.ner.extractors import EXTRACTORS, UNITS, make_extractor
 
     parser = argparse.ArgumentParser(description="Score entity extractors (E7, E8).")
     parser.add_argument("--extractor", nargs="+", choices=EXTRACTORS, default=list(EXTRACTORS))
     parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every NER gold file")
+    parser.add_argument("--prompt", help="LLM prompt file in prompts/ (default: configs/ner.yaml)")
+    parser.add_argument(
+        "--unit", choices=UNITS, help="what the LLM reads at once (default: config)"
+    )
+    parser.add_argument("--raw", action="store_true", help="keep the LLM's names uncleaned")
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     args = parser.parse_args(argv)
+    llm_options = {"prompt": args.prompt, "unit": args.unit, "normalize": not args.raw}
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     golds = {d: load_gold(d) for d in docs}
     scoped = {d: in_scope(g, viewer.read_clean(d)[0]) for d, g in golds.items()}
@@ -180,7 +186,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     for name in args.extractor:
         start = time.perf_counter()
-        extractor = make_extractor(name)
+        extractor = make_extractor(name, **(llm_options if name == "llm" else {}))
+        if name == "llm":
+            name = f"llm {extractor.prompt_file.removesuffix('.md')} {extractor.unit}"
+            name += " raw" if args.raw else ""
         load_seconds = time.perf_counter() - start
         mentions: dict[str, Counter] = defaultdict(Counter)
         stats: Counter = Counter()
@@ -204,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
             | {k: float(v) for k, v in stats.items()}
         )
         print(
-            f"{name:10} exact P {metrics['exact_precision']:.3f} R {metrics['exact_recall']:.3f}"
+            f"{name:28} exact P {metrics['exact_precision']:.3f} R {metrics['exact_recall']:.3f}"
             f" F1 {metrics['exact_f1']:.3f} · overlap P {metrics['overlap_precision']:.3f}"
             f" R {metrics['overlap_recall']:.3f} F1 {metrics['overlap_f1']:.3f}"
             f" · {metrics['seconds_per_element']:.2f} s/element · {dict(stats) or ''}",
@@ -214,11 +223,18 @@ def main(argv: list[str] | None = None) -> int:
             k[len("overlap_f1_") :]: v for k, v in metrics.items() if k.startswith("overlap_f1_")
         }
         print(
-            "           per label (overlap F1): "
+            f"{'':28} per label (overlap F1): "
             + ", ".join(f"{k} {v:.2f}" for k, v in per_label.items())
         )
         if not args.no_mlflow:
             params = {"extractor": name, "docs": ",".join(docs), "n_elements": n_elements}
+            if name.startswith("llm"):
+                params |= {
+                    "model": extractor.run_config["model"],
+                    "prompt": extractor.prompt_file,
+                    "unit": extractor.unit,
+                    "normalize": extractor.normalize,
+                }
             log_to_mlflow(params, metrics, rows)
     return 0
 

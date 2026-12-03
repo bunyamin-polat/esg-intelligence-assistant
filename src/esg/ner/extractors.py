@@ -3,7 +3,9 @@
 
 - dictionary: lists and patterns of known standards, certifications, initiatives, places and
   company suffixes. The baseline.
-- llm: a general LLM (Ollama) with the annotation rules in a prompt and a JSON schema.
+- llm: a general LLM (Ollama) with the annotation rules in a prompt and a JSON schema. It reads
+  one element or one page at a time (`unit`), and its names are cleaned to the guidelines'
+  boundaries (`esg.ner.names`, experiment E8).
 
 Experiment E7 also scored GLiNER 2.5, GLiNER-Relex and NuExtract3 (docs/evaluation.md). They
 found as many entities but could not tell the ESG-relevant ones from the rest, so the product
@@ -26,10 +28,12 @@ import yaml
 from pydantic import BaseModel, create_model
 
 from esg import paths
+from esg.ner.names import clean
 from esg.ner.spans import locate
 
 CONFIG = paths.ROOT / "configs" / "ner.yaml"
 EXTRACTORS = ("dictionary", "llm")
+UNITS = ("element", "page")
 
 
 @dataclass(frozen=True)
@@ -52,10 +56,17 @@ def config() -> dict[str, Any]:
     return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
 
 
-def grounded(element: dict, names: Sequence[tuple[str, str]], stats: Counter) -> list[Mention]:
-    spans, missing = locate(element["text"], names)
-    stats["ungrounded"] += missing
-    return [Mention(element["element_id"], s, e, n, lab) for s, e, n, lab in spans]
+def grounded(
+    elements: Sequence[dict], names: Sequence[tuple[str, str]], stats: Counter
+) -> list[Mention]:
+    """The names' occurrences in the elements a model read; a name found in none is dropped."""
+    mentions, seen = [], set()
+    for element in elements:
+        spans, _ = locate(element["text"], names)
+        mentions += [Mention(element["element_id"], s, e, n, lab) for s, e, n, lab in spans]
+        seen |= {(n, lab) for *_, n, lab in spans}
+    stats["ungrounded"] += len({(n.strip().strip(".,;:"), lab) for n, lab in names} - seen)
+    return mentions
 
 
 # --- baseline --------------------------------------------------------------------------------
@@ -105,9 +116,13 @@ class DictionaryExtractor:
 
 # --- LLM -------------------------------------------------------------------------------------
 def company_name(doc_id: str) -> str:
-    """The name a report uses for its company: "Google" for Alphabet's reports."""
+    """The name a report uses for its company: "Google" for Alphabet's reports, and "the
+    reporting company" for a company outside the corpus, such as an upload's."""
     companies = yaml.safe_load((paths.ROOT / "configs" / "companies.yaml").read_text())
-    name = companies["companies"][doc_id.split("_")[0]]["name"]
+    company = companies["companies"].get(doc_id.split("_")[0])
+    if company is None:
+        return "the reporting company"
+    name = company["name"]
     return name.split("(")[1].rstrip(")") if "(" in name else name
 
 
@@ -121,9 +136,15 @@ def llm_output_model() -> type[BaseModel]:
 class LLMExtractor:
     name = "llm"
 
-    def __init__(self, prompt: str | None = None) -> None:
+    def __init__(
+        self, prompt: str | None = None, unit: str | None = None, normalize: bool = True
+    ) -> None:
         settings = config()["models"]["llm"]
         self.prompt_file = prompt or settings["prompt"]
+        self.unit = unit or settings["unit"]
+        if self.unit not in UNITS:
+            raise ValueError(f"unknown unit {self.unit!r}; choose from {UNITS}")
+        self.normalize = normalize
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
         self.run_config = {
             "model": settings["name"],
@@ -141,17 +162,31 @@ class LLMExtractor:
             prompt = prompt.replace("{{" + key + "}}", value)
         return prompt
 
+    def units(self, elements: Sequence[dict]) -> list[list[dict]]:
+        """The groups of elements the model reads at once, in reading order."""
+        if self.unit == "element":
+            return [[e] for e in elements]
+        pages: dict[int, list[dict]] = {}
+        for e in elements:
+            pages.setdefault(e["page"], []).append(e)
+        return list(pages.values())
+
+    def names(self, entities: Sequence[Any]) -> list[tuple[str, str]]:
+        if not self.normalize:
+            return [(x.text, x.label) for x in entities]
+        return [(n, x.label) for x in entities for n in clean(x.text, x.label)]
+
     def extract(self, doc_id: str, elements: Sequence[dict]) -> Result:
         from esg.extraction.llm import ask
 
         result = Result()
-        for e in elements:
-            answer = ask(self.build_prompt(doc_id, e["text"]), llm_output_model(), self.run_config)
+        for group in self.units(elements):
+            text = "\n\n".join(e["text"] for e in group)
+            answer = ask(self.build_prompt(doc_id, text), llm_output_model(), self.run_config)
             if answer is None:
                 result.stats["invalid_output"] += 1
                 continue
-            names = [(x.text, x.label) for x in answer.entities]
-            result.mentions += grounded(e, names, result.stats)
+            result.mentions += grounded(group, self.names(answer.entities), result.stats)
         return result
 
 

@@ -36,14 +36,31 @@ def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
         ]
     )
     monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: reply)
-    extractor = ex.LLMExtractor()
+    extractor = ex.LLMExtractor(unit="element")
     assert "NVIDIA" in extractor.build_prompt("nvidia_fy2025_sr", "text")
     assert "Google" in extractor.build_prompt("alphabet_fy2025_er", "text")
     result = extractor.extract("nvidia_fy2025_sr", [element(TEXT)])
-    assert [m.text for m in result.mentions] == ["the Responsible Business Alliance", "RBA"]
+    assert [m.text for m in result.mentions] == ["Responsible Business Alliance", "RBA"]
     assert result.stats["ungrounded"] == 1
+    raw = ex.LLMExtractor(unit="element", normalize=False).extract("x_fy1_y", [element(TEXT)])
+    assert raw.mentions[0].text == "the Responsible Business Alliance"
     with pytest.raises(ValueError):
         model(entities=[{"text": "x", "label": "brand"}])
+
+
+def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch) -> None:
+    reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "initiative"}])
+    prompts = []
+    monkeypatch.setattr(
+        "esg.extraction.llm.ask", lambda prompt, output, config: prompts.append(prompt) or reply
+    )
+    elements = [element("We joined the RBA.", 1), element("The RBA audits suppliers.", 2)]
+    elements.append(element("RBA again, on page 2.", 3) | {"page": 2})
+    result = ex.LLMExtractor(unit="page").extract("nvidia_fy2025_sr", elements)
+    assert len(prompts) == 2 and "We joined the RBA.\n\nThe RBA audits" in prompts[0]
+    assert [m.element_id for m in result.mentions] == ["#/texts/1", "#/texts/2", "#/texts/3"]
+    with pytest.raises(ValueError):
+        ex.LLMExtractor(unit="section")
 
 
 def test_a_failed_llm_answer_is_counted(monkeypatch) -> None:

@@ -13,4 +13,5 @@ labels:
   technology: a named environmental or energy technology, such as liquid cooling or solar panels
 
 models:
-  llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v1.md}
+  # unit: what the model reads at once, one element (paragraph, list item, heading) or one page
+  llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v1.md, unit: element}
