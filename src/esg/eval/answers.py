@@ -32,6 +32,7 @@ from importlib.metadata import version
 from typing import Any
 
 from esg import paths
+from esg.eval.gate import failures, limits
 from esg.eval.qa import GOLD_DIR, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
 from esg.extraction.llm import model_config
@@ -153,7 +154,11 @@ def main(argv: list[str] | None = None) -> int:
         "--wording", nargs="+", choices=["question", "paraphrase"], default=["question"]
     )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml"
+    )
     args = parser.parse_args(argv)
+    problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
         gold = load_gold(doc_id)
@@ -167,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{doc_id} · {mode} · {wording}")
                 rows = run(gold, chunks, retriever, mode, wording)
                 means = aggregate(rows)
+                if args.check:
+                    problems += failures(means, limits("qa", wording))
                 print("  " + " · ".join(f"{LABELS[c]} {means.get(c, 0.0):.3f}" for c in COLUMNS))
                 if not args.no_mlflow:
                     params = {
@@ -181,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
                     log_to_mlflow(params, metrics, rows)
+    if problems:
+        print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
+        return 1
+    if args.check:
+        print("quality gate passed")
     return 0
 
 
