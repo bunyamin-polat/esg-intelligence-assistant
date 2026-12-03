@@ -16,7 +16,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Planned |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Planned |
-| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | Planned |
+| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | In progress (pilot report: answers with page citations, evaluated) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | In progress (pilot report, evaluated; answers next) |
@@ -158,6 +158,24 @@ Chunking, retrievers, table forms, embedding models and the metrics (recall@k, M
 
 ```bash
 make eval-retrieval  # score every chunking and retriever on the QA gold set, logged to MLflow
+```
+
+## Question answering
+
+A question is answered from the passages the retriever finds. The model (Qwen3.8 27B through Ollama) reads them labelled with their pages and returns the answer, the passages it used, and whether the report covers the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
+
+Measured on the 20 gold questions, against reading the whole report in one prompt:
+
+| Context given to the model | Correct, as written | Correct, paraphrased | Seconds per question |
+| --- | --- | --- | --- |
+| **Retrieved passages (about 1,500 words)** | **1.00** | 0.78 | **21** |
+| The whole report (about 23,000 tokens) | 1.00 | 1.00 | 286–356 |
+
+Every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say". No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
+
+```bash
+make eval-qa  # answer the gold questions and score the answers, logged to MLflow
+make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
 ```
 
 ## Data
