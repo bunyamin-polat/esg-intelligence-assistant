@@ -1,0 +1,36 @@
+# Gold entities and relations for apple_fy2025_epr, annotated by eval/ner/GUIDELINES.md. The
+# format is described in nvidia_fy2025_sr.yaml. On this page a partner's name is a heading and
+# "MEMBER" a separate element, so only memberships stated within one element are relations.
+doc_id: apple_fy2025_epr
+status: draft
+pages: [72]
+
+entities:
+  "#/texts/1704": [[America Is All In, initiative]]
+  "#/texts/1705": [[United States, location]]
+  "#/texts/1707": [[BSR, organization]]
+  "#/texts/1710": [[Ceres, organization]]
+  "#/texts/1712": [[CERES COMPANY NETWORK, initiative]]
+  "#/texts/1713": [[Climate Group, organization]]
+  "#/texts/1715": [[RE100, initiative]]
+  "#/texts/1716": [[CN100 Alliance, initiative]]
+  "#/texts/1717": [[China, location]]
+  "#/texts/1719": [[Conservation International, organization], [CI, organization]]
+  "#/texts/1722": [[Corporate Eco Forum, initiative], [CEF, initiative]]
+  "#/texts/1725": [[Exponential Roadmap Initiative, initiative], [ERI, initiative]]
+  "#/texts/1726": [[UN Climate Change HighLevel Champions, organization], [Race to Zero, initiative]]
+  "#/texts/1728": [[MIT Climate & Sustainability Consortium, initiative], [MCSC, initiative]]
+  "#/texts/1730": [[Natural Climate Solutions Alliance, initiative], [NCSA, initiative]]
+  "#/texts/1731": [[WBCSD, organization], [WEF, organization]]
+  "#/texts/1733": [[Responsible Business Alliance, initiative], [RBA, initiative]]
+  "#/texts/1735": [[RESPONSIBLE MINERALS INITIATIVE, initiative]]
+  "#/texts/1736": [[SEMI Sustainability and Climate Initiatives, initiative]]
+  "#/texts/1739": [[Coalition to Grow Carbon Markets, initiative]]
+  "#/texts/1742": [[World Business Council for Sustainable Development, organization], [WBCSD, organization]]
+  "#/texts/1745": [[World Economic Forum, organization], [WEF, organization]]
+  "#/texts/1748": [[World Wildlife Fund, organization], [WWF, organization]]
+
+relations:
+  - ["#/texts/1712", company, member_of, CERES COMPANY NETWORK]
+  - ["#/texts/1715", company, member_of, RE100]
+  - ["#/texts/1735", company, member_of, RESPONSIBLE MINERALS INITIATIVE]
