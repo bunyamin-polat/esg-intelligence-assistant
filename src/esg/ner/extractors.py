@@ -34,6 +34,9 @@ from esg.ner.spans import locate
 CONFIG = paths.ROOT / "configs" / "ner.yaml"
 EXTRACTORS = ("dictionary", "llm")
 UNITS = ("element", "page")
+# The elements an extractor reads: headings, paragraphs, list items, captions, footnotes; tables
+# are left out (their numbers are the KPI stage's).
+SCOPE = ("text", "list_item", "caption", "footnote", "section_header")
 
 
 @dataclass(frozen=True)

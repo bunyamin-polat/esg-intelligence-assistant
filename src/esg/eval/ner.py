@@ -18,6 +18,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from esg import paths
+from esg.ner.extractors import SCOPE
 from esg.ner.spans import locate, occurrences
 
 GOLD_DIR = paths.EVAL / "ner"
@@ -80,7 +81,6 @@ def gold_spans(gold: NERGold, elements: Sequence[dict]) -> list[Span]:
 
 
 # --- scoring (experiment E7) -----------------------------------------------------------------
-SCOPE = ("text", "list_item", "caption", "footnote", "section_header")
 EXPERIMENT = "ner"
 MIN_SUPPORT = 10  # labels with fewer gold mentions are too few to score on their own
 
