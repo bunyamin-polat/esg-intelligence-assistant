@@ -1,0 +1,31 @@
+# Entity and relation extraction (Phase 5, experiments E7-E9). Labels and relations follow
+# eval/ner/GUIDELINES.md; the descriptions are what the zero-shot models are told.
+labels:
+  person: a named person, such as an executive or a board member
+  role: the job title or board role of a named person
+  organization: a named external company, NGO, university, government body, auditor or standard setter
+  location: a named country, region, city, campus or site where the company operates, sources or acts
+  standard: a named reporting framework, standard, regulation, convention or set of principles that is followed, reported under or complied with
+  certification: a named certification or label that a site, system or product holds
+  initiative: a named coalition, alliance, membership organization, pledge or multi-party programme that one joins or signs
+  product: a named product, platform or service about which the report makes an environmental or social statement
+  material: a named material or substance the report discusses, such as a mineral or chemical
+  technology: a named environmental or energy technology, such as liquid cooling or solar panels
+
+relations:  # our relation -> how it is phrased to the relation models
+  has_role: has role
+  member_of: member of
+  certified_as: certified as
+  reports_under: reports under
+  assured_by: assured by
+  partners_with: partners with
+
+# The reporting company's own words for itself: a relation head such as "We" or "NVIDIA"
+# means the company.
+company_words: [we, "we're", our, us, the company, company, nvidia, google, alphabet, amazon, apple, microsoft]
+
+models:
+  gliner: {name: fastino/gliner2.5-base-v1, threshold: 0.5}
+  relex: {name: knowledgator/gliner-relex-large-v1.0, threshold: 0.5, relation_threshold: 0.5}
+  nuextract: {name: "hf.co/numind/NuExtract3-GGUF:Q4_K_M", num_ctx: 8192}
+  llm: {name: "qwen3.8:27b", num_ctx: 8192, prompt: ner_llm_v1.md}
