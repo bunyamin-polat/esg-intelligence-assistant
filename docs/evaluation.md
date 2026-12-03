@@ -235,3 +235,58 @@ No output failed to parse (0 of 120).
 - **The set is small:** 20 questions on one report.
 - **Correctness on running text is key-fact coverage,** not a full judgement of the answer. Faithfulness of claims and answer relevancy need an LLM judge and come with the query graph.
 - **The model never filled the value field** (0 of 7 numeric questions in every run), so numeric answers were scored by their key facts in the text. A prompt that gets the value filled is part of the answer-quality experiment in the query graph.
+
+## Entity extraction
+
+### Gold set
+
+`eval/ner/<doc_id>.yaml` holds the entities on 12 pages of the five FY2025 reports: eight pages of the pilot report and one of each other report. The rules are in `eval/ner/GUIDELINES.md`.
+- **Only relevant entities count.** An entity is annotated when the report says something about it that bears on the company's ESG conduct, such as a partner, a standard it follows, a certified site or a sourced material.
+- **Names that do not count are left in on purpose.** Legal boilerplate (the pilot's page 40 names the SEC and Delaware law), event names and the company's internal units stay in the scored text, so an extractor that picks them up loses precision.
+
+The pages hold 267 headings, paragraphs, list items, captions and footnotes, with 269 mentions, all checked by hand:
+
+| Label | Mentions |
+| --- | --- |
+| initiative | 112 |
+| organization | 50 |
+| standard | 43 |
+| location | 35 |
+| product | 15 |
+| certification | 6 |
+| technology, material | 3 each |
+| person, role | 1 each |
+
+### Metrics
+
+- **Exact match:** a predicted mention with the same span and label as a gold mention.
+- **Overlap match:** the same label and overlapping text, each gold mention matched once. It shows boundary disagreements apart from wrong entities.
+- **Micro precision, recall and F1** over all mentions. Per-label F1 is reported only for labels with at least 10 gold mentions.
+
+Generative extractors return names, not positions. A name is kept only where it occurs in the element as written, so an extractor cannot add an entity the text does not contain; the names dropped this way are counted (`ungrounded`). Runs are logged to MLflow (experiment `ner`); `python -m esg.eval.ner` scores the extractors.
+
+### E7: extractor
+
+The decision rule was fixed before the runs: micro-F1 on exact matches, precision at least 0.80, and the faster candidate when F1 differs by 0.03 or less.
+
+| Extractor | Exact P | Exact R | Exact F1 | Overlap F1 | Seconds per element |
+| --- | --- | --- | --- | --- | --- |
+| dictionary and patterns (baseline) | 0.730 | 0.331 | 0.455 | 0.486 | 0.00 |
+| GLiNER 2.5 base (`fastino/gliner2.5-base-v1`) | 0.175 | 0.461 | 0.254 | 0.301 | 0.27 |
+| GLiNER-Relex large (`knowledgator/gliner-relex-large-v1.0`) | 0.217 | 0.524 | 0.307 | 0.383 | 0.31 |
+| NuExtract3 (Ollama, Q4) | 0.244 | 0.446 | 0.316 | 0.374 | 1.64 |
+| **LLM `qwen3.8:27b`** (`prompts/ner_llm_v1.md`) | **0.636** | **0.662** | **0.648** | **0.736** | 2.42 |
+
+Overlap F1 per label for the LLM: location 0.92, standard 0.77, initiative 0.74, organization 0.68, product 0.64.
+
+- **The zero-shot models find names but cannot tell relevant ones from the rest.** GLiNER and NuExtract3 recall 0.45 to 0.52 of the mentions, against the LLM's 0.66, but fewer than one in four of their predictions is right.
+- **The LLM follows the relevance rules.** It extracted nothing from the legal paragraphs, gave no entity a wrong label and invented none (0 ungrounded).
+- **Its misses are mostly boundaries and borderline names:** a leading "The" or a trailing "program", an abbreviation in brackets taken with the name, event names, generic technology terms, and the company's own units.
+- **No candidate reached precision 0.80,** so the LLM is kept and its prompt is the next experiment (E8).
+
+The candidates also extracted relations between entities (such as "member of" or "reports under"). They were dropped from the scope after this run: the app shows a table of entities with a short description of each, which needs no relations, and the best relation F1 was 0.418.
+
+### Limitations
+
+- **The set is small,** and five labels have fewer than 10 mentions, so they are not scored on their own.
+- **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
