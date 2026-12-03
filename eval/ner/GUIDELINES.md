@@ -1,4 +1,4 @@
-# Annotation guidelines: entities and relations in sustainability reports
+# Annotation guidelines: entities in sustainability reports
 
 These rules define the gold sets in this folder (`eval/ner/<doc_id>.yaml`). They decide what a model is scored against, so a model that extracts more than the rules allow loses precision.
 
@@ -36,16 +36,3 @@ These rules define the gold sets in this folder (`eval/ner/<doc_id>.yaml`). They
 - **A role belongs with a person:** "our Chief Sustainability Officer" without a name is not annotated.
 - **Every mention counts:** an entity text annotated in an element covers every occurrence of that exact text in the element, as a whole word, except inside a longer annotated name ("Earth-2" inside "NVIDIA Earth-2" is one mention, the longer one).
 - **Events are not a label:** summits, forums and conferences are not annotated; an organization named in an event's name is.
-
-## Relations
-
-| Relation | Head → tail | Example |
-| --- | --- | --- |
-| `has_role` | person → role | Jensen Huang → Founder and CEO |
-| `member_of` | the company → initiative (the head is written `company`) | company → Responsible Business Alliance |
-| `certified_as` | location or product → certification | Santa Clara, CA → LEED Gold |
-| `reports_under` | the company → standard | company → GRI |
-| `assured_by` | the company → organization that assures its data | company → (an audit firm) |
-| `partners_with` | the company → organization or initiative it works with, funds or supplies from | company → TSMC |
-
-A relation is annotated only when the text states it, and its head and tail sit in the same element. A relation's name may list the names it accepts, such as a full name and its abbreviation.

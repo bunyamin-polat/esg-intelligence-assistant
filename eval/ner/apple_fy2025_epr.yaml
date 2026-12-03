@@ -1,6 +1,6 @@
-# Gold entities and relations for apple_fy2025_epr, annotated by eval/ner/GUIDELINES.md. The
+# Gold entities for apple_fy2025_epr, annotated by eval/ner/GUIDELINES.md. The
 # format is described in nvidia_fy2025_sr.yaml. On this page a partner's name is a heading and
-# "MEMBER" a separate element, so only memberships stated within one element are relations.
+# "MEMBER" a separate element.
 doc_id: apple_fy2025_epr
 status: verified
 verified_by: >-
@@ -32,8 +32,3 @@ entities:
   "#/texts/1742": [[World Business Council for Sustainable Development, organization], [WBCSD, organization]]
   "#/texts/1745": [[World Economic Forum, organization], [WEF, organization]]
   "#/texts/1748": [[World Wildlife Fund, organization], [WWF, organization]]
-
-relations:
-  - ["#/texts/1712", company, member_of, CERES COMPANY NETWORK]
-  - ["#/texts/1715", company, member_of, RE100]
-  - ["#/texts/1735", company, member_of, RESPONSIBLE MINERALS INITIATIVE]

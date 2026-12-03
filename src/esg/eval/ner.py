@@ -1,5 +1,5 @@
-"""NER gold sets (eval/ner/<doc_id>.yaml): the entities and relations a person found on some
-pages of a report, by the rules in eval/ner/GUIDELINES.md.
+"""NER gold sets (eval/ner/<doc_id>.yaml): the entities a person found on some pages of a
+report, by the rules in eval/ner/GUIDELINES.md.
 
 A gold file names each entity by its text within an element; `gold_spans()` turns that into
 character spans against the clean output. Every whole-word occurrence of the text in the element
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict
 
 from esg import paths
 from esg.ner.spans import locate, occurrences
@@ -34,20 +34,7 @@ Label = Literal[
     "material",
     "technology",
 ]
-RelationType = Literal[
-    "has_role", "member_of", "certified_as", "reports_under", "assured_by", "partners_with"
-]
 LABELS: tuple[str, ...] = Label.__args__  # type: ignore[attr-defined]
-RELATIONS: tuple[str, ...] = RelationType.__args__  # type: ignore[attr-defined]
-
-
-class Relation(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    element_id: str
-    head: tuple[str, ...]  # accepted names; "company" is the reporting company
-    relation: RelationType
-    tail: tuple[str, ...]
 
 
 class NERGold(BaseModel):
@@ -58,18 +45,6 @@ class NERGold(BaseModel):
     verified_by: str | None = None
     pages: tuple[int, ...]
     entities: dict[str, tuple[tuple[str, Label], ...]] = {}
-    relations: tuple[Relation, ...] = ()
-
-    @field_validator("relations", mode="before")
-    @classmethod
-    def read_relations(cls, rows: list) -> list[dict]:
-        def names(x: str | list[str]) -> tuple[str, ...]:
-            return tuple(x) if isinstance(x, list) else (x,)
-
-        return [
-            {"element_id": e, "head": names(h), "relation": r, "tail": names(t)}
-            for e, h, r, t in rows
-        ]
 
 
 @dataclass(frozen=True)
@@ -151,39 +126,7 @@ def match_mentions(pred: Sequence[Any], gold: Sequence[Span]) -> dict[str, Count
     return counts
 
 
-def norm(name: str) -> str:
-    name = name.casefold().strip().strip(".,;:")
-    return name[4:] if name.startswith("the ") else name
-
-
-def same(predicted: str, accepted: Sequence[str], partial: bool) -> bool:
-    p = norm(predicted)
-    return any(p == a or (partial and p and a and (p in a or a in p)) for a in map(norm, accepted))
-
-
-def match_relations(pred: Sequence[Any], gold: Sequence[Relation]) -> Counter:
-    counts: Counter = Counter(pred=len(pred), gold=len(gold))
-    for mode in ("exact", "overlap"):
-        free = list(gold)
-        for r in pred:
-            hit = next(
-                (
-                    g
-                    for g in free
-                    if g.element_id == r.element_id
-                    and g.relation == r.relation
-                    and same(r.head, g.head, mode == "overlap")
-                    and same(r.tail, g.tail, mode == "overlap")
-                ),
-                None,
-            )
-            if hit is not None:
-                free.remove(hit)
-                counts[mode] += 1
-    return counts
-
-
-def summary(mentions: dict[str, Counter], relations: Counter) -> dict[str, float]:
+def summary(mentions: dict[str, Counter]) -> dict[str, float]:
     total = Counter()
     for c in mentions.values():
         total.update(c)
@@ -191,7 +134,6 @@ def summary(mentions: dict[str, Counter], relations: Counter) -> dict[str, float
     for mode in ("exact", "overlap"):
         p, r, f = prf(total[mode], total["pred"], total["gold"])
         out |= {f"{mode}_precision": p, f"{mode}_recall": r, f"{mode}_f1": f}
-        out[f"relation_{mode}_f1"] = prf(relations[mode], relations["pred"], relations["gold"])[2]
     for label, c in mentions.items():
         if c["gold"] >= MIN_SUPPORT:
             out[f"overlap_f1_{label}"] = prf(c["overlap"], c["pred"], c["gold"])[2]
@@ -216,7 +158,7 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Score extractors on every NER gold file (experiment E7): `python -m esg.eval.ner`."""
+    """Score extractors on every NER gold file (experiments E7, E8): `python -m esg.eval.ner`."""
     import argparse
     import sys
     import time
@@ -225,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     from esg import viewer
     from esg.ner.extractors import EXTRACTORS, make_extractor
 
-    parser = argparse.ArgumentParser(description="Score entity and relation extractors (E7).")
+    parser = argparse.ArgumentParser(description="Score entity extractors (E7, E8).")
     parser.add_argument("--extractor", nargs="+", choices=EXTRACTORS, default=list(EXTRACTORS))
     parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every NER gold file")
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
@@ -241,7 +183,6 @@ def main(argv: list[str] | None = None) -> int:
         extractor = make_extractor(name)
         load_seconds = time.perf_counter() - start
         mentions: dict[str, Counter] = defaultdict(Counter)
-        relations: Counter = Counter()
         stats: Counter = Counter()
         rows, seconds, n_elements = [], 0.0, 0
         for doc_id, gold in golds.items():
@@ -252,12 +193,10 @@ def main(argv: list[str] | None = None) -> int:
             n_elements += len(elements)
             for label, c in match_mentions(result.mentions, gold_spans(gold, elements)).items():
                 mentions[label].update(c)
-            relations.update(match_relations(result.relations, gold.relations))
             stats.update(result.stats)
             rows += [{"doc_id": doc_id} | asdict(m) for m in result.mentions]
-            rows += [{"doc_id": doc_id, "relation": asdict(r)} for r in result.relations]
         metrics = (
-            summary(mentions, relations)
+            summary(mentions)
             | {
                 "seconds_per_element": seconds / n_elements,
                 "load_seconds": load_seconds,
@@ -268,8 +207,6 @@ def main(argv: list[str] | None = None) -> int:
             f"{name:10} exact P {metrics['exact_precision']:.3f} R {metrics['exact_recall']:.3f}"
             f" F1 {metrics['exact_f1']:.3f} · overlap P {metrics['overlap_precision']:.3f}"
             f" R {metrics['overlap_recall']:.3f} F1 {metrics['overlap_f1']:.3f}"
-            f" · relations F1 {metrics['relation_exact_f1']:.3f}"
-            f" / {metrics['relation_overlap_f1']:.3f}"
             f" · {metrics['seconds_per_element']:.2f} s/element · {dict(stats) or ''}",
             flush=True,
         )

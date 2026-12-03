@@ -14,24 +14,16 @@ GOLD_FILES = sorted((paths.EVAL / "ner").glob("*.yaml"))
 @pytest.mark.parametrize("path", GOLD_FILES, ids=lambda p: p.stem)
 def test_gold_file_loads(path: Path) -> None:
     gold = load_gold(path.stem)
-    assert gold.doc_id == path.stem and gold.pages
-    elements = set(gold.entities)
-    assert all(r.element_id in elements for r in gold.relations), "a relation needs entities"
+    assert gold.doc_id == path.stem and gold.pages and gold.entities
 
 
 def element(n: int, text: str) -> dict:
     return {"element_id": f"#/texts/{n}", "page": 1, "type": "text", "text": text}
 
 
-def gold(entities: dict, relations: list | None = None) -> NERGold:
+def gold(entities: dict) -> NERGold:
     return NERGold.model_validate(
-        {
-            "doc_id": "r",
-            "status": "draft",
-            "pages": [1],
-            "entities": entities,
-            "relations": relations or [],
-        }  # fmt: skip
+        {"doc_id": "r", "status": "draft", "pages": [1], "entities": entities}
     )
 
 
@@ -64,13 +56,10 @@ def test_an_annotated_text_missing_from_its_element_is_an_error() -> None:
     "fields",
     [
         {"entities": {"#/texts/1": [["X", "brand"]]}},  # not a label
-        {
-            "entities": {"#/texts/1": [["X", "person"]]},
-            "relations": [["#/texts/1", "X", "likes", "Y"]],
-        },  # not a relation  # fmt: skip
+        {"relations": []},  # not a field
     ],
 )
-def test_unknown_labels_and_relations_are_rejected(fields: dict) -> None:
+def test_unknown_labels_and_fields_are_rejected(fields: dict) -> None:
     with pytest.raises(ValidationError):
         NERGold.model_validate({"doc_id": "r", "status": "draft", "pages": [1]} | fields)
 

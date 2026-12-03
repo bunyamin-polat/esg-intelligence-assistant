@@ -1,4 +1,4 @@
-# Gold entities and relations for amazon_fy2025_sr, annotated by eval/ner/GUIDELINES.md. The
+# Gold entities for amazon_fy2025_sr, annotated by eval/ner/GUIDELINES.md. The
 # format is described in nvidia_fy2025_sr.yaml. Amazon's own units (Amazon Grocery, Amazon
 # Devices) are not annotated; its outward-facing programmes and labels are.
 doc_id: amazon_fy2025_sr
@@ -18,11 +18,3 @@ entities:
   "#/texts/893": [[Pakistan, location], [Vietnam, location], [PATH, organization], [Wellness4All, initiative]]
   "#/texts/894": [[Bangladesh, location], [Cambodia, location], [India, location], [Indonesia, location], [Pakistan, location], [Vietnam, location]]
   "#/texts/895": [[Clean Electronics Production Network, initiative]]
-
-relations:
-  - ["#/texts/885", company, partners_with, Centre for Child Rights and Business]
-  - ["#/texts/886", company, partners_with, "Mars, Inc."]
-  - ["#/texts/886", company, member_of, [Responsible Labor Initiative, RLI]]
-  - ["#/texts/887", company, partners_with, Harvesting the Future]
-  - ["#/texts/891", company, member_of, [Life and Building Safety, LABS]]
-  - ["#/texts/895", company, member_of, Clean Electronics Production Network]

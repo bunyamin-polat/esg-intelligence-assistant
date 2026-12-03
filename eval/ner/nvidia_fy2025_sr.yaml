@@ -1,9 +1,7 @@
-# Gold entities and relations for nvidia_fy2025_sr, annotated by eval/ner/GUIDELINES.md.
+# Gold entities for nvidia_fy2025_sr, annotated by eval/ner/GUIDELINES.md.
 #
 # entities   element id -> [[text, label], ...]. The text is written as it stands in the element;
 #            every occurrence of it there is a mention, except inside a longer annotated name.
-# relations  [element id, head, relation, tail]. "company" is the reporting company; a list in
-#            place of a name gives its accepted names (a full name and its abbreviation).
 # Pages 40 (legal notice) is in the set on purpose: names such as "SEC" or "Delaware General
 # Corporation Law" are not entities under the guidelines, so a model that extracts them loses
 # precision.
@@ -60,43 +58,3 @@ entities:
   "#/texts/673": [[VAP, standard]]
   # page 40: legal notice; only GRI is an entity here
   "#/texts/804": [[GRI, standard]]
-
-relations:
-  - ["#/texts/114", Jensen Huang, has_role, Founder and CEO]
-  - ["#/texts/174", company, reports_under, [Global Reporting Initiative, GRI]]
-  - ["#/texts/174", company, reports_under, [Sustainability Accounting Standards Board, SASB]]
-  - ["#/texts/174", company, reports_under, [Task Force for Climate-Related Financial Disclosures, TCFD]]
-  - ["#/texts/174", company, reports_under, [United Nations Sustainable Development Goals, UN SDG]]
-  - ["#/texts/326", company, member_of, [Science Based Targets initiative, SBTi]]
-  - ["#/texts/333", company, reports_under, GHG Protocol]
-  - ["#/texts/335", "Santa Clara, CA", certified_as, ISO 14001]
-  - ["#/texts/335", "Yokneam, Israel", certified_as, ISO 14001]
-  - ["#/texts/340", "Santa Clara, CA", certified_as, LEED Gold]
-  - ["#/texts/340", "Hyderabad, India", certified_as, LEED Gold]
-  - ["#/texts/485", company, member_of, [Public Private Alliance, PPA]]
-  - ["#/texts/485", company, member_of, RMI]
-  - ["#/texts/490", company, partners_with, [Taiwan Semiconductor Manufacturing Company Limited, TSMC]]
-  - ["#/texts/490", company, partners_with, ["Samsung Electronics Co., Ltd.", Samsung]]
-  - ["#/texts/490", company, partners_with, SK Hynix Inc.]
-  - ["#/texts/490", company, partners_with, "Micron Technology, Inc."]
-  - ["#/texts/490", company, partners_with, "Hon Hai Precision Industry Co., Ltd."]
-  - ["#/texts/490", company, partners_with, Wistron Corporation]
-  - ["#/texts/490", company, partners_with, Fabrinet]
-  - ["#/texts/507", company, member_of, RBA]
-  - ["#/texts/510", company, reports_under, "ISO 14067:2018"]
-  - ["#/texts/598", company, reports_under, High-Level Expert group on Artificial Intelligence]
-  - ["#/texts/598", company, reports_under, Model Artificial Intelligence Governance Framework]
-  - ["#/texts/598", company, member_of, ML Commons]
-  - ["#/texts/598", company, member_of, IEEE Organizational Governance of Artificial Intelligence Working Group]
-  - ["#/texts/598", company, member_of, National Institute of Standards and Technology (NIST) AI Safety Institute Consortium]
-  - ["#/texts/598", company, member_of, Content Authenticity Initiative]
-  - ["#/texts/598", company, member_of, UK AI Security Institute]
-  - ["#/texts/598", company, member_of, U.S. Voluntary Commitments]
-  - ["#/texts/601", company, partners_with, National Science Foundation]
-  - ["#/texts/669", company, member_of, UN Global Compact]
-  - ["#/texts/669", company, member_of, [Responsible Labor Initiative, RLI]]
-  - ["#/texts/669", company, member_of, [Public-Private Alliance for Responsible Minerals Trade, PPA]]
-  - ["#/texts/669", company, member_of, Responsible Minerals Initiative]
-  - ["#/texts/671", company, member_of, [Responsible Business Alliance, RBA]]
-  - ["#/texts/672", company, member_of, [Responsible Labor Initiative, RLI]]
-  - ["#/texts/804", company, reports_under, GRI]
