@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -66,3 +67,29 @@ def warnings(flags: list[str], combined_with: list[str], names: dict[str, str]) 
         others = ", ".join(names.get(m, m) for m in combined_with)
         texts.append(f"Reported together with {others}, as one value")
     return texts
+
+
+def entities(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
+    """A report's entities by label and name, JSON fields decoded, each with its `mentions`
+    (page, element, character span) in reading order."""
+    with closing(connect(db_path)) as con:
+        rows = con.execute(
+            "SELECT * FROM entities WHERE doc_id = ? ORDER BY label, name COLLATE NOCASE",
+            (doc_id,),
+        ).fetchall()
+        mentions = con.execute(
+            """SELECT m.* FROM entity_mentions m JOIN entities e ON e.id = m.entity_id
+            WHERE e.doc_id = ? ORDER BY m.page, m.element_id, m.start""",
+            (doc_id,),
+        ).fetchall()
+    by_entity: dict[int, list[dict]] = defaultdict(list)
+    for m in mentions:
+        by_entity[m["entity_id"]].append(dict(m))
+    out = []
+    for row in rows:
+        record = dict(row)
+        record["aliases"] = json.loads(record["aliases"])
+        record["pages"] = json.loads(record["pages"])
+        record["mentions"] = by_entity[record["id"]]
+        out.append(record)
+    return out
