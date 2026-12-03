@@ -1,0 +1,147 @@
+"""Answer a question about one report from its indexed chunks (the Phase 4 baseline).
+
+The answer comes from passages of the report, never from the model's memory:
+
+1. Context, one of three ways (`mode`):
+   - retrieved: the chosen retriever's chunks, best first, within a word budget
+   - expand_tables: the same, but a retrieved table row brings its whole table ("find small,
+     read big"), for questions that need the rows around the one that matched
+   - full: every chunk of the report in reading order, the long-context baseline
+2. The prompt (configs/models.yaml `qa_answer`) gives the passages as "[C1] (p. 29) ...".
+3. The model returns a JSON object (answer, found, value, unit, citations). The citations are
+   mapped back to chunk ids, so every answer points at pages, elements and cell boxes.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel
+
+from esg.extraction import llm
+from esg.indexing.chunks import Chunk, within_budget
+
+CONTEXTS = ("retrieved", "expand_tables", "full")
+POOL = 50  # chunks ranked before the budget is filled
+
+
+class AnswerOutput(BaseModel):
+    answer: str
+    found: bool
+    value: float | None = None
+    unit: str | None = None
+    citations: list[str] = []
+
+
+@dataclass(frozen=True)
+class Answer:
+    question: str
+    answer: str
+    found: bool
+    value: float | None
+    unit: str | None
+    citations: tuple[str, ...]  # chunk ids
+    context: tuple[str, ...]  # the chunk ids the model read, in order
+    context_text: str  # the passages as the model read them
+    seconds: float
+    valid: bool = True  # False when the model's output did not parse
+
+
+def expand_tables(ranked: Sequence[Chunk], chunks: Sequence[Chunk]) -> list[Chunk]:
+    """The ranked chunks, each table row replaced by all rows of its table in table order."""
+    rows: dict[str, list[Chunk]] = {}
+    for c in chunks:
+        if c.row is not None:
+            rows.setdefault(c.element_ids[0], []).append(c)
+    out, seen = [], set()
+    for c in ranked:
+        for x in rows[c.element_ids[0]] if c.row is not None else [c]:
+            if x.chunk_id not in seen:
+                seen.add(x.chunk_id)
+                out.append(x)
+    return out
+
+
+def build_context(
+    question: str, chunks: Sequence[Chunk], retriever: Any, mode: str, budget: int
+) -> list[Chunk]:
+    """The chunks the model reads for `question`."""
+    if mode not in CONTEXTS:
+        raise ValueError(f"unknown context mode {mode!r}; choose from {CONTEXTS}")
+    if mode == "full":
+        return list(chunks)
+    by_id = {c.chunk_id: c for c in chunks}
+    ranked = [by_id[i] for i in retriever.search(question, POOL) if i in by_id]
+    if mode == "expand_tables":
+        ranked = expand_tables(ranked, chunks)
+    return within_budget(ranked, budget)
+
+
+def passages(context: Sequence[Chunk]) -> tuple[str, dict[str, str]]:
+    """The context as labelled passages, and each label's chunk id."""
+    labels, parts = {}, []
+    for n, c in enumerate(context, start=1):
+        label = f"C{n}"
+        labels[label] = c.chunk_id
+        pages = ", ".join(str(p) for p in c.pages)
+        parts.append(f"[{label}] ({'p.' if len(c.pages) == 1 else 'pp.'} {pages}) {c.text}")
+    return "\n\n".join(parts), labels
+
+
+def report_line(doc_id: str) -> str:
+    """The report's title, company and period from the manifest, for the prompt."""
+    from esg.ingestion.manifest import load_manifest
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    if report is None:
+        return doc_id
+    return (
+        f"{report.report_title} ({report.company}), fiscal year FY{report.coverage_fiscal_year}:"
+        f" {report.period_start} to {report.period_end}"
+    )
+
+
+def build_prompt(prompt_file: str, doc_id: str, context_text: str, question: str) -> str:
+    text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
+    fills = {"report": report_line(doc_id), "context": context_text, "question": question}
+    for key, value in fills.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+def answer_question(
+    question: str,
+    doc_id: str,
+    chunks: Sequence[Chunk],
+    retriever: Any,
+    mode: str | None = None,
+    config: dict[str, Any] | None = None,
+) -> Answer:
+    """Answer `question` from the report's chunks with the configured model."""
+    config = config or llm.model_config("qa_answer")
+    mode = mode or config["context"]
+    context = build_context(question, chunks, retriever, mode, config["budget_words"])
+    context_text, labels = passages(context)
+    prompt = build_prompt(config["prompt"], doc_id, context_text, question)
+    run_config = config | {"num_ctx": config["full_num_ctx" if mode == "full" else "num_ctx"]}
+    start = time.perf_counter()
+    out = llm.ask(prompt, AnswerOutput, run_config)
+    seconds = round(time.perf_counter() - start, 1)
+    ids = tuple(c.chunk_id for c in context)
+    if out is None:
+        return Answer(question, "", False, None, None, (), ids, context_text, seconds, valid=False)
+    cited = [labels.get(c.strip().strip("[]")) for c in out.citations]
+    return Answer(
+        question=question,
+        answer=out.answer,
+        found=out.found,
+        value=out.value,
+        unit=out.unit,
+        citations=tuple(dict.fromkeys(c for c in cited if c)),
+        context=ids,
+        context_text=context_text,
+        seconds=seconds,
+    )
