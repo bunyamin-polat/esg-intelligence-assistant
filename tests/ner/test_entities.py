@@ -1,10 +1,9 @@
 """Stage `entities`: grouping mentions into entities, and one report end to end with a stubbed
-extractor and definer."""
+extractor."""
 
 import json
 
 from esg.ner import entities as stage
-from esg.ner.definitions import Definition
 from esg.ner.extractors import Mention, Result
 
 TEXT = "We joined the Responsible Business Alliance (RBA) in 2007. The RBA audits suppliers."
@@ -48,30 +47,16 @@ class FakeExtractor:
         return Result(mentions=list(MENTIONS))
 
 
-class FakeDefiner:
-    def __init__(self) -> None:
-        self.asked: list = []
-
-    def define(self, entities, cache):
-        self.asked += entities
-        return [
-            Definition(e.label, e.name, f"{e.name} is ...", "wikipedia", "u", "", None, "d")
-            for e in entities
-        ]
-
-
-def test_a_report_gives_entities_with_their_definitions(tmp_path) -> None:
+def test_a_report_gives_its_entities(tmp_path) -> None:
     clean = tmp_path / "clean"
     clean.mkdir()
     lines = "".join(json.dumps(e) + "\n" for e in ELEMENTS)
     (clean / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
-    extractor, definer = FakeExtractor(), FakeDefiner()
-    found, meta = stage.extract_report("nvidia_fy2025_sr", {}, clean, extractor, definer)
+    extractor = FakeExtractor()
+    found, meta = stage.extract_report("nvidia_fy2025_sr", clean, extractor)
     assert extractor.read == ["#/texts/1", "#/texts/2"]
-    rba = definer.asked[0]
-    assert rba.aliases == ("RBA",) and [p for p, _ in rba.passages] == [3, 5]
-    assert found[0].description == "Responsible Business Alliance is ..."
-    assert meta["n_entities"] == 2 and meta["sources"] == {"wikipedia": 2, "report": 0, "none": 0}
+    assert (found[0].aliases, found[0].pages) == (["RBA"], [3, 5])
+    assert meta["n_entities"] == 2 and meta["n_mentions"] == 5
     out = tmp_path / "entities"
     stage.write_outputs("nvidia_fy2025_sr", found, meta, out)
     assert stage.read_entities("nvidia_fy2025_sr", out)[1]["name"] == "GRI"

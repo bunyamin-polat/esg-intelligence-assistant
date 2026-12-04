@@ -36,7 +36,7 @@ def kpi(
     )
 
 
-def entity(label: str, name: str, source: str, **fields) -> dict:
+def entity(label: str, name: str, **fields) -> dict:
     mention = {"element_id": "#/texts/1", "page": 5, "start": 0, "end": len(name), "text": name}
     return {
         "doc_id": "nvidia_fy2025_sr",
@@ -45,20 +45,14 @@ def entity(label: str, name: str, source: str, **fields) -> dict:
         "aliases": [],
         "pages": [5],
         "mentions": [mention | {"label": label}],
-        "description": "",
-        "source": source,
-        "url": "",
-        "description_page": None,
     } | fields
 
 
 ENTITIES = [
-    entity("person", "Jensen Huang", "wikipedia", description="Jensen Huang is a businessman.",
-           url="https://en.wikipedia.org/wiki/Jensen_Huang"),
-    entity("initiative", "Responsible Business Alliance", "report", aliases=["RBA"],
-           description="The RBA is an industry coalition.", description_page=26, pages=[5, 26]),
-    entity("location", "Yokneam", "none"),
-]  # fmt: skip
+    entity("person", "Jensen Huang"),
+    entity("initiative", "Responsible Business Alliance", aliases=["RBA"], pages=[5, 26]),
+    entity("location", "Yokneam"),
+]
 
 
 @pytest.fixture
@@ -132,7 +126,7 @@ def test_filters_by_year(db: Path) -> None:
     assert list(at.dataframe[0].value["Year"]) == [2024]
 
 
-def test_lists_the_entities_with_their_definitions_and_sources(db: Path) -> None:
+def test_lists_the_entities_with_their_pages(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
     table = at.dataframe[1].value
@@ -141,11 +135,7 @@ def test_lists_the_entities_with_their_definitions_and_sources(db: Path) -> None
         "Yokneam",
         "Jensen Huang",
     ]  # by label, then name
-    assert list(table["Source"]) == ["report", "none", "wikipedia"]
-    shown = " ".join(m.value for m in at.markdown)
-    assert "The RBA is an industry coalition." in shown
-    assert any("written from the report's own text, page 26" in c.value for c in at.caption)
-    assert any("not checked by a person" in c.value for c in at.caption)
+    assert list(table["Pages"]) == ["5, 26", "5", "5"]
 
 
 def test_filters_entities_by_label(db: Path) -> None:
@@ -153,4 +143,3 @@ def test_filters_entities_by_label(db: Path) -> None:
     labels = next(m for m in at.multiselect if m.label == "Labels")
     labels.set_value(["person"]).run()
     assert list(at.dataframe[1].value["Entity"]) == ["Jensen Huang"]
-    assert any("[link](https://en.wikipedia.org/wiki/Jensen_Huang)" in c.value for c in at.caption)

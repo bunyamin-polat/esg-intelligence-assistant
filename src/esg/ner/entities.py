@@ -1,19 +1,16 @@
-"""Stage `entities`: the named entities of each report, each with a one-sentence definition
--> data/processed/entities/.
+"""Stage `entities`: the named entities of each report -> data/processed/entities/.
 
 For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage reads the clean
 output's headings, paragraphs, list items, captions and footnotes, extracts entities with the
 LLM chosen in E7 and E8 (configs/ner.yaml), and groups the mentions into entities: one per label
 and name, with every page and character span where it occurs. A name written with its
-abbreviation ("Responsible Business Alliance (RBA)") becomes one entity with an alias. Each
-entity then gets a definition (esg.ner.definitions). It writes:
+abbreviation ("Responsible Business Alliance (RBA)") becomes one entity with an alias. It writes:
 
 - `data/processed/entities/<doc_id>.jsonl`: one entity per line
-- `data/processed/entities/definitions.json`: the definitions cache, shared by all reports
 - `data/processed/entities/<doc_id>.meta.json`, last: fingerprints of the inputs, counts, duration
 
-A report is skipped when its meta records the same clean output, settings, prompts and code.
-The LLM runs locally through Ollama; the definitions ask the English Wikipedia's API.
+A report is skipped when its meta records the same clean output, settings, prompt and code.
+The LLM runs locally through Ollama.
 """
 
 from __future__ import annotations
@@ -30,13 +27,12 @@ from typing import Any
 
 from esg import paths
 from esg.extraction.kpi import ollama_running, read_elements
-from esg.ner import definitions, extractors, names
+from esg.ner import extractors, names
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
 
 OUT_DIR = paths.PROCESSED / "entities"
-CACHE = OUT_DIR / "definitions.json"
 ABBREVIATION_GAP = re.compile(r"\s*\(\s*$")
 
 
@@ -48,10 +44,6 @@ class Entity:
     aliases: list[str] = field(default_factory=list)
     pages: list[int] = field(default_factory=list)
     mentions: list[dict] = field(default_factory=list)  # element_id, page, start, end, text
-    description: str = ""
-    source: str = ""  # wikipedia · report · none
-    url: str = ""
-    description_page: int | None = None  # for source report
 
 
 def in_scope(elements: Sequence[dict]) -> list[dict]:
@@ -100,15 +92,6 @@ def group(doc_id: str, mentions: Sequence[Mention], elements: Sequence[dict]) ->
     return list(entities.values())
 
 
-def passages(entity: Entity, text_of: dict[str, str]) -> list[tuple[int, str]]:
-    seen, out = set(), []
-    for m in entity.mentions:
-        if m["element_id"] not in seen:
-            seen.add(m["element_id"])
-            out.append((m["page"], text_of[m["element_id"]]))
-    return out
-
-
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -116,18 +99,11 @@ def sha256(path: Path) -> str:
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     """Fingerprints of everything the entities depend on."""
     settings = config()
-    prompts = [
-        settings["models"]["llm"]["prompt"],
-        settings["definitions"]["choose_prompt"],
-        settings["definitions"]["report_prompt"],
-    ]
-    code = [extractors.__file__, names.__file__, definitions.__file__, __file__]
+    code = [extractors.__file__, names.__file__, __file__]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
-        "prompts": hashlib.sha256(
-            "".join(sha256(paths.ROOT / "prompts" / p) for p in prompts).encode()
-        ).hexdigest(),
+        "prompt": sha256(paths.ROOT / "prompts" / settings["models"]["llm"]["prompt"]),
         "code": hashlib.sha256("".join(sha256(Path(f)) for f in code).encode()).hexdigest(),
     }
 
@@ -140,29 +116,14 @@ def is_up_to_date(doc_id: str, out_dir: Path, clean_dir: Path = CLEAN_DIR) -> bo
 
 
 def extract_report(
-    doc_id: str,
-    cache: dict[str, dict],
-    clean_dir: Path = CLEAN_DIR,
-    extractor: Any = None,
-    definer: Any = None,
+    doc_id: str, clean_dir: Path = CLEAN_DIR, extractor: Any = None
 ) -> tuple[list[Entity], dict[str, Any]]:
-    """The entities of one report with their definitions, and the run's metadata."""
+    """The entities of one report, and the run's metadata."""
     start = time.perf_counter()
     elements = in_scope(read_elements(doc_id, clean_dir))
     extractor = extractor or LLMExtractor()
     result = extractor.extract(doc_id, elements)
     found = group(doc_id, result.mentions, elements)
-    seconds_extraction = time.perf_counter() - start
-    text_of = {e["element_id"]: e["text"] for e in elements}
-    to_define = [
-        definitions.Entity(doc_id, e.label, e.name, passages(e, text_of), tuple(e.aliases))
-        for e in found
-    ]
-    definer = definer or definitions.Definer()
-    defined = definer.define(to_define, cache)
-    for entity, d in zip(found, defined, strict=True):
-        entity.description, entity.source, entity.url = d.description, d.source, d.url
-        entity.description_page = d.page
     meta = {
         "doc_id": doc_id,
         "inputs": inputs(doc_id, clean_dir),
@@ -172,9 +133,7 @@ def extract_report(
         "n_elements": len(elements),
         "n_mentions": len(result.mentions),
         "n_entities": len(found),
-        "sources": {s: sum(e.source == s for e in found) for s in ("wikipedia", "report", "none")},
-        "stats": dict(result.stats) | dict(getattr(definer, "stats", {})),
-        "seconds_extraction": round(seconds_extraction, 1),
+        "stats": dict(result.stats),
         "seconds": round(time.perf_counter() - start, 1),
     }
     return found, meta
@@ -205,17 +164,12 @@ def main(
     if todo and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
-    cache_path = out_dir / CACHE.name
-    cache = definitions.read_cache(cache_path)
     for doc_id in todo:
-        try:
-            found, meta = extract_report(doc_id, cache, clean_dir)
-        finally:
-            definitions.write_cache(cache_path, cache)  # keep what was looked up, even on error
+        found, meta = extract_report(doc_id, clean_dir)
         write_outputs(doc_id, found, meta, out_dir)
         print(
-            f"{doc_id}: {meta['n_entities']} entities ({meta['n_mentions']} mentions; definitions"
-            f" {meta['sources']}) in {meta['seconds']} s -> {out_dir}"
+            f"{doc_id}: {meta['n_entities']} entities ({meta['n_mentions']} mentions)"
+            f" in {meta['seconds']} s -> {out_dir}"
         )
     return 0
 

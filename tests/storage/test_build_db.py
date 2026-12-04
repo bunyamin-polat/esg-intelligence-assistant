@@ -85,13 +85,9 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
                 "label": "i",
             },
         ],
-        "description": "The Responsible Business Alliance is ...",
-        "source": "wikipedia",
-        "url": "https://en.wikipedia.org/wiki/Responsible_Business_Alliance",
-        "description_page": None,
     }
     (entities_dir / "nvidia_fy2025_sr.jsonl").write_text(json.dumps(entity) + "\n")
-    (entities_dir / "definitions.json").write_text("{}")  # the cache is not a report
+    (entities_dir / "nvidia_fy2025_sr.meta.json").write_text("{}")  # not an entity file
     db = tmp_path / "esg.db"
     assert build(db, tmp_path / "kpi", entities_dir)["entities"] == 1
     with sqlite3.connect(db) as con:

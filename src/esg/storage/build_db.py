@@ -8,7 +8,7 @@ so a reader never sees half a database. Tables:
 - `metric_observations`: every KPI in data/processed/kpi/*.jsonl, with the metric's name, topic
   and role from the schema, its source (page, table, row, column, cell box) and its flags. Role
   `check` marks a value kept only to validate others, such as the Scope 1 and 2 total
-- `entities`: every entity in data/processed/entities/*.jsonl, with its definition and source
+- `entities`: every entity in data/processed/entities/*.jsonl, with its pages
 - `entity_mentions`: where each entity occurs (element and character span), for highlighting
 """
 
@@ -69,10 +69,6 @@ CREATE TABLE entities (
     label TEXT NOT NULL,
     name TEXT NOT NULL,
     aliases TEXT NOT NULL,  -- JSON list, such as an abbreviation
-    description TEXT NOT NULL,  -- one sentence; empty when no source says what it is
-    source TEXT NOT NULL,  -- wikipedia (first sentence, verbatim) · report · none
-    url TEXT,  -- the Wikipedia article
-    description_page INTEGER,  -- for source report
     pages TEXT NOT NULL,  -- JSON list
     n_mentions INTEGER NOT NULL
 );
@@ -151,17 +147,13 @@ def build(
 def insert_entities(con: sqlite3.Connection, entities: list[dict[str, Any]]) -> None:
     for e in entities:
         cursor = con.execute(
-            """INSERT INTO entities (doc_id, label, name, aliases, description, source, url,
-            description_page, pages, n_mentions) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO entities (doc_id, label, name, aliases, pages, n_mentions)
+            VALUES (?, ?, ?, ?, ?, ?)""",
             (
                 e["doc_id"],
                 e["label"],
                 e["name"],
                 json.dumps(e["aliases"]),
-                e["description"],
-                e["source"],
-                e["url"] or None,
-                e["description_page"],
                 json.dumps(e["pages"]),
                 len(e["mentions"]),
             ),

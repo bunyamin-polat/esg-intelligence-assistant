@@ -4,8 +4,7 @@ Run with `make app` (http://localhost:8502). Numbers come from the SQLite databa
 `make pipeline` builds (data/db/esg.db), never from an LLM.
 - KPIs: select a row of the KPI table; the page opens with the KPI's table cell framed in red
   and the page's other KPI cells tinted.
-- Entities: select an entity; its definition and source show beside the page, and every
-  occurrence of its name on the page is framed.
+- Entities: select an entity; every occurrence of its name on the page is framed.
 """
 
 import os
@@ -154,11 +153,6 @@ with kpi_tab:
     )
     st.caption(f"{len(shown)} of {len(rows)} values · select a row to see its source on the page")
 
-SOURCE_TEXT = {
-    "wikipedia": "the first sentence of its Wikipedia article",
-    "report": "written from the report's own text",
-}
-
 with entity_tab:
     found = entities(DB, doc_id)
     if not found:
@@ -177,15 +171,6 @@ with entity_tab:
                 st.subheader(entity["name"])
                 aliases = f" · also “{'”, “'.join(entity['aliases'])}”" if entity["aliases"] else ""
                 st.caption(f"{entity['label']}{aliases} · {entity['n_mentions']} mentions")
-                if entity["description"]:
-                    st.markdown(entity["description"])
-                    where = SOURCE_TEXT.get(entity["source"], entity["source"])
-                    if entity["source"] == "wikipedia":
-                        st.caption(f"Definition: {where} ([link]({entity['url']})).")
-                    else:
-                        st.caption(f"Definition: {where}, page {entity['description_page']}.")
-                else:
-                    st.caption("Neither Wikipedia nor the report says what it is.")
                 page = st.selectbox("Page", entity["pages"], key=f"entity-page-{entity['id']}")
         with left:
             pdf_path = pdf_paths().get(doc_id)
@@ -206,8 +191,6 @@ with entity_tab:
                 {
                     "Entity": e["name"] + (f" ({', '.join(e['aliases'])})" if e["aliases"] else ""),
                     "Label": e["label"],
-                    "Definition": e["description"],
-                    "Source": e["source"],
                     "Pages": ", ".join(map(str, e["pages"])),
                     "Mentions": e["n_mentions"],
                 }
@@ -221,6 +204,5 @@ with entity_tab:
         )
         st.caption(
             f"{len(listed)} of {len(found)} entities, found by a language model (precision about"
-            " 0.8 on a hand-checked sample). Definitions are looked up automatically and not"
-            " checked by a person: follow the source."
+            " 0.8 on a hand-checked sample)."
         )

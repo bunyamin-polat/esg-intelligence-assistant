@@ -28,7 +28,7 @@ flowchart TB
         KPIA["KPI Extraction<br/>LLM node · agent only if needed"]
         VAL{"KPI Validation<br/>units · totals · YoY range"}
         HR["Human Review<br/>Streamlit data editor"]
-        NER["Entity Extraction<br/>LLM (Qwen3.8) + Wikipedia definitions"]
+        NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
         SUM["Summarizer<br/>map-reduce over sections"]
         CHK["Chunking + Embeddings<br/>Sentence Transformers"]
     end
