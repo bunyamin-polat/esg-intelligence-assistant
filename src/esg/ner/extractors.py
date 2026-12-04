@@ -159,6 +159,7 @@ class LLMExtractor:
             "seed": 42,
             "reasoning": False,
             "num_ctx": settings["num_ctx"],
+            "num_predict": settings["num_predict"],
         }
 
     def build_prompt(self, doc_id: str, text: str) -> str:

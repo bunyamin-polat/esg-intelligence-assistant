@@ -70,6 +70,7 @@ class ProfileExtractor:
             "seed": 42,
             "reasoning": False,
             "num_ctx": settings["model"]["num_ctx"],
+            "num_predict": settings["model"]["num_predict"],
         }
 
     def build_prompt(self, doc_id: str, question: dict, passages_text: str) -> str:

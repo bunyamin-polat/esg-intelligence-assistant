@@ -137,6 +137,9 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
         num_ctx=config["num_ctx"],
         reasoning=config.get("reasoning"),
         seed=config.get("seed"),
+        # an upper bound on the answer's tokens: a model caught repeating itself inside a JSON
+        # string stops there, and the cut answer fails to parse instead of running for ever
+        num_predict=config.get("num_predict"),
     )
     chain = llm.with_structured_output(output, method="json_schema", include_raw=True)
     return chain.invoke(prompt)["parsed"]

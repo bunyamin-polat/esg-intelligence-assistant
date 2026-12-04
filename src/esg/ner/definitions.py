@@ -195,7 +195,7 @@ def settings() -> dict[str, Any]:
 def run_config() -> dict[str, Any]:
     s = settings()
     return {"model": s["model"], "temperature": 0, "seed": 42, "reasoning": False,
-            "num_ctx": s["num_ctx"]}  # fmt: skip
+            "num_ctx": s["num_ctx"], "num_predict": s["num_predict"]}  # fmt: skip
 
 
 def fill(prompt_file: str, **fills: str) -> str:
