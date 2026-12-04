@@ -1,0 +1,75 @@
+# ESG profile (Phase 5, experiment E9): a report's key entities, found by asking it fixed
+# questions instead of reading every page (E7, E8). Each question retrieves the report's most
+# relevant passages (the hybrid retriever, within budget_words) and the LLM lists the entities
+# in them that answer it, with the labels the question allows. Labels follow configs/ner.yaml.
+model: {name: "qwen3.8:27b", num_ctx: 8192}
+prompt: profile_v1.md
+budget_words: 2500  # more than a QA answer reads (1,500): a list question needs more passages
+
+questions:
+  # --- reporting and governance ---
+  - id: reporting_standards
+    pillar: G
+    labels: [standard]
+    text: >-
+      Which reporting frameworks, standards, regulations or sets of principles does the report
+      follow, report under or align with, such as GRI, SASB, TCFD, ISSB or the GHG Protocol?
+  - id: assurance
+    pillar: G
+    labels: [organization, standard]
+    text: >-
+      Which organization provides independent assurance or verification of the report's data,
+      and under which assurance standard?
+  - id: leadership
+    pillar: G
+    labels: [person, role]
+    text: Which executives or board members does the report name, and what are their roles?
+  # --- environment ---
+  - id: certifications
+    pillar: E
+    labels: [certification]
+    text: >-
+      Which certifications or labels do the company's sites, buildings, management systems or
+      products hold, such as ISO 14001, ISO 50001, LEED or ENERGY STAR?
+  - id: climate_initiatives
+    pillar: E
+    labels: [initiative]
+    text: >-
+      Which climate, energy or nature initiatives, pledges, coalitions or associations has the
+      company joined, signed or supported, such as RE100 or the Science Based Targets initiative?
+  - id: environmental_partners
+    pillar: E
+    labels: [organization]
+    text: >-
+      Which companies, NGOs, universities or government bodies does the company work with, fund
+      or buy from for its environmental work?
+  - id: materials
+    pillar: E
+    labels: [material]
+    text: >-
+      Which materials or substances does the report discuss sourcing responsibly, recycling,
+      reducing or restricting?
+  - id: technologies
+    pillar: E
+    labels: [technology, product]
+    text: Which technologies or products does the report say reduce environmental impact?
+  # --- social ---
+  - id: supply_chain_initiatives
+    pillar: S
+    labels: [initiative, standard]
+    text: >-
+      Which supply-chain, labor, responsible-minerals or human-rights initiatives, alliances or
+      codes does the company take part in or follow, such as the Responsible Business Alliance?
+  - id: social_partners
+    pillar: S
+    labels: [organization]
+    text: >-
+      Which organizations does the company work with on social, community, education or human
+      rights programmes?
+  # --- across pillars ---
+  - id: locations
+    pillar: all
+    labels: [location]
+    text: >-
+      In which countries, regions, cities or sites does the report describe the company's
+      operations, suppliers or programmes?
