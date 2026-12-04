@@ -1,6 +1,8 @@
 """The ESG profile: questions from the config, retrieved passages, grounded names; the model
 and the retriever are stubbed."""
 
+import re
+
 import pytest
 
 from esg.indexing.chunks import Chunk
@@ -29,8 +31,8 @@ class Retriever:
     """Ranks the chunk whose text shares the most words with the question first."""
 
     def search(self, question: str, k: int) -> list[str]:
-        words = set(question.lower().split())
-        ranked = sorted(CHUNKS, key=lambda c: -len(words & set(c.text.lower().split())))
+        words = set(re.findall(r"\w+", question.lower()))
+        ranked = sorted(CHUNKS, key=lambda c: -len(words & set(re.findall(r"\w+", c.text.lower()))))
         return [c.chunk_id for c in ranked][:k]
 
 
