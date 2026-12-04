@@ -13,6 +13,7 @@ from __future__ import annotations
 import time
 from collections import Counter
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 from esg.eval.ner import GOLD_DIR, gold_spans, in_scope, load_gold, log_to_mlflow
@@ -46,15 +47,23 @@ def gold_entities() -> list[Any]:
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    from esg.ner.definitions import Definer
+    from esg.ner.definitions import Definer, read_cache, write_cache
 
     parser = argparse.ArgumentParser(description="Define the NER gold entities.")
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument(
+        "--cache", type=Path, help="a definitions cache to resume from and save to (default: none)"
+    )
     args = parser.parse_args(argv)
     entities = gold_entities()
+    cache = read_cache(args.cache) if args.cache else {}
     start = time.perf_counter()
     definer = Definer()
-    found = definer.define(entities, {})
+    try:
+        found = definer.define(entities, cache)
+    finally:
+        if args.cache:
+            write_cache(args.cache, cache)
     seconds = time.perf_counter() - start
     sources = Counter(d.source for d in found)
     by_label: dict[str, Counter] = {}
