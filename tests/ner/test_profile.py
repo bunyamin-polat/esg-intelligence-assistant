@@ -79,3 +79,42 @@ def test_a_label_the_question_does_not_allow_is_rejected() -> None:
     model = profile.output_model(("standard",))
     with pytest.raises(ValueError):
         model(entities=[{"text": "GRI", "label": "organization"}])
+
+
+def test_a_name_found_once_is_found_on_every_page_and_keeps_one_label() -> None:
+    elements = [*ELEMENTS, {"element_id": "#/texts/4", "page": 12, "type": "text",
+                            "text": "The RBA audits our suppliers."}]  # fmt: skip
+    labels = {  # two questions call the RBA an initiative, one an organization
+        "climate_initiatives": "initiative",
+        "supply_chain_initiatives": "initiative",
+        "environmental_partners": "organization",
+    }
+
+    def ask(prompt, output, config):
+        question = next(q for q in profile.config()["questions"] if " ".join(q["text"].split())
+                        in prompt)  # fmt: skip
+        label = labels.get(question["id"])
+        if label is None or label not in question["labels"]:
+            return output(entities=[])
+        return output(entities=[{"text": "RBA", "label": label}])
+
+    class Always:  # every question reads the membership element only
+        def search(self, question, k):
+            return [CHUNKS[2].chunk_id]
+
+    result = profile.ProfileExtractor(ask=ask).extract("nvidia_fy2025_sr", CHUNKS, Always(),
+                                                       elements)  # fmt: skip
+    assert {(m.label, m.element_id) for m in result.mentions} == {
+        ("initiative", "#/texts/3"),
+        ("initiative", "#/texts/4"),  # a page no question read
+    }
+    assert result.stats["relabelled"] == 1
+    assert set(result.found_by) == {("initiative", "RBA")}
+
+
+def test_a_tie_keeps_the_label_of_the_earlier_question() -> None:
+    from collections import Counter
+
+    votes = Counter({"organization": 1, "initiative": 1})
+    first = {("RBA", "organization"): 0, ("RBA", "initiative"): 4}
+    assert profile.one_label("RBA", votes, first) == "organization"
