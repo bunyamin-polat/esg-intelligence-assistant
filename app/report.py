@@ -4,7 +4,9 @@ Run with `make app` (http://localhost:8502). Numbers come from the SQLite databa
 `make pipeline` builds (data/db/esg.db), never from an LLM.
 - KPIs: select a row of the KPI table; the page opens with the KPI's table cell framed in red
   and the page's other KPI cells tinted.
-- Entities: select an entity; every occurrence of its name on the page is framed.
+- Entities: grouped like the questions a reader asks (standards and certifications,
+  organizations and initiatives, people, places, products); select one, and every occurrence of
+  its name on the page is framed.
 """
 
 import os
@@ -153,14 +155,32 @@ with kpi_tab:
     )
     st.caption(f"{len(shown)} of {len(rows)} values · select a row to see its source on the page")
 
+GROUPS = {  # entity groups in display order, each with its labels (configs/ner.yaml)
+    "Standards and certifications": ("standard",),
+    "Organizations and initiatives": ("organization",),
+    "People and roles": ("person", "role"),
+    "Places": ("location",),
+    "Products, materials and technologies": ("product", "material", "technology"),
+}
+GROUP_OF = {label: group for group, labels in GROUPS.items() for label in labels}
+
 with entity_tab:
     found = entities(DB, doc_id)
     if not found:
         st.info("No entities for this report yet: run `make pipeline`.")
     else:
-        labels = sorted({e["label"] for e in found})
-        chosen_labels = st.multiselect("Labels", labels, default=labels, key=f"labels-{doc_id}")
-        listed = [e for e in found if e["label"] in chosen_labels]
+        order = list(GROUPS)
+        found.sort(key=lambda e: (order.index(GROUP_OF[e["label"]]), -e["n_mentions"], e["name"]))
+        counts = {g: sum(GROUP_OF[e["label"]] == g for e in found) for g in GROUPS}
+        options = ["All"] + [g for g in GROUPS if counts[g]]
+        group = st.radio(
+            "Group",
+            options,
+            horizontal=True,
+            format_func=lambda g: f"{g} ({len(found) if g == 'All' else counts[g]})",
+            key=f"group-{doc_id}",
+        )
+        listed = [e for e in found if group == "All" or GROUP_OF[e["label"]] == group]
         entity_key = f"entities-{doc_id}-{len(listed)}"
         index = selected_row(entity_key)
         entity = listed[index] if index is not None and index < len(listed) else None
@@ -190,6 +210,7 @@ with entity_tab:
             [
                 {
                     "Entity": e["name"] + (f" ({', '.join(e['aliases'])})" if e["aliases"] else ""),
+                    "Group": GROUP_OF[e["label"]],
                     "Label": e["label"],
                     "Pages": ", ".join(map(str, e["pages"])),
                     "Mentions": e["n_mentions"],

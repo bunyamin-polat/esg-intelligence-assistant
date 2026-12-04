@@ -126,20 +126,27 @@ def test_filters_by_year(db: Path) -> None:
     assert list(at.dataframe[0].value["Year"]) == [2024]
 
 
-def test_lists_the_entities_with_their_pages(db: Path) -> None:
+def test_lists_the_entities_by_group_with_their_pages(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
     table = at.dataframe[1].value
     assert list(table["Entity"]) == [
-        "Yokneam",
         "Responsible Business Alliance (RBA)",
         "Jensen Huang",
-    ]  # by label, then name
-    assert list(table["Pages"]) == ["5", "5, 26", "5"]
+        "Yokneam",
+    ]  # organizations, then people, then places
+    assert list(table["Group"]) == ["Organizations and initiatives", "People and roles", "Places"]
+    assert list(table["Pages"]) == ["5, 26", "5", "5"]
 
 
-def test_filters_entities_by_label(db: Path) -> None:
+def test_shows_one_group(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
-    labels = next(m for m in at.multiselect if m.label == "Labels")
-    labels.set_value(["person"]).run()
+    group = next(r for r in at.radio if r.label == "Group")
+    assert group.options == [
+        "All (3)",
+        "Organizations and initiatives (1)",
+        "People and roles (1)",
+        "Places (1)",
+    ]  # groups without entities are left out
+    group.set_value("People and roles").run()
     assert list(at.dataframe[1].value["Entity"]) == ["Jensen Huang"]
