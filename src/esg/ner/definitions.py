@@ -23,6 +23,7 @@ asks Wikipedia and the model only about new entities.
 
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -79,7 +80,8 @@ class Definition:
 
 
 class Wikipedia:
-    """The MediaWiki API, one request at a time, waiting as long as a 429 answer asks."""
+    """The MediaWiki API, one request at a time. It waits as long as a 429 answer asks, and
+    retries a dropped connection or a server error a few times with a growing pause."""
 
     def __init__(
         self,
@@ -106,6 +108,8 @@ class Wikipedia:
                 if e.code != 429 and e.code < 500:
                     raise
                 time.sleep(float(e.headers.get("Retry-After") or 2**attempt) + 1)
+            except (urllib.error.URLError, http.client.HTTPException, OSError):
+                time.sleep(2**attempt + 1)  # a dropped connection, a timeout, no network
         raise RuntimeError(f"Wikipedia kept refusing the request: {url}")
 
     def query(self, **params: str) -> dict:

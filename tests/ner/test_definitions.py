@@ -129,3 +129,21 @@ def test_a_search_without_results_falls_back_to_the_report() -> None:
     [found] = definer(answers, calls).define([unknown], {})
     assert calls[1]["gsrsearch"] == "Wellness4All initiative"
     assert found.source == "report"
+
+
+def test_a_dropped_connection_is_retried(monkeypatch) -> None:
+    import http.client
+    import io
+    import json
+
+    answers = [http.client.RemoteDisconnected("closed"), io.BytesIO(json.dumps({"ok": 1}).encode())]
+
+    def urlopen(request, timeout):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(d.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(d.time, "sleep", lambda seconds: None)
+    assert d.Wikipedia(min_interval=0).http_get("https://example.org") == {"ok": 1}
