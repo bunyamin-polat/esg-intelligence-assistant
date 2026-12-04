@@ -7,9 +7,10 @@ scored on the same unique entities, a label and a name with case ignored:
 - precision: of the entities an approach finds on the gold pages, the share in the gold set.
   The profile reads the whole report, so only what it finds on the gold pages can be checked.
 
-Both run in the same session, so their times compare. The profile runs on whole reports; E8
-reads only the gold pages, and its time for a whole report is estimated from its seconds per
-element. Rule, fixed before the run: the profile replaces reading every page when its F1 on the
+Speed is measured, not estimated, on one report (`--speed-doc`, the pilot by default), in the
+same session: E8 reads every page of it, the profile asks it its questions. The gold pages were
+chosen for their many entities, so a whole report's time scaled up from them would favour the
+profile. Rule, fixed before the run: the profile replaces reading every page when its F1 on the
 key labels (standard, certification, initiative, organization) is at most 0.05 below E8's and
 it is at least 5 times faster per report.
 """
@@ -72,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="E9: the ESG profile against E8.")
     parser.add_argument("--docs", nargs="+", metavar="DOC_ID", help="default: every NER gold file")
+    parser.add_argument(
+        "--speed-doc", default="nvidia_fy2025_sr", help="the report both read whole, for speed"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no runs")
     args = parser.parse_args(argv)
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
@@ -85,7 +89,6 @@ def main(argv: list[str] | None = None) -> int:
         scoped = in_scope(gold, elements)
         on_gold_pages = {e["element_id"] for e in scoped}
         gold_set = entities(gold_spans(gold, scoped))
-        n_report = sum(e["type"] in SCOPE and bool(e["text"].strip()) for e in elements)
 
         chunks = chunk_elements(elements, settings["chunking"], tables=settings["tables"],
                                 pdf_path=pdf_of(doc_id))  # fmt: skip
@@ -108,26 +111,36 @@ def main(argv: list[str] | None = None) -> int:
         read = reader.extract(doc_id, scoped)
         seconds = time.perf_counter() - start
         runs["e8"].append({
-            "doc_id": doc_id, "seconds": seconds / len(scoped) * n_report, "gold": gold_set,
+            "doc_id": doc_id, "seconds": seconds, "gold": gold_set,
             "found": entities(read.mentions), "found_on_gold_pages": entities(read.mentions),
         })  # fmt: skip
         rows["e8"] += [{"doc_id": doc_id, "label": m.label, "name": m.text} for m in read.mentions]
         print(
-            f"{doc_id}: profile {runs['profile'][-1]['seconds']:.0f} s for the report;"
-            f" E8 {seconds:.0f} s for {len(scoped)} elements, about"
-            f" {runs['e8'][-1]['seconds']:.0f} s for the report's {n_report}",
+            f"{doc_id}: profile {runs['profile'][-1]['seconds']:.0f} s for the whole report;"
+            f" E8 {seconds:.0f} s for the {len(scoped)} elements of the gold pages",
             flush=True,
         )
 
+    speed_doc = next(d for d in runs["profile"] if d["doc_id"] == args.speed_doc)
+    whole = [e for e in viewer.read_clean(args.speed_doc)[0]
+             if e["type"] in SCOPE and e["text"].strip()]  # fmt: skip
+    start = time.perf_counter()
+    reader.extract(args.speed_doc, whole)
+    e8_whole = time.perf_counter() - start
+    print(f"{args.speed_doc}: E8 {e8_whole:.0f} s for all {len(whole)} elements", flush=True)
+
     metrics = {name: report_scores(per_doc) for name, per_doc in runs.items()}
+    metrics["e8"]["seconds_gold_pages"] = metrics["e8"].pop("seconds_per_report")
+    metrics["e8"]["seconds_speed_doc"] = e8_whole
+    metrics["profile"]["seconds_speed_doc"] = speed_doc["seconds"]
     for name, m in metrics.items():
         print(
             f"{name:8} entities P {m['entity_precision']:.3f} R {m['entity_recall']:.3f}"
             f" F1 {m['entity_f1']:.3f} · key labels P {m['key_entity_precision']:.3f}"
             f" R {m['key_entity_recall']:.3f} F1 {m['key_entity_f1']:.3f}"
-            f" · {m['seconds_per_report'] / 60:.1f} min per report"
+            f" · {m['seconds_speed_doc'] / 60:.1f} min for {args.speed_doc}"
         )
-    speedup = metrics["e8"]["seconds_per_report"] / metrics["profile"]["seconds_per_report"]
+    speedup = e8_whole / speed_doc["seconds"]
     loss = metrics["e8"]["key_entity_f1"] - metrics["profile"]["key_entity_f1"]
     chosen = loss <= MAX_F1_LOSS and speedup >= MIN_SPEEDUP
     print(
