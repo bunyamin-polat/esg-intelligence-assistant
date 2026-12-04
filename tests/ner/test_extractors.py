@@ -17,12 +17,12 @@ def test_the_config_and_the_gold_sets_share_their_labels() -> None:
     assert tuple(ex.config()["labels"]) == LABELS
 
 
-def test_the_dictionary_finds_known_names_and_tells_held_iso_from_followed() -> None:
+def test_the_dictionary_finds_known_names_and_iso_standards() -> None:
     result = ex.DictionaryExtractor().extract("nvidia_fy2025_sr", [element(TEXT)])
     assert {(m.text, m.label) for m in result.mentions} == {
-        ("Responsible Business Alliance", "initiative"),
-        ("RBA", "initiative"),
-        ("ISO 14001", "certification"),
+        ("Responsible Business Alliance", "organization"),
+        ("RBA", "organization"),
+        ("ISO 14001", "standard"),
     }
 
 
@@ -30,9 +30,9 @@ def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
     model = ex.llm_output_model()
     reply = model(
         entities=[
-            {"text": "the Responsible Business Alliance", "label": "initiative"},
-            {"text": "RBA", "label": "initiative"},
-            {"text": "RE100", "label": "initiative"},  # not in the text
+            {"text": "the Responsible Business Alliance", "label": "organization"},
+            {"text": "RBA", "label": "organization"},
+            {"text": "RE100", "label": "organization"},  # not in the text
         ]
     )
     monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: reply)
@@ -49,7 +49,7 @@ def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
 
 
 def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch) -> None:
-    reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "initiative"}])
+    reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "organization"}])
     prompts = []
     monkeypatch.setattr(
         "esg.extraction.llm.ask", lambda prompt, output, config: prompts.append(prompt) or reply
@@ -77,16 +77,16 @@ def test_mentions_score_exact_and_overlap_matches() -> None:
             "pages": [1],
             "entities": {
                 "#/texts/1": [
-                    ["Responsible Business Alliance", "initiative"],
-                    ["RBA", "initiative"],
+                    ["Responsible Business Alliance", "organization"],
+                    ["RBA", "organization"],
                 ]
             },
         }
     )
     spans = gold_spans(g, [element(TEXT)])
-    whole = ex.Mention("#/texts/1", 26, 61, "Responsible Business Alliance (RBA)", "initiative")
-    exact = ex.Mention("#/texts/1", 57, 60, "RBA", "initiative")
-    counts = match_mentions([whole, exact], spans)["initiative"]
+    whole = ex.Mention("#/texts/1", 26, 61, "Responsible Business Alliance (RBA)", "organization")
+    exact = ex.Mention("#/texts/1", 57, 60, "RBA", "organization")
+    counts = match_mentions([whole, exact], spans)["organization"]
     assert (counts["pred"], counts["gold"], counts["exact"], counts["overlap"]) == (2, 2, 1, 2)
     s = summary(match_mentions([whole, exact], spans))
     assert s["exact_f1"] == 0.5 and s["overlap_f1"] == 1.0

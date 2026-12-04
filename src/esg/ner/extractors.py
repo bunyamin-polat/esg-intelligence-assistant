@@ -84,9 +84,9 @@ KNOWN = {
         "Task Force on Climate-related Financial Disclosures", "TCFD", "GHG Protocol", "CDP",
         "International Financial Reporting Standards", "IFRS", "UN SDG",
         "United Nations Sustainable Development Goals", "RBA Code of Conduct",
+        "LEED Platinum", "LEED Gold", "LEED Silver", "LEED", "ENERGY STAR", "FSC",
     ],
-    "certification": ["LEED Platinum", "LEED Gold", "LEED Silver", "LEED", "ENERGY STAR", "FSC"],
-    "initiative": [
+    "organization": [
         "Science Based Targets initiative", "SBTi", "RE100", "UN Global Compact", "Race to Zero",
         "Responsible Business Alliance", "RBA", "Responsible Minerals Initiative", "RMI",
         "Responsible Labor Initiative", "RLI",
@@ -112,9 +112,7 @@ class DictionaryExtractor:
         for e in elements:
             text = e["text"]
             names = [(n, label) for label, ns in KNOWN.items() for n in ns]
-            for m in ISO.finditer(text):  # "certified to ISO 14001" is held, otherwise followed
-                held = "certif" in text[max(0, m.start() - 60) : m.start()].lower()
-                names.append((m.group(), "certification" if held else "standard"))
+            names += [(m.group(), "standard") for m in ISO.finditer(text)]
             names += [(m.group(), "organization") for m in ORGANIZATION.finditer(text)]
             spans, _ = locate(text, names)
             result.mentions += [Mention(e["element_id"], s, en, n, lab) for s, en, n, lab in spans]

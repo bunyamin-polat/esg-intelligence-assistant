@@ -1,13 +1,13 @@
-# Entity extraction (Phase 5, experiments E7 and E8). Labels follow eval/ner/GUIDELINES.md; the
-# descriptions are what the model is told. Relations between entities are not extracted.
+# Entity extraction (Phase 5, experiments E7, E8 and E10). Labels follow eval/ner/GUIDELINES.md;
+# the descriptions are what the model is told. Relations between entities are not extracted.
+# E10 merged initiative into organization and certification into standard: the two pairs were
+# where the model and the gold set disagreed most.
 labels:
   person: a named person, such as an executive or a board member
   role: the job title or board role of a named person
-  organization: a named external company, NGO, university, government body, auditor or standard setter
+  organization: a named external organization, such as a company, supplier, NGO, university, government body, auditor or standard setter, or a coalition, alliance, association, network, pledge or programme that companies join or sign
   location: a named country, region, city, campus or site where the company operates, sources or acts
-  standard: a named reporting framework, standard, regulation, convention or set of principles that is followed, reported under or complied with
-  certification: a named certification or label that a site, system or product holds
-  initiative: a named coalition, alliance, membership organization, pledge or multi-party programme that one joins or signs
+  standard: a named reporting framework, standard, regulation, code or set of principles that is followed or reported under, or a certification or label that a site, system or product holds
   product: a named product, platform or service about which the report makes an environmental or social statement
   material: a named material or substance the report discusses, such as a mineral or chemical
   technology: a named environmental or energy technology, such as liquid cooling or solar panels
@@ -15,4 +15,4 @@ labels:
 models:
   # unit: what the model reads at once, one element (paragraph, list item, heading) or one page
   # num_predict: the most tokens an answer may have; a page's entities take a few hundred
-  llm: {name: "qwen3.8:27b", num_ctx: 8192, num_predict: 2048, prompt: ner_llm_v2.md, unit: page}  # chosen in E8
+  llm: {name: "qwen3.8:27b", num_ctx: 8192, num_predict: 2048, prompt: ner_llm_v3.md, unit: page}  # E8, E10

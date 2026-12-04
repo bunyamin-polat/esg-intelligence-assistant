@@ -63,7 +63,7 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
     entities_dir.mkdir()
     entity = {
         "doc_id": "nvidia_fy2025_sr",
-        "label": "initiative",
+        "label": "organization",
         "name": "Responsible Business Alliance",
         "aliases": ["RBA"],
         "pages": [3, 5],

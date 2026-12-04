@@ -46,8 +46,8 @@ def test_the_questions_use_known_labels_and_unique_ids() -> None:
 def test_names_answering_the_questions_become_grounded_mentions(monkeypatch) -> None:
     replies = {
         "reporting_standards": [("GRI", "standard"), ("SASB", "standard"), ("TCFD", "standard")],
-        "certifications": [("ISO 14001", "certification"), ("LEED Gold", "certification")],
-        "supply_chain_initiatives": [("the Responsible Business Alliance (RBA)", "initiative")],
+        "certifications": [("ISO 14001", "standard"), ("LEED Gold", "standard")],
+        "supply_chain_initiatives": [("the Responsible Business Alliance (RBA)", "organization")],
     }
     asked = []
 
@@ -67,10 +67,10 @@ def test_names_answering_the_questions_become_grounded_mentions(monkeypatch) -> 
     assert found == {
         ("GRI", "standard", "#/texts/1"),
         ("SASB", "standard", "#/texts/1"),
-        ("ISO 14001", "certification", "#/texts/2"),
-        ("LEED Gold", "certification", "#/texts/2"),
-        ("Responsible Business Alliance", "initiative", "#/texts/3"),
-        ("RBA", "initiative", "#/texts/3"),
+        ("ISO 14001", "standard", "#/texts/2"),
+        ("LEED Gold", "standard", "#/texts/2"),
+        ("Responsible Business Alliance", "organization", "#/texts/3"),
+        ("RBA", "organization", "#/texts/3"),
     }
     assert result.stats["ungrounded"] == 1  # TCFD is not in the passages
     assert result.found_by[("standard", "GRI")] == {"reporting_standards"}
@@ -86,9 +86,9 @@ def test_a_label_the_question_does_not_allow_is_rejected() -> None:
 def test_a_name_found_once_is_found_on_every_page_and_keeps_one_label() -> None:
     elements = [*ELEMENTS, {"element_id": "#/texts/4", "page": 12, "type": "text",
                             "text": "The RBA audits our suppliers."}]  # fmt: skip
-    labels = {  # two questions call the RBA an initiative, one an organization
-        "climate_initiatives": "initiative",
-        "supply_chain_initiatives": "initiative",
+    labels = {  # two questions call the RBA a standard, one an organization
+        "reporting_standards": "standard",
+        "security_and_ai": "standard",
         "environmental_partners": "organization",
     }
 
@@ -107,16 +107,16 @@ def test_a_name_found_once_is_found_on_every_page_and_keeps_one_label() -> None:
     result = profile.ProfileExtractor(ask=ask).extract("nvidia_fy2025_sr", CHUNKS, Always(),
                                                        elements)  # fmt: skip
     assert {(m.label, m.element_id) for m in result.mentions} == {
-        ("initiative", "#/texts/3"),
-        ("initiative", "#/texts/4"),  # a page no question read
+        ("standard", "#/texts/3"),
+        ("standard", "#/texts/4"),  # a page no question read
     }
     assert result.stats["relabelled"] == 1
-    assert set(result.found_by) == {("initiative", "RBA")}
+    assert set(result.found_by) == {("standard", "RBA")}
 
 
 def test_a_tie_keeps_the_label_of_the_earlier_question() -> None:
     from collections import Counter
 
-    votes = Counter({"organization": 1, "initiative": 1})
-    first = {("RBA", "organization"): 0, ("RBA", "initiative"): 4}
+    votes = Counter({"organization": 1, "standard": 1})
+    first = {("RBA", "organization"): 0, ("RBA", "standard"): 4}
     assert profile.one_label("RBA", votes, first) == "organization"

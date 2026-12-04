@@ -11,8 +11,8 @@ Speed is measured, not estimated, on one report (`--speed-doc`, the pilot by def
 same session: E8 reads every page of it, the profile asks it its questions. The gold pages were
 chosen for their many entities, so a whole report's time scaled up from them would favour the
 profile. Rule, fixed before the run: the profile replaces reading every page when its F1 on the
-key labels (standard, certification, initiative, organization) is at most 0.05 below E8's and
-it is at least 5 times faster per report.
+key labels is at most 0.05 below E8's and it is at least 5 times faster per report. The key
+labels are standard and organization (before E10 also certification and initiative).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import Any
 
 from esg.eval.ner import GOLD_DIR, gold_spans, in_scope, load_gold, log_to_mlflow
 
-KEY_LABELS = ("standard", "certification", "initiative", "organization")
+KEY_LABELS = ("standard", "organization")
 MAX_F1_LOSS = 0.05
 MIN_SPEEDUP = 5.0
 

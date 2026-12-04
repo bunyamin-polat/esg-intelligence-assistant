@@ -4,8 +4,8 @@ from esg.eval.profile import report_scores
 
 
 def test_entities_are_scored_per_report_with_precision_on_the_gold_pages() -> None:
-    gold = {("standard", "gri"), ("initiative", "rba"), ("location", "taiwan")}
-    found = {("standard", "gri"), ("initiative", "rba"), ("organization", "tsmc")}
+    gold = {("standard", "gri"), ("organization", "rba"), ("location", "taiwan")}
+    found = {("standard", "gri"), ("organization", "rba"), ("organization", "tsmc")}
     on_gold_pages = {("standard", "gri"), ("organization", "tsmc")}  # rba was found elsewhere
     per_doc = [
         {"doc_id": "a", "gold": gold, "found": found, "found_on_gold_pages": on_gold_pages,

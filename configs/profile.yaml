@@ -29,7 +29,7 @@ questions:
     text: Which executives or board members does the report name, and what are their roles?
   - id: security_and_ai
     pillar: G
-    labels: [standard, initiative, organization]
+    labels: [standard, organization]
     text: >-
       Which cybersecurity, data-privacy, supply-chain-security or responsible-AI standards,
       frameworks, coalitions or institutes does the company follow or take part in, such as
@@ -37,14 +37,14 @@ questions:
   # --- environment ---
   - id: certifications
     pillar: E
-    labels: [certification, standard]
+    labels: [standard]
     text: >-
       Which certifications or labels do the company's sites, buildings, management systems or
       products hold, such as ISO 14001, ISO 50001, LEED or ENERGY STAR, and which environmental
       or product standards does it follow, such as ISO 14067?
   - id: climate_initiatives
     pillar: E
-    labels: [initiative, organization]
+    labels: [organization]
     text: >-
       Which climate, energy or nature initiatives, pledges, coalitions or associations has the
       company joined, signed or supported, such as RE100 or the Science Based Targets initiative?
@@ -67,7 +67,7 @@ questions:
   # --- social ---
   - id: supply_chain_initiatives
     pillar: S
-    labels: [initiative, standard]
+    labels: [organization, standard]
     text: >-
       Which supply-chain, labor, responsible-minerals or human-rights initiatives, alliances or
       codes does the company take part in or follow, such as the Responsible Business Alliance?
@@ -79,7 +79,7 @@ questions:
       the company's supply chain?
   - id: social_partners
     pillar: S
-    labels: [organization, initiative]
+    labels: [organization]
     text: >-
       Which organizations does the company work with on social, community, education or human
       rights programmes, and which named social, health or community programmes does it run or

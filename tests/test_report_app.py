@@ -50,7 +50,7 @@ def entity(label: str, name: str, **fields) -> dict:
 
 ENTITIES = [
     entity("person", "Jensen Huang"),
-    entity("initiative", "Responsible Business Alliance", aliases=["RBA"], pages=[5, 26]),
+    entity("organization", "Responsible Business Alliance", aliases=["RBA"], pages=[5, 26]),
     entity("location", "Yokneam"),
 ]
 
@@ -131,11 +131,11 @@ def test_lists_the_entities_with_their_pages(db: Path) -> None:
     assert not at.exception
     table = at.dataframe[1].value
     assert list(table["Entity"]) == [
-        "Responsible Business Alliance (RBA)",
         "Yokneam",
+        "Responsible Business Alliance (RBA)",
         "Jensen Huang",
     ]  # by label, then name
-    assert list(table["Pages"]) == ["5, 26", "5", "5"]
+    assert list(table["Pages"]) == ["5", "5, 26", "5"]
 
 
 def test_filters_entities_by_label(db: Path) -> None:

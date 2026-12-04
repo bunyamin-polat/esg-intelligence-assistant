@@ -12,8 +12,7 @@ from __future__ import annotations
 import re
 
 # Labels whose entities are proper names; materials and technologies are written in lowercase.
-NAMED = ("person", "role", "organization", "location", "standard", "certification", "initiative",
-         "product")  # fmt: skip
+NAMED = ("person", "role", "organization", "location", "standard", "product")
 FUNCTION_WORDS = {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with",
                   "&"}  # fmt: skip
 GENERIC_TAIL = ("program", "programme", "region", "campus", "standards")

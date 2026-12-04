@@ -13,10 +13,10 @@ ELEMENTS = [
     {"element_id": "#/tables/0", "page": 5, "type": "table", "text": "| RBA |"},
 ]
 MENTIONS = [
-    Mention("#/texts/1", 14, 43, "Responsible Business Alliance", "initiative"),
-    Mention("#/texts/1", 45, 48, "RBA", "initiative"),
-    Mention("#/texts/1", 63, 66, "RBA", "initiative"),
-    Mention("#/texts/2", 2, 5, "RBA", "initiative"),
+    Mention("#/texts/1", 14, 43, "Responsible Business Alliance", "organization"),
+    Mention("#/texts/1", 45, 48, "RBA", "organization"),
+    Mention("#/texts/1", 63, 66, "RBA", "organization"),
+    Mention("#/texts/2", 2, 5, "RBA", "organization"),
     Mention("#/texts/2", 10, 13, "GRI", "standard"),
 ]
 
@@ -24,7 +24,7 @@ MENTIONS = [
 def test_an_abbreviation_in_brackets_joins_its_full_name() -> None:
     found = stage.group("nvidia_fy2025_sr", MENTIONS, ELEMENTS)
     assert [(e.label, e.name, e.aliases, e.pages) for e in found] == [
-        ("initiative", "Responsible Business Alliance", ["RBA"], [3, 5]),
+        ("organization", "Responsible Business Alliance", ["RBA"], [3, 5]),
         ("standard", "GRI", [], [5]),
     ]
     assert len(found[0].mentions) == 4 and found[0].mentions[3]["page"] == 5

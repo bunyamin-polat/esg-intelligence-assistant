@@ -29,8 +29,6 @@ Label = Literal[
     "organization",
     "location",
     "standard",
-    "certification",
-    "initiative",
     "product",
     "material",
     "technology",
