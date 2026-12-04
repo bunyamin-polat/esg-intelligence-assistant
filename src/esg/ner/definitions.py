@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -64,7 +65,8 @@ class Article:
     @property
     def url(self) -> str:
         title = self.title.replace(" ", "_")
-        return "https://en.wikipedia.org/wiki/" + urllib.parse.quote(title, safe="()_,:'!/")
+        # brackets encoded: a link in Markdown ends at the first ")"
+        return "https://en.wikipedia.org/wiki/" + urllib.parse.quote(title, safe="_,:'!/")
 
 
 @dataclass(frozen=True)
@@ -165,9 +167,10 @@ def article(page: dict) -> Article | None:
 
 
 def names_match(names: Sequence[str], found: Article) -> bool:
-    """The entity's name, or one of its other names, occurs in the title or first sentence."""
-    text = f"{found.title} {found.sentence}".casefold()
-    return any(n.casefold() in text for n in names if n)
+    """The entity's name, or one of its other names, occurs as a whole word in the title or
+    first sentence, case ignored: "RMI" does not match "permit"."""
+    text = f"{found.title} {found.sentence}"
+    return any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.IGNORECASE) for n in names if n)
 
 
 # --- the model's two steps ---------------------------------------------------------------------

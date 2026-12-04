@@ -93,7 +93,7 @@ def test_a_disambiguation_page_leads_to_a_search_with_a_hint() -> None:
     finally:
         del PAGES["Ceres"]
     assert calls[1]["gsrsearch"] == "Ceres organization"
-    assert found.url.endswith("Ceres_(organization)")
+    assert found.url.endswith("Ceres_%28organization%29")
 
 
 def test_a_chosen_article_without_the_name_is_refused() -> None:
@@ -120,6 +120,8 @@ def test_cached_entities_are_not_looked_up_again() -> None:
 def test_a_name_must_occur_in_the_title_or_first_sentence() -> None:
     article = d.Article("Asia-Pacific", "region", "The Asia-Pacific (APAC) is a region.", False)
     assert d.names_match(["APAC"], article) and not d.names_match(["EMEA"], article)
+    permit = d.Article("Building permit", "", "A building permit is a permission.", False)
+    assert not d.names_match(["RMI"], permit)  # not inside another word
 
 
 def test_a_search_without_results_falls_back_to_the_report() -> None:
