@@ -17,8 +17,12 @@ For each entity, a fixed sequence of steps, not an agent:
 
 No person checks the definitions. A reader gets the source link, and the checks above are what
 stands behind a Wikipedia sentence; the evaluation reports how often each source was used.
-Results are cached by label and name, with the date they were looked up, so a report run again
-asks Wikipedia and the model only about new entities.
+Results are cached with the date they were looked up (data/processed/entities/definitions.json,
+shared by every report), so a report, an upload included, asks Wikipedia and the model only about
+entities no report has named before. The cache is keyed by label and name with case ignored, and
+an entity's other names (an abbreviation) point to its record, so "RBA" finds the definition
+looked up for "Responsible Business Alliance (RBA)". An entity nothing defined is tried again
+after `retry_none_after_days`, in case Wikipedia has an article by then.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -279,12 +283,37 @@ class Definer:
         pages = [page for page, _ in entity.passages[:3]]
         return answer.sentence.strip(), answer.page if answer.page in pages else pages[0]
 
+    def stale(self, record: dict) -> bool:
+        """A record that found no definition and is old enough to try again."""
+        days = settings().get("retry_none_after_days")
+        if record["source"] != "none" or days is None:
+            return False
+        age = date.fromisoformat(self.today) - date.fromisoformat(record["looked_up"])
+        return age.days >= days
+
+    def record_key(self, entity: Entity, cache: dict[str, dict]) -> str | None:
+        """The key of the usable record for the entity's name or one of its other names."""
+        for name in (entity.name, *entity.aliases):
+            target = target_key(cache, key(entity.label, name))
+            if target is not None and not self.stale(cache[target]):
+                return target
+        return None
+
+    def link(self, entity: Entity, target: str, cache: dict[str, dict]) -> None:
+        """Point the entity's other names to its record, where they have none of their own."""
+        for name in (entity.name, *entity.aliases):
+            k = key(entity.label, name)
+            own = target_key(cache, k)
+            if k != target and (own is None or self.stale(cache[own])):
+                cache[k] = {"alias_of": target}
+
     def define(self, entities: Sequence[Entity], cache: dict[str, dict]) -> list[Definition]:
         """Definitions for the entities, from the cache where it has them; adds the new ones."""
-        todo = [e for e in entities if key(e.label, e.name) not in cache]
-        names = [n for e in todo for n in (e.name, *e.aliases)]
+        todo = {key(e.label, e.name): e for e in entities if self.record_key(e, cache) is None}
+        self.stats["cached"] += len(entities) - len(todo)
+        names = [n for e in todo.values() for n in (e.name, *e.aliases)]
         exact = self.wikipedia.articles(names) if names else {}
-        for entity in todo:
+        for main, entity in todo.items():
             chosen = self.from_wikipedia(entity, self.candidates(entity, exact))
             if chosen is not None:
                 found = Definition(entity.label, entity.name, chosen.sentence, "wikipedia",
@@ -294,16 +323,36 @@ class Definer:
                 source, doc_id = ("report", entity.doc_id) if sentence else ("none", "")
                 found = Definition(entity.label, entity.name, sentence, source, "", doc_id, page,
                                    self.today)  # fmt: skip
-            cache[key(entity.label, entity.name)] = asdict(found)
-        return [Definition(**cache[key(e.label, e.name)]) for e in entities]
+            cache[main] = asdict(found)
+        out = []
+        for e in entities:
+            target = self.record_key(e, cache)
+            self.link(e, target, cache)
+            out.append(replace(Definition(**cache[target]), name=e.name))
+        return out
 
 
 def key(label: str, name: str) -> str:
-    return f"{label}\t{name}"
+    return f"{label}\t{name.casefold()}"
+
+
+def target_key(cache: dict[str, dict], cache_key: str) -> str | None:
+    """The key of the record under `cache_key`, following other names' pointers, or None."""
+    seen = set()
+    while cache_key in cache and "alias_of" in cache[cache_key] and cache_key not in seen:
+        seen.add(cache_key)
+        cache_key = cache[cache_key]["alias_of"]
+    record = cache.get(cache_key)
+    return cache_key if record is not None and "alias_of" not in record else None
 
 
 def read_cache(path: Path) -> dict[str, dict]:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    """The cache, with its keys in the current form (a cache written before case was ignored
+    still reads)."""
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return {key(*k.split("\t", 1)): v for k, v in raw.items()}
 
 
 def write_cache(path: Path, cache: dict[str, dict]) -> None:

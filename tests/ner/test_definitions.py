@@ -68,7 +68,10 @@ def test_an_article_the_model_picks_gives_its_first_sentence_and_link() -> None:
     assert found.source == "wikipedia" and found.description.startswith("The Global Reporting")
     assert found.url == "https://en.wikipedia.org/wiki/Global_Reporting_Initiative"
     assert len(calls) == 1  # one lookup for both names; no search, the full name has an article
-    assert cache["standard\tGRI"]["looked_up"] == "2026-12-03"
+    assert cache[d.key("standard", "GRI")]["looked_up"] == "2026-12-03"
+    assert cache[d.key("standard", "Global Reporting Initiative")] == {
+        "alias_of": d.key("standard", "GRI")
+    }
 
 
 def test_a_broader_topic_is_refused_and_the_report_describes_the_entity() -> None:
@@ -110,7 +113,7 @@ def test_a_chosen_article_without_the_name_is_refused() -> None:
 
 def test_cached_entities_are_not_looked_up_again() -> None:
     calls: list = []
-    cache = {"standard\tGRI": {"label": "standard", "name": "GRI", "description": "x",
+    cache = {d.key("standard", "gri"): {"label": "standard", "name": "GRI", "description": "x",
              "source": "wikipedia", "url": "u", "doc_id": "", "page": None,
              "looked_up": "2026-12-01"}}  # fmt: skip
     [found] = definer([], calls).define([entity("GRI", "standard")], cache)
@@ -149,3 +152,53 @@ def test_a_dropped_connection_is_retried(monkeypatch) -> None:
     monkeypatch.setattr(d.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(d.time, "sleep", lambda seconds: None)
     assert d.Wikipedia(min_interval=0).http_get("https://example.org") == {"ok": 1}
+
+
+RECORD = {
+    "label": "initiative",
+    "name": "Responsible Business Alliance",
+    "description": "x",
+    "source": "wikipedia",
+    "url": "u",
+    "doc_id": "",
+    "page": None,
+    "looked_up": "2026-12-01",
+}
+
+
+def test_an_abbreviation_finds_the_record_of_its_full_name() -> None:
+    calls: list = []
+    full = entity("Responsible Business Alliance", "initiative", aliases=("RBA",))
+    cache = {d.key("initiative", "Responsible Business Alliance"): RECORD}
+    run = definer([], calls)
+    run.define([full], cache)  # links "RBA" to the record
+    [found] = run.define([entity("rba", "initiative")], cache)  # case ignored too
+    assert (found.name, found.description, calls) == ("rba", "x", [])
+    assert run.stats["cached"] == 2
+
+
+def test_an_entity_nothing_defined_is_tried_again_after_a_while(tmp_path) -> None:
+    none = RECORD | {"description": "", "source": "none", "url": ""}
+    old = {d.key("initiative", "Responsible Business Alliance"): none | {"looked_up": "2026-10-01"}}
+    recent = {
+        d.key("initiative", "Responsible Business Alliance"): none | {"looked_up": "2026-11-30"}
+    }
+    pledge = entity("Responsible Business Alliance", "initiative")
+    calls: list = []
+    definer([], calls).define([pledge], recent)
+    assert calls == []  # 3 days old: kept
+    answers = [d.Described(found=True, sentence="The RBA is ...", page=72)]
+    [found] = definer(answers, calls).define([pledge], old)
+    assert calls and found.source == "report"  # 63 days old: looked up again
+
+
+def test_a_cache_written_with_case_reads_back(tmp_path) -> None:
+    path = tmp_path / "definitions.json"
+    path.write_text('{"standard\\tGRI": {"source": "none"}}')
+    assert d.read_cache(path) == {d.key("standard", "gri"): {"source": "none"}}
+
+
+def test_pointers_are_followed_to_the_record_and_loops_end() -> None:
+    cache = {"a": {"alias_of": "b"}, "b": {"alias_of": "c"}, "c": {"source": "none"},
+             "x": {"alias_of": "y"}, "y": {"alias_of": "x"}}  # fmt: skip
+    assert d.target_key(cache, "a") == "c" and d.target_key(cache, "x") is None

@@ -23,3 +23,4 @@ definitions:
   choose_prompt: definition_choose_v1.md  # picks the Wikipedia article about the entity, or none
   report_prompt: definition_report_v1.md  # one sentence from the report when Wikipedia has none
   search_results: 3  # Wikipedia search results the model reads when no article has the name
+  retry_none_after_days: 30  # an entity nothing defined is looked up again after this
