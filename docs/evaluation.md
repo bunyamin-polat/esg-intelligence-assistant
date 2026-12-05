@@ -257,6 +257,8 @@ The pages hold 267 headings, paragraphs, list items, captions and footnotes, wit
 | technology, material | 3 each |
 | person, role | 1 each |
 
+E10 later merged initiative into organization (162 mentions) and certification into standard (49).
+
 ### Metrics
 
 - **Exact match:** a predicted mention with the same span and label as a gold mention.
@@ -320,8 +322,65 @@ Three changes came from the E7 errors:
 
 **Chosen:** prompt v2, read a page at a time, names cleaned (`configs/ner.yaml`). It has the best F1 and the best precision, and needs the fewest calls. The changes were found from errors on this same set, so these scores are optimistic for reports the set does not cover.
 
+### E9: fixed questions instead of every page
+
+Reading every page has a cost per report, so a second design was tried. The report is asked 13 fixed questions (`configs/profile.yaml`), such as "Which reporting standards does the report follow?" or "Which suppliers does the report name?". For each question, the hybrid retriever gives the model its passages (2,500 words), and the model lists the entities in them that answer it (`prompts/profile_v1.md`). Two of the questions, and the wider label lists of some, came from a second-opinion review of the draft against the gold pages, so these scores are somewhat optimistic for the questions.
+
+Both designs were scored on the same gold entities: a label and a name, case ignored, found anywhere in the report. Precision was counted on the gold pages only. Speed was measured on the whole pilot report, in the same session, with both designs reading it: scaling the time up from the gold pages would have favoured the questions, because those pages were chosen for their many entities. Rule, fixed before the run: the questions replace reading every page if their F1 on the key labels (standard, certification, initiative, organization) is at most 0.05 below and they are at least 5 times faster.
+
+| Design | Precision | Recall | F1 | Key labels P / R / F1 | Pilot report |
+| --- | --- | --- | --- | --- | --- |
+| **Every page (E8)** | **0.808** | **0.800** | **0.804** | **0.821 / 0.850 / 0.835** | 8.3 min |
+| Fixed questions | 0.789 | 0.595 | 0.679 | 0.820 / 0.636 / 0.716 | 8.0 min |
+
+- **The questions miss a third of the key entities and are no faster,** so reading every page stays.
+- **Retrieval is not what loses them.** 90 % of the gold entities appear in some passage the questions retrieve; Apple's partner page is the exception (53 %), where a partner's name is a heading of its own. The model drops them because a name has to answer the question asked: a country named in a passage about partners is no answer to "Which organizations does the company partner with?".
+- **The questions read more, not less.** Thirteen questions read about 31,000 words per report, whatever its size; the pilot report has 12,900.
+- **Earlier time estimates were too high.** E8 read the whole pilot report in 8.3 minutes on mains power. An estimate scaled up from the gold pages had put it at about 16 minutes. On battery the model wrote 23 instead of 32 tokens a second.
+
+### Definitions (removed)
+
+Each entity was first meant to get a one-sentence definition. A fixed sequence of steps produced it: a Wikipedia lookup, then the LLM choosing the article about this very entity, a check by code, and the article's first sentence with its link; otherwise one sentence from the report. On the 189 gold entities:
+
+| Source | Entities |
+| --- | --- |
+| Wikipedia | 63 (33 %) |
+| The report | 56 (30 %) |
+| None | 70 (37 %) |
+
+The articles chosen were right on a check by the developer, not by a domain expert. Most entities without a definition were small trade associations the report only lists. The step was removed for three reasons:
+- **It was the slowest part of a new report:** about 15 to 20 seconds for each entity no report had named before.
+- **It needed the network.** Wikipedia limits clients that send no contact details.
+- **Its text was checked by no one.** Two faults were found: a first sentence cut at "Co., Ltd.", and "ISO 27001" refused because Wikipedia files it as "ISO/IEC 27001".
+
+### E10: merging labels that were confused
+
+Most of what E8 still got wrong was a label, not an entity. With labels ignored, entity F1 was 0.885. The confusions sat in two pairs:
+- **initiative and organization:** the model called the Responsible Business Alliance, SBTi and RMI organizations, where the gold set has initiatives;
+- **standard and certification:** the model called ISO 27001 a certification, where the gold set has it as a standard.
+
+The two pairs were merged, leaving eight labels:
+- `organization` now also covers the alliances, coalitions, pledges and programmes that companies join;
+- `standard` also covers certifications and labels.
+
+The gold files were relabelled by these two mappings alone (`eval/ner/GUIDELINES.md`), and the prompt lost its rules for telling the pairs apart (`prompts/ner_llm_v3.md`).
+
+| Configuration (mentions) | Exact P | Exact R | Exact F1 | Overlap F1 |
+| --- | --- | --- | --- | --- |
+| Dictionary and patterns (baseline), eight labels | 0.795 | 0.361 | 0.496 | 0.542 |
+| E8, ten labels | 0.790 | 0.770 | 0.780 | 0.821 |
+| E8's predictions rescored with eight labels | 0.851 | 0.829 | 0.840 | 0.881 |
+| **Prompt v3, eight labels, a page at a time** | **0.856** | **0.862** | **0.859** | **0.896** |
+
+Overlap F1 per label: organization 0.93, product 0.97, standard 0.86, location 0.76.
+
+- **Precision passes 0.80 for the first time,** the bar set before E7.
+- **The cost is detail.** The entity table no longer tells a membership from a partner, or a certificate held from a standard followed. The app groups the entities by kind instead.
+
+**Chosen:** prompt v3, eight labels, a page at a time, names cleaned.
+
 ### Limitations
 
-- **The set is small,** and five labels have fewer than 10 mentions, so they are not scored on their own.
+- **The set is small,** and four labels (person, role, material, technology) have fewer than 10 mentions, so they are not scored on their own.
 - **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
-- **E8 was tuned on the same set it is scored on;** there is no held-out NER set.
+- **E8 and E10 were tuned on the same set they are scored on;** there is no held-out NER set.
