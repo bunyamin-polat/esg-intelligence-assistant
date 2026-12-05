@@ -28,7 +28,7 @@ flowchart TB
         KPIA["KPI Extraction<br/>LLM node · agent only if needed"]
         VAL{"KPI Validation<br/>units · totals · YoY range"}
         HR["Human Review<br/>Streamlit data editor"]
-        NER["Entity Extraction<br/>GLiNER / GLiNER2 + regex"]
+        NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
         SUM["Summarizer<br/>map-reduce over sections"]
         CHK["Chunking + Embeddings<br/>Sentence Transformers"]
     end
@@ -111,8 +111,8 @@ flowchart TB
     classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
 
     class L1,PDF,UP,DOC,FIL,META,VAL,Q,MT,CV,CH,P1,P2,P3,EV,MLF,CI,AF cCode
-    class L2,NER,CHK,RET cModel
-    class L3,KPIA,SUM,RT,GEN,SL,JD cLLM
+    class L2,CHK,RET cModel
+    class L3,KPIA,NER,SUM,RT,GEN,SL,JD cLLM
     class L4,QAA cAgent
     class L5,HR cHuman
     class L6,DB,VDB,GT cStore

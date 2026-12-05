@@ -235,3 +235,152 @@ No output failed to parse (0 of 120).
 - **The set is small:** 20 questions on one report.
 - **Correctness on running text is key-fact coverage,** not a full judgement of the answer. Faithfulness of claims and answer relevancy need an LLM judge and come with the query graph.
 - **The model never filled the value field** (0 of 7 numeric questions in every run), so numeric answers were scored by their key facts in the text. A prompt that gets the value filled is part of the answer-quality experiment in the query graph.
+
+## Entity extraction
+
+### Gold set
+
+`eval/ner/<doc_id>.yaml` holds the entities on 12 pages of the five FY2025 reports: eight pages of the pilot report and one of each other report. The rules are in `eval/ner/GUIDELINES.md`.
+- **Only relevant entities count.** An entity is annotated when the report says something about it that bears on the company's ESG conduct, such as a partner, a standard it follows, a certified site or a sourced material.
+- **Names that do not count are left in on purpose.** Legal boilerplate (the pilot's page 40 names the SEC and Delaware law), event names and the company's internal units stay in the scored text, so an extractor that picks them up loses precision.
+
+The pages hold 267 headings, paragraphs, list items, captions and footnotes, with 269 mentions, all checked by hand:
+
+| Label | Mentions |
+| --- | --- |
+| initiative | 112 |
+| organization | 50 |
+| standard | 43 |
+| location | 35 |
+| product | 15 |
+| certification | 6 |
+| technology, material | 3 each |
+| person, role | 1 each |
+
+E10 later merged initiative into organization (162 mentions) and certification into standard (49).
+
+### Metrics
+
+- **Exact match:** a predicted mention with the same span and label as a gold mention.
+- **Overlap match:** the same label and overlapping text, each gold mention matched once. It shows boundary disagreements apart from wrong entities.
+- **Micro precision, recall and F1** over all mentions. Per-label F1 is reported only for labels with at least 10 gold mentions.
+
+Generative extractors return names, not positions. A name is kept only where it occurs in the element as written, so an extractor cannot add an entity the text does not contain; the names dropped this way are counted (`ungrounded`). Runs are logged to MLflow (experiment `ner`); `python -m esg.eval.ner` scores the extractors.
+
+### E7: extractor
+
+The decision rule was fixed before the runs: micro-F1 on exact matches, precision at least 0.80, and the faster candidate when F1 differs by 0.03 or less.
+
+| Extractor | Exact P | Exact R | Exact F1 | Overlap F1 | Seconds per element |
+| --- | --- | --- | --- | --- | --- |
+| dictionary and patterns (baseline) | 0.730 | 0.331 | 0.455 | 0.486 | 0.00 |
+| GLiNER 2.5 base (`fastino/gliner2.5-base-v1`) | 0.175 | 0.461 | 0.254 | 0.301 | 0.27 |
+| GLiNER-Relex large (`knowledgator/gliner-relex-large-v1.0`) | 0.217 | 0.524 | 0.307 | 0.383 | 0.31 |
+| NuExtract3 (Ollama, Q4) | 0.244 | 0.446 | 0.316 | 0.374 | 1.64 |
+| **LLM `qwen3.8:27b`** (`prompts/ner_llm_v1.md`) | **0.636** | **0.662** | **0.648** | **0.736** | 2.42 |
+
+Overlap F1 per label for the LLM: location 0.92, standard 0.77, initiative 0.74, organization 0.68, product 0.64.
+
+- **The zero-shot models find names but cannot tell relevant ones from the rest.** GLiNER and NuExtract3 recall 0.45 to 0.52 of the mentions, against the LLM's 0.66, but fewer than one in four of their predictions is right.
+- **The LLM follows the relevance rules.** It extracted nothing from the legal paragraphs, gave no entity a wrong label and invented none (0 ungrounded).
+- **Its misses are mostly boundaries and borderline names:** a leading "The" or a trailing "program", an abbreviation in brackets taken with the name, event names, generic technology terms, and the company's own units.
+- **No candidate reached precision 0.80,** so the LLM is kept and its prompt is the next experiment (E8).
+
+The candidates also extracted relations between entities (such as "member of" or "reports under"). They were dropped from the scope after this run: the app shows a table of entities with a short description of each, which needs no relations, and the best relation F1 was 0.418.
+
+### E8: prompt, name cleaning and reading unit
+
+Three changes came from the E7 errors:
+- **Name cleaning in code** (`esg.ner.names`):
+  - a name with its abbreviation in brackets becomes two names;
+  - a leading "the" is cut, and so is a trailing lowercase "program", "campus", "region" or "standards";
+  - for the labels that name things, a "name" with more lowercase words than capitalized ones is dropped as a description.
+- **Prompt v2** (`prompts/ner_llm_v2.md`):
+  - leaves out events, the company's own units and generic terms;
+  - says how to tell an initiative from an organization and a standard from a certification;
+  - narrows technology.
+- **Reading unit:** one element at a time, as in E7, or one page at a time. A page's elements are joined into one passage, and the names found are located in each of its elements.
+
+| Configuration | Exact P | Exact R | Exact F1 | Overlap F1 | Model calls |
+| --- | --- | --- | --- | --- | --- |
+| E7: prompt v1, element | 0.636 | 0.662 | 0.648 | 0.736 | 267 |
+| prompt v1, element, names cleaned (E7's predictions rescored) | 0.696 | 0.740 | 0.717 | 0.764 | 267 |
+| prompt v2, element, names cleaned | 0.730 | 0.662 | 0.694 | 0.749 | 267 |
+| **prompt v2, page, names cleaned** | **0.790** | **0.770** | **0.780** | **0.821** | **12** |
+
+- **Cleaning names is worth 0.07 F1** on the same predictions. It turns boundary misses ("Corporate Eco Forum (CEF)", "Wellness4All program") into matches and drops descriptions that were extracted as names.
+- **Prompt v2 alone trades recall for precision** when it reads one element at a time.
+- **Reading a page gains the most.** A page gives context that a single element lacks. For example, on Apple's partner page a partner's name is a heading and "MEMBER" is a separate element.
+- **Reading a page is also faster.** It needs 22 times fewer calls and ran 6 times faster per element than element reading in the same session (1.07 s against 6.82 s). Times on the same machine varied between days: E7 took 2.42 s per element. So only times from the same session are compared.
+- **Prompt v1 was not rerun.** Run again without the relation fields in its output schema, prompt v1 scored lower than in E7 (exact F1 0.605), because it still asked for relations the schema no longer held. The effect of cleaning was therefore measured on E7's own predictions.
+- **No configuration reached precision 0.80.** Most of what remains is where the guidelines leave room:
+  - the model calls the Responsible Business Alliance and SBTi organizations where the gold set has initiatives;
+  - it calls ISO 27001 a certification where the text follows it as a standard;
+  - it splits "Tokyo, Japan" into two places.
+
+  Tuning the prompt to these cases would fit it to this gold set, so tuning stopped here.
+
+**Chosen:** prompt v2, read a page at a time, names cleaned (`configs/ner.yaml`). It has the best F1 and the best precision, and needs the fewest calls. The changes were found from errors on this same set, so these scores are optimistic for reports the set does not cover.
+
+### E9: fixed questions instead of every page
+
+Reading every page has a cost per report, so a second design was tried. The report is asked 13 fixed questions (`configs/profile.yaml`), such as "Which reporting standards does the report follow?" or "Which suppliers does the report name?". For each question, the hybrid retriever gives the model its passages (2,500 words), and the model lists the entities in them that answer it (`prompts/profile_v1.md`). Two of the questions, and the wider label lists of some, came from a second-opinion review of the draft against the gold pages, so these scores are somewhat optimistic for the questions.
+
+Both designs were scored on the same gold entities: a label and a name, case ignored, found anywhere in the report. Precision was counted on the gold pages only. Speed was measured on the whole pilot report, in the same session, with both designs reading it: scaling the time up from the gold pages would have favoured the questions, because those pages were chosen for their many entities. Rule, fixed before the run: the questions replace reading every page if their F1 on the key labels (standard, certification, initiative, organization) is at most 0.05 below and they are at least 5 times faster.
+
+| Design | Precision | Recall | F1 | Key labels P / R / F1 | Pilot report |
+| --- | --- | --- | --- | --- | --- |
+| **Every page (E8)** | **0.808** | **0.800** | **0.804** | **0.821 / 0.850 / 0.835** | 8.3 min |
+| Fixed questions | 0.789 | 0.595 | 0.679 | 0.820 / 0.636 / 0.716 | 8.0 min |
+
+- **The questions miss a third of the key entities and are no faster,** so reading every page stays.
+- **Retrieval is not what loses them.** 90 % of the gold entities appear in some passage the questions retrieve; Apple's partner page is the exception (53 %), where a partner's name is a heading of its own. The model drops them because a name has to answer the question asked: a country named in a passage about partners is no answer to "Which organizations does the company partner with?".
+- **The questions read more, not less.** Thirteen questions read about 31,000 words per report, whatever its size; the pilot report has 12,900.
+- **Earlier time estimates were too high.** E8 read the whole pilot report in 8.3 minutes on mains power. An estimate scaled up from the gold pages had put it at about 16 minutes. On battery the model wrote 23 instead of 32 tokens a second.
+
+### Definitions (removed)
+
+Each entity was first meant to get a one-sentence definition. A fixed sequence of steps produced it: a Wikipedia lookup, then the LLM choosing the article about this very entity, a check by code, and the article's first sentence with its link; otherwise one sentence from the report. On the 189 gold entities:
+
+| Source | Entities |
+| --- | --- |
+| Wikipedia | 63 (33 %) |
+| The report | 56 (30 %) |
+| None | 70 (37 %) |
+
+The articles chosen were right on a check by the developer, not by a domain expert. Most entities without a definition were small trade associations the report only lists. The step was removed for three reasons:
+- **It was the slowest part of a new report:** about 15 to 20 seconds for each entity no report had named before.
+- **It needed the network.** Wikipedia limits clients that send no contact details.
+- **Its text was checked by no one.** Two faults were found: a first sentence cut at "Co., Ltd.", and "ISO 27001" refused because Wikipedia files it as "ISO/IEC 27001".
+
+### E10: merging labels that were confused
+
+Most of what E8 still got wrong was a label, not an entity. With labels ignored, entity F1 was 0.885. The confusions sat in two pairs:
+- **initiative and organization:** the model called the Responsible Business Alliance, SBTi and RMI organizations, where the gold set has initiatives;
+- **standard and certification:** the model called ISO 27001 a certification, where the gold set has it as a standard.
+
+The two pairs were merged, leaving eight labels:
+- `organization` now also covers the alliances, coalitions, pledges and programmes that companies join;
+- `standard` also covers certifications and labels.
+
+The gold files were relabelled by these two mappings alone (`eval/ner/GUIDELINES.md`), and the prompt lost its rules for telling the pairs apart (`prompts/ner_llm_v3.md`).
+
+| Configuration (mentions) | Exact P | Exact R | Exact F1 | Overlap F1 |
+| --- | --- | --- | --- | --- |
+| Dictionary and patterns (baseline), eight labels | 0.795 | 0.361 | 0.496 | 0.542 |
+| E8, ten labels | 0.790 | 0.770 | 0.780 | 0.821 |
+| E8's predictions rescored with eight labels | 0.851 | 0.829 | 0.840 | 0.881 |
+| **Prompt v3, eight labels, a page at a time** | **0.856** | **0.862** | **0.859** | **0.896** |
+
+Overlap F1 per label: organization 0.93, product 0.97, standard 0.86, location 0.76.
+
+- **Precision passes 0.80 for the first time,** the bar set before E7.
+- **The cost is detail.** The entity table no longer tells a membership from a partner, or a certificate held from a standard followed. The app groups the entities by kind instead.
+
+**Chosen:** prompt v3, eight labels, a page at a time, names cleaned.
+
+### Limitations
+
+- **The set is small,** and four labels (person, role, material, technology) have fewer than 10 mentions, so they are not scored on their own.
+- **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
+- **E8 and E10 were tuned on the same set they are scored on;** there is no held-out NER set.

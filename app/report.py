@@ -1,8 +1,12 @@
-"""Report view: a report's KPIs under its PDF page; select a KPI to see its source cell.
+"""Report view: a report's KPIs and named entities under its PDF page.
 
 Run with `make app` (http://localhost:8502). Numbers come from the SQLite database that
-`make pipeline` builds (data/db/esg.db), never from an LLM. Select a row of the KPI table: the
-page opens with the KPI's table cell framed in red and the page's other KPI cells tinted.
+`make pipeline` builds (data/db/esg.db), never from an LLM.
+- KPIs: select a row of the KPI table; the page opens with the KPI's table cell framed in red
+  and the page's other KPI cells tinted.
+- Entities: grouped like the questions a reader asks (standards and certifications,
+  organizations and initiatives, people, places, products); select one, and every occurrence of
+  its name on the page is framed.
 """
 
 import os
@@ -12,7 +16,7 @@ import streamlit as st
 
 from esg import paths, viewer
 from esg.ingestion.manifest import load_manifest
-from esg.storage.queries import observations, reports_with_kpis
+from esg.storage.queries import entities, observations, reports_with_kpis
 
 DB = Path(os.environ.get("ESG_DB", paths.DB))
 SCALE = 1.6
@@ -78,72 +82,148 @@ with st.sidebar:
         "covers several metrics."
     )
 
-shown = [
-    r
-    for r in rows
-    if r["topic"] in chosen_topics
-    and r["fiscal_year"] in chosen_years
-    and (r["warnings"] or not only_flagged)
-    and (r["role"] == "kpi" or show_checks)
-]
-key = f"kpis-{doc_id}-{len(shown)}"
-index = selected_row(key)
-selected = shown[index] if index is not None and index < len(shown) else (shown or [None])[0]
+kpi_tab, entity_tab = st.tabs(["KPIs", "Entities"])
+with kpi_tab:
+    shown = [
+        r
+        for r in rows
+        if r["topic"] in chosen_topics
+        and r["fiscal_year"] in chosen_years
+        and (r["warnings"] or not only_flagged)
+        and (r["role"] == "kpi" or show_checks)
+    ]
+    key = f"kpis-{doc_id}-{len(shown)}"
+    index = selected_row(key)
+    selected = shown[index] if index is not None and index < len(shown) else (shown or [None])[0]
 
-top_left, top_right = st.columns([3, 2])
-with top_left:
-    pdf_path = pdf_paths().get(doc_id)
-    if selected is None:
-        st.info("No KPI matches the filters.")
-    elif not pdf_path or not Path(pdf_path).exists():
-        st.warning(f"The PDF of {doc_id} is not on disk: run `make pipeline`.")
+    top_left, top_right = st.columns([3, 2])
+    with top_left:
+        pdf_path = pdf_paths().get(doc_id)
+        if selected is None:
+            st.info("No KPI matches the filters.")
+        elif not pdf_path or not Path(pdf_path).exists():
+            st.warning(f"The PDF of {doc_id} is not on disk: run `make pipeline`.")
+        else:
+            page = selected["page"]
+            boxes = [
+                viewer.Box(r["bbox"], "table", selected=r["id"] == selected["id"])
+                for r in rows
+                if r["page"] == page and r["bbox"]
+            ]
+            image = viewer.draw_highlights(page_image(pdf_path, page), boxes, SCALE)
+            st.image(image, caption=f"Page {page}", width="stretch")
+    with top_right:
+        if selected is not None:
+            st.subheader(selected["metric_name"])
+            value = f"{number(selected['value'])} {selected['unit'] or ''}"
+            st.markdown(f"**{value}** · {selected['fiscal_year']}")
+            if selected["value_std"] is not None and selected["unit"] != selected["unit_std"]:
+                st.caption(f"= {number(selected['value_std'])} {selected['unit_std']}")
+            st.markdown(
+                f"Source: page {selected['page']}, row “{selected['label']}”, "
+                f"cell “{selected['cell_text']}”"
+            )
+            if selected["footnote"]:
+                st.caption(
+                    f"The cell carries footnote marker {selected['footnote']}: see the page."
+                )
+            if selected["role"] == "check":
+                st.caption("A check value: read only to validate the KPIs, not compared.")
+            if selected["boundary"] != "ghg_protocol":
+                st.caption("On the company's own boundary, not the GHG Protocol one.")
+            for text in selected["warnings"]:
+                st.warning(text, icon="⚠️")
+            st.caption(f"As reported in {report['report_title']}.")
+
+    st.dataframe(
+        [
+            {
+                "Metric": r["metric_name"] + (" (check)" if r["role"] == "check" else ""),
+                "Year": r["fiscal_year"],
+                "Value": number(r["value"]),
+                "Unit": r["unit"] or "?",
+                "Page": r["page"],
+                "Warning": "⚠ " + "; ".join(r["warnings"]) if r["warnings"] else "",
+            }
+            for r in shown
+        ],
+        on_select="rerun",
+        selection_mode="single-row",
+        hide_index=True,
+        width="stretch",
+        key=key,
+    )
+    st.caption(f"{len(shown)} of {len(rows)} values · select a row to see its source on the page")
+
+GROUPS = {  # entity groups in display order, each with its labels (configs/ner.yaml)
+    "Standards and certifications": ("standard",),
+    "Organizations and initiatives": ("organization",),
+    "People and roles": ("person", "role"),
+    "Places": ("location",),
+    "Products, materials and technologies": ("product", "material", "technology"),
+}
+GROUP_OF = {label: group for group, labels in GROUPS.items() for label in labels}
+
+with entity_tab:
+    found = entities(DB, doc_id)
+    if not found:
+        st.info("No entities for this report yet: run `make pipeline`.")
     else:
-        page = selected["page"]
-        boxes = [
-            viewer.Box(r["bbox"], "table", selected=r["id"] == selected["id"])
-            for r in rows
-            if r["page"] == page and r["bbox"]
-        ]
-        image = viewer.draw_highlights(page_image(pdf_path, page), boxes, SCALE)
-        st.image(image, caption=f"Page {page}", width="stretch")
-with top_right:
-    if selected is not None:
-        st.subheader(selected["metric_name"])
-        st.markdown(
-            f"**{number(selected['value'])} {selected['unit'] or ''}** · {selected['fiscal_year']}"
+        order = list(GROUPS)
+        found.sort(key=lambda e: (order.index(GROUP_OF[e["label"]]), -e["n_mentions"], e["name"]))
+        counts = {g: sum(GROUP_OF[e["label"]] == g for e in found) for g in GROUPS}
+        options = ["All"] + [g for g in GROUPS if counts[g]]
+        group = st.radio(
+            "Group",
+            options,
+            horizontal=True,
+            format_func=lambda g: f"{g} ({len(found) if g == 'All' else counts[g]})",
+            key=f"group-{doc_id}",
         )
-        if selected["value_std"] is not None and selected["unit"] != selected["unit_std"]:
-            st.caption(f"= {number(selected['value_std'])} {selected['unit_std']}")
-        st.markdown(
-            f"Source: page {selected['page']}, row “{selected['label']}”, "
-            f"cell “{selected['cell_text']}”"
+        listed = [e for e in found if group == "All" or GROUP_OF[e["label"]] == group]
+        entity_key = f"entities-{doc_id}-{len(listed)}"
+        index = selected_row(entity_key)
+        entity = listed[index] if index is not None and index < len(listed) else None
+        entity = entity or (listed or [None])[0]
+        left, right = st.columns([3, 2])
+        with right:
+            if entity is not None:
+                st.subheader(entity["name"])
+                aliases = f" · also “{'”, “'.join(entity['aliases'])}”" if entity["aliases"] else ""
+                st.caption(f"{entity['label']}{aliases} · {entity['n_mentions']} mentions")
+                page = st.selectbox("Page", entity["pages"], key=f"entity-page-{entity['id']}")
+        with left:
+            pdf_path = pdf_paths().get(doc_id)
+            if entity is None:
+                st.info("No entity matches the filters.")
+            elif not pdf_path or not Path(pdf_path).exists():
+                st.warning(f"The PDF of {doc_id} is not on disk: run `make pipeline`.")
+            else:
+                boxes = [
+                    viewer.Box(bbox, "text", selected=True)
+                    for name in {m["text"] for m in entity["mentions"] if m["page"] == page}
+                    for bbox in viewer.find_text(Path(pdf_path), page, name)
+                ]
+                image = viewer.draw_highlights(page_image(pdf_path, page), boxes, SCALE)
+                st.image(image, caption=f"Page {page}", width="stretch")
+        st.dataframe(
+            [
+                {
+                    "Entity": e["name"] + (f" ({', '.join(e['aliases'])})" if e["aliases"] else ""),
+                    "Group": GROUP_OF[e["label"]],
+                    "Label": e["label"],
+                    "Pages": ", ".join(map(str, e["pages"])),
+                    "Mentions": e["n_mentions"],
+                }
+                for e in listed
+            ],
+            on_select="rerun",
+            selection_mode="single-row",
+            hide_index=True,
+            width="stretch",
+            key=entity_key,
         )
-        if selected["footnote"]:
-            st.caption(f"The cell carries footnote marker {selected['footnote']}: see the page.")
-        if selected["role"] == "check":
-            st.caption("A check value: read only to validate the KPIs, not compared.")
-        if selected["boundary"] != "ghg_protocol":
-            st.caption("On the company's own boundary, not the GHG Protocol one.")
-        for text in selected["warnings"]:
-            st.warning(text, icon="⚠️")
-        st.caption(f"As reported in {report['report_title']}.")
-
-st.dataframe(
-    [
-        {
-            "Metric": r["metric_name"] + (" (check)" if r["role"] == "check" else ""),
-            "Year": r["fiscal_year"],
-            "Value": number(r["value"]),
-            "Unit": r["unit"] or "?",
-            "Page": r["page"],
-            "Warning": "⚠ " + "; ".join(r["warnings"]) if r["warnings"] else "",
-        }
-        for r in shown
-    ],
-    on_select="rerun",
-    selection_mode="single-row",
-    hide_index=True,
-    width="stretch",
-    key=key,
-)
-st.caption(f"{len(shown)} of {len(rows)} values · select a row to see its source on the page")
+        st.caption(
+            f"{len(listed)} of {len(found)} entities, found by a language model (precision about"
+            " 0.8 on a hand-checked sample)."
+        )

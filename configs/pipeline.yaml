@@ -15,5 +15,7 @@ stages:
     module: esg.extraction.kpi
   - name: index
     module: esg.indexing.index
+  - name: entities
+    module: esg.ner.entities
   - name: build_db
     module: esg.storage.build_db

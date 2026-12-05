@@ -1,0 +1,60 @@
+# Gold entities for nvidia_fy2025_sr, annotated by eval/ner/GUIDELINES.md.
+#
+# entities   element id -> [[text, label], ...]. The text is written as it stands in the element;
+#            every occurrence of it there is a mention, except inside a longer annotated name.
+# Pages 40 (legal notice) is in the set on purpose: names such as "SEC" or "Delaware General
+# Corporation Law" are not entities under the guidelines, so a model that extracts them loses
+# precision.
+doc_id: nvidia_fy2025_sr
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
+pages: [5, 8, 12, 19, 20, 23, 26, 40]
+
+entities:
+  # page 5: CEO letter
+  "#/texts/92": [[EarthRanger, product], [OroraTech, organization], [Africa, location], [Australia, location]]
+  "#/texts/93": [[Buzz Solutions, organization], [PowerGUARD, product]]
+  "#/texts/96": [[Wildlife Protection Solutions, organization]]
+  "#/texts/98": [[Conservation X Labs, organization], [Wild Me, product], [Sentinel, product]]
+  "#/texts/101": [[NVIDIA Earth-2, product], [Earth-2, product], [DGX Cloud, product], [CorrDiff, product]]
+  "#/texts/102": [[Central Weather Administration of Taiwan, organization], [The Weather Company, organization], [NVIDIA Earth-2, product], [Earth-2, product], [Taiwan, location]]
+  "#/texts/114": [[Jensen Huang, person], [Founder and CEO, role]]
+  # page 8: governance and impact
+  "#/texts/174": [[Global Reporting Initiative, standard], [GRI, standard], [Sustainability Accounting Standards Board, standard], [SASB, standard], [Task Force for Climate-Related Financial Disclosures, standard], [TCFD, standard], [United Nations Sustainable Development Goals, standard], [UN SDG, standard]]
+  "#/texts/191": [[Earth-2, product], [CorrDiff, product]]
+  # page 12: targets, energy and environment
+  "#/texts/325": [[SBTi, organization]]
+  "#/texts/326": [[Science Based Targets initiative, organization], [SBTi, organization]]
+  "#/texts/333": [[GHG Protocol, standard]]
+  "#/texts/335": [[ISO 14001, standard], ["Santa Clara, CA", location], ["Yokneam, Israel", location]]
+  "#/texts/338": [[ISO 50001, standard]]
+  "#/texts/340": [["Santa Clara, CA", location], [Santa Clara, location], ["Hyderabad, India", location], [Hyderabad, location], [LEED Gold, standard], [solar panels, technology]]
+  "#/texts/346": [[Santa Clara, location]]
+  "#/texts/347": [[NVIDIA Foundation, organization]]
+  # page 19: responsible minerals and supply chain
+  "#/texts/485": [[Public Private Alliance, organization], [PPA, organization], [RMI, organization], [Democratic Republic of Congo, location]]
+  "#/texts/486": [[RMI, organization], [EU Conflict Minerals Regulations, standard]]
+  "#/texts/490": [[Asia-Pacific, location], [Taiwan Semiconductor Manufacturing Company Limited, organization], [TSMC, organization], ["Samsung Electronics Co., Ltd.", organization], [Samsung, organization], [SK Hynix Inc., organization], ["Micron Technology, Inc.", organization], ["Hon Hai Precision Industry Co., Ltd.", organization], [Wistron Corporation, organization], [Fabrinet, organization]]
+  "#/texts/493": [[RBA, organization]]
+  "#/texts/494": [[ISO 27001, standard], [ISO 28001, standard], [C-TPAT, standard], [NIST, standard]]
+  # page 20: supplier audits, product footprint, materials
+  "#/texts/504": [[RBA Code of Conduct, standard]]
+  "#/texts/505": [[RBA-Online, product], [RBA Code of Conduct, standard], [Validated Assessment Program, standard], [VAP, standard]]
+  "#/texts/506": [[VAP, standard], [RBA, organization]]
+  "#/texts/507": [[RBA, organization]]
+  "#/texts/508": [[VAP, standard]]
+  "#/texts/510": [[NVIDIA HGX™ H100, product], ["ISO 14067:2018", standard]]
+  "#/texts/513": [[RBA Environmental Survey, standard], [CDP, standard]]
+  "#/texts/515": [[halogenated flame retardants, material], [arsenic, material], [beryllium, material], [Substances of Concern in Products, standard], [International Material Data System, standard]]
+  # page 23: trustworthy AI, standards and frameworks
+  "#/texts/598": [[High-Level Expert group on Artificial Intelligence, standard], [Model Artificial Intelligence Governance Framework, standard], [ML Commons, organization], [IEEE Organizational Governance of Artificial Intelligence Working Group, organization], [National Institute of Standards and Technology (NIST) AI Safety Institute Consortium, organization], [Content Authenticity Initiative, organization], [UK AI Security Institute, organization], [U.S. Voluntary Commitments, organization]]
+  "#/texts/601": [[National Artificial Intelligence Research Resource, organization], [National Science Foundation, organization]]
+  # page 26: human rights memberships
+  "#/texts/669": [[UN Global Compact, organization], [Responsible Labor Initiative, organization], [RLI, organization], [Public-Private Alliance for Responsible Minerals Trade, organization], [PPA, organization], [Responsible Minerals Initiative, organization]]
+  "#/texts/671": [[Responsible Business Alliance, organization], [RBA, organization]]
+  "#/texts/672": [[RBA Code of Conduct, standard], [RBA, organization], [Responsible Labor Initiative, organization], [RLI, organization], [VAP, standard]]
+  "#/texts/673": [[VAP, standard]]
+  # page 40: legal notice; only GRI is an entity here
+  "#/texts/804": [[GRI, standard]]

@@ -36,6 +36,25 @@ def kpi(
     )
 
 
+def entity(label: str, name: str, **fields) -> dict:
+    mention = {"element_id": "#/texts/1", "page": 5, "start": 0, "end": len(name), "text": name}
+    return {
+        "doc_id": "nvidia_fy2025_sr",
+        "label": label,
+        "name": name,
+        "aliases": [],
+        "pages": [5],
+        "mentions": [mention | {"label": label}],
+    } | fields
+
+
+ENTITIES = [
+    entity("person", "Jensen Huang"),
+    entity("organization", "Responsible Business Alliance", aliases=["RBA"], pages=[5, 26]),
+    entity("location", "Yokneam"),
+]
+
+
 @pytest.fixture
 def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     kpi_dir = tmp_path / "kpi"
@@ -52,8 +71,12 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     lines = "".join(json.dumps(asdict(o)) + "\n" for o in found)
     (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
+    entities_dir = tmp_path / "entities"
+    entities_dir.mkdir()
+    lines = "".join(json.dumps(e) + "\n" for e in ENTITIES)
+    (entities_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
     path = tmp_path / "esg.db"
-    build(path, kpi_dir)
+    build(path, kpi_dir, entities_dir)
     monkeypatch.setenv("ESG_DB", str(path))
     return path
 
@@ -68,7 +91,7 @@ def test_without_a_database_the_app_says_how_to_build_it(tmp_path, monkeypatch) 
 def test_shows_the_kpis_and_the_source_of_the_selected_one(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     assert not at.exception
-    [table] = at.dataframe
+    table = at.dataframe[0]  # the KPI tab; the entity table is [1]
     assert list(table.value["Metric"]) == [
         "Scope 1 emissions",
         "Scope 1 emissions",
@@ -92,7 +115,7 @@ def test_check_values_are_hidden_until_asked_for(db: Path) -> None:
 def test_a_value_covering_several_metrics_counts_as_a_warning(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.sidebar.toggle[0].set_value(True).run()  # only values with a warning
-    [table] = at.dataframe
+    table = at.dataframe[0]  # the KPI tab; the entity table is [1]
     assert list(table.value["Metric"]) == ["Scope 3 category 2: Capital goods"]
     assert "Reported together with Scope 3 category 11" in table.value["Warning"][0]
 
@@ -101,3 +124,29 @@ def test_filters_by_year(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.sidebar.multiselect[1].set_value([2024]).run()
     assert list(at.dataframe[0].value["Year"]) == [2024]
+
+
+def test_lists_the_entities_by_group_with_their_pages(db: Path) -> None:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    table = at.dataframe[1].value
+    assert list(table["Entity"]) == [
+        "Responsible Business Alliance (RBA)",
+        "Jensen Huang",
+        "Yokneam",
+    ]  # organizations, then people, then places
+    assert list(table["Group"]) == ["Organizations and initiatives", "People and roles", "Places"]
+    assert list(table["Pages"]) == ["5, 26", "5", "5"]
+
+
+def test_shows_one_group(db: Path) -> None:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    group = next(r for r in at.radio if r.label == "Group")
+    assert group.options == [
+        "All (3)",
+        "Organizations and initiatives (1)",
+        "People and roles (1)",
+        "Places (1)",
+    ]  # groups without entities are left out
+    group.set_value("People and roles").run()
+    assert list(at.dataframe[1].value["Entity"]) == ["Jensen Huang"]

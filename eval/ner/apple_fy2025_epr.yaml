@@ -1,0 +1,34 @@
+# Gold entities for apple_fy2025_epr, annotated by eval/ner/GUIDELINES.md. The
+# format is described in nvidia_fy2025_sr.yaml. On this page a partner's name is a heading and
+# "MEMBER" a separate element.
+doc_id: apple_fy2025_epr
+status: verified
+verified_by: >-
+  Reviewed by hand on 2026-12-03: every paragraph of the listed pages read with its entities and
+  relations highlighted, against these guidelines; the review's corrections are applied.
+pages: [72]
+
+entities:
+  "#/texts/1704": [[America Is All In, organization]]
+  "#/texts/1705": [[United States, location]]
+  "#/texts/1707": [[BSR, organization]]
+  "#/texts/1710": [[Ceres, organization]]
+  "#/texts/1712": [[CERES COMPANY NETWORK, organization]]
+  "#/texts/1713": [[Climate Group, organization]]
+  "#/texts/1715": [[RE100, organization]]
+  "#/texts/1716": [[CN100 Alliance, organization]]
+  "#/texts/1717": [[China, location]]
+  "#/texts/1719": [[Conservation International, organization], [CI, organization]]
+  "#/texts/1722": [[Corporate Eco Forum, organization], [CEF, organization]]
+  "#/texts/1725": [[Exponential Roadmap Initiative, organization], [ERI, organization]]
+  "#/texts/1726": [[UN Climate Change HighLevel Champions, organization], [Race to Zero, organization]]
+  "#/texts/1728": [[MIT Climate & Sustainability Consortium, organization], [MCSC, organization]]
+  "#/texts/1730": [[Natural Climate Solutions Alliance, organization], [NCSA, organization]]
+  "#/texts/1731": [[WBCSD, organization], [WEF, organization]]
+  "#/texts/1733": [[Responsible Business Alliance, organization], [RBA, organization]]
+  "#/texts/1735": [[RESPONSIBLE MINERALS INITIATIVE, organization]]
+  "#/texts/1736": [[SEMI Sustainability and Climate Initiatives, organization]]
+  "#/texts/1739": [[Coalition to Grow Carbon Markets, organization]]
+  "#/texts/1742": [[World Business Council for Sustainable Development, organization], [WBCSD, organization]]
+  "#/texts/1745": [[World Economic Forum, organization], [WEF, organization]]
+  "#/texts/1748": [[World Wildlife Fund, organization], [WWF, organization]]

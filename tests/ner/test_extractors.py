@@ -1,0 +1,97 @@
+"""The extractors' parsing and grounding, and the E7 scoring; no model runs."""
+
+import pytest
+
+from esg.eval.ner import LABELS, NERGold, gold_spans, match_mentions, summary
+from esg.ner import extractors as ex
+
+
+def element(text: str, n: int = 1) -> dict:
+    return {"element_id": f"#/texts/{n}", "page": 1, "type": "text", "text": text}
+
+
+TEXT = "We're full members of the Responsible Business Alliance (RBA) and certified to ISO 14001."
+
+
+def test_the_config_and_the_gold_sets_share_their_labels() -> None:
+    assert tuple(ex.config()["labels"]) == LABELS
+
+
+def test_the_dictionary_finds_known_names_and_iso_standards() -> None:
+    result = ex.DictionaryExtractor().extract("nvidia_fy2025_sr", [element(TEXT)])
+    assert {(m.text, m.label) for m in result.mentions} == {
+        ("Responsible Business Alliance", "organization"),
+        ("RBA", "organization"),
+        ("ISO 14001", "standard"),
+    }
+
+
+def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
+    model = ex.llm_output_model()
+    reply = model(
+        entities=[
+            {"text": "the Responsible Business Alliance", "label": "organization"},
+            {"text": "RBA", "label": "organization"},
+            {"text": "RE100", "label": "organization"},  # not in the text
+        ]
+    )
+    monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: reply)
+    extractor = ex.LLMExtractor(unit="element")
+    assert "NVIDIA" in extractor.build_prompt("nvidia_fy2025_sr", "text")
+    assert "Google" in extractor.build_prompt("alphabet_fy2025_er", "text")
+    result = extractor.extract("nvidia_fy2025_sr", [element(TEXT)])
+    assert [m.text for m in result.mentions] == ["Responsible Business Alliance", "RBA"]
+    assert result.stats["ungrounded"] == 1
+    raw = ex.LLMExtractor(unit="element", normalize=False).extract("x_fy1_y", [element(TEXT)])
+    assert raw.mentions[0].text == "the Responsible Business Alliance"
+    with pytest.raises(ValueError):
+        model(entities=[{"text": "x", "label": "brand"}])
+
+
+def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch) -> None:
+    reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "organization"}])
+    prompts = []
+    monkeypatch.setattr(
+        "esg.extraction.llm.ask", lambda prompt, output, config: prompts.append(prompt) or reply
+    )
+    elements = [element("We joined the RBA.", 1), element("The RBA audits suppliers.", 2)]
+    elements.append(element("RBA again, on page 2.", 3) | {"page": 2})
+    result = ex.LLMExtractor(unit="page").extract("nvidia_fy2025_sr", elements)
+    assert len(prompts) == 2 and "We joined the RBA.\n\nThe RBA audits" in prompts[0]
+    assert [m.element_id for m in result.mentions] == ["#/texts/1", "#/texts/2", "#/texts/3"]
+    with pytest.raises(ValueError):
+        ex.LLMExtractor(unit="section")
+
+
+def test_a_failed_llm_answer_is_counted(monkeypatch) -> None:
+    monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: None)
+    result = ex.LLMExtractor().extract("nvidia_fy2025_sr", [element(TEXT)])
+    assert result.mentions == [] and result.stats["invalid_output"] == 1
+
+
+def test_mentions_score_exact_and_overlap_matches() -> None:
+    g = NERGold.model_validate(
+        {
+            "doc_id": "r",
+            "status": "draft",
+            "pages": [1],
+            "entities": {
+                "#/texts/1": [
+                    ["Responsible Business Alliance", "organization"],
+                    ["RBA", "organization"],
+                ]
+            },
+        }
+    )
+    spans = gold_spans(g, [element(TEXT)])
+    whole = ex.Mention("#/texts/1", 26, 61, "Responsible Business Alliance (RBA)", "organization")
+    exact = ex.Mention("#/texts/1", 57, 60, "RBA", "organization")
+    counts = match_mentions([whole, exact], spans)["organization"]
+    assert (counts["pred"], counts["gold"], counts["exact"], counts["overlap"]) == (2, 2, 1, 2)
+    s = summary(match_mentions([whole, exact], spans))
+    assert s["exact_f1"] == 0.5 and s["overlap_f1"] == 1.0
+
+
+def test_an_unknown_extractor_is_an_error() -> None:
+    with pytest.raises(ValueError):
+        ex.make_extractor("spacy")
