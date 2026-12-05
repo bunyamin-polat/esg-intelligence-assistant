@@ -19,7 +19,8 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | In progress (pilot report: answers with page citations, evaluated) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
-| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | In progress (pilot report, evaluated; answers next) |
+| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (pilot report, evaluated) |
+| 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | In progress |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -30,7 +31,7 @@ Two layers: an offline **build** pipeline turns reports into rebuildable artifac
 flowchart LR
     subgraph build["Build · offline · Airflow DAG"]
         M["Report catalogue"] --> D["Download"] --> R["Register + validate"] --> P["Parse · Docling"] --> C["Clean"]
-        C --> N["Entities · GLiNER"]
+        C --> N["Entities · LLM"]
         C --> K["KPIs · LLM"]
         C --> S["Summaries · LLM"]
         C --> I["Index · embeddings + BM25"]
@@ -88,13 +89,15 @@ make airflow-stop  # stop the background Airflow
 
 ## Report view
 
-The first page of the app: a report's KPIs under its PDF page, each linked to the table cell it was read from.
+The first page of the app: a report's KPIs and named entities under its PDF page, each linked to where it was found.
 
 ```bash
 make app  # http://localhost:8502
 ```
 
 Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged, or one that covers several metrics (Scope 3 categories the report gives as one number), carries a warning, so you know where to look first. Check values such as the Scope 1 and 2 total only serve to validate the KPIs: they stay hidden unless you switch them on. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
+
+The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on. Select one: every occurrence of its name on the page is framed.
 
 ## Report Inspector
 
@@ -178,6 +181,29 @@ make eval-qa  # answer the gold questions and score the answers, logged to MLflo
 make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
 ```
 
+## Named entities
+
+The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A report the size of the pilot takes about 8 minutes.
+
+Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports ([`docs/evaluation.md`](docs/evaluation.md)):
+
+| Extractor | Precision | Recall | F1 |
+| --- | --- | --- | --- |
+| Dictionary and patterns (baseline) | 0.80 | 0.36 | 0.50 |
+| GLiNER 2.5 · GLiNER-Relex · NuExtract3 (E7, ten labels) | 0.18–0.24 | 0.45–0.52 | 0.25–0.32 |
+| Qwen3.8 27B, one paragraph at a time (E7, ten labels) | 0.64 | 0.66 | 0.65 |
+| Qwen3.8 27B, a page at a time, names cleaned (E8, ten labels) | 0.79 | 0.77 | 0.78 |
+| **The same with eight labels (E10)** | **0.86** | **0.86** | **0.86** |
+
+- **The zero-shot NER models find names but cannot tell the ones the report says something about from the rest;** the LLM can.
+- **Asking fixed questions (E9) was tried and dropped.** The report is asked 13 questions and the LLM reads only the passages retrieved for each, such as "Which standards does the report follow?". It missed a third of the key entities, because each question keeps only its own answers. On the pilot it was no faster.
+- **Merging two pairs of labels (E10) removed the main disagreement.** Initiative went into organization and certification into standard: is the Responsible Business Alliance an organization or an initiative?
+
+```bash
+uv run python -m esg.eval.ner      # score the extractors on the gold set, logged to MLflow
+uv run python -m esg.eval.profile  # E9: fixed questions against reading every page
+```
+
 ## Data
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
@@ -199,13 +225,14 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
-├── eval/             hand-checked gold sets (KPIs, questions)
+├── eval/             hand-checked gold sets (KPIs, questions, entities)
 ├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   ├── ingestion/    manifest schema, download, register and validate stages
 │   ├── parsing/      parse (Docling) and clean stages
 │   ├── extraction/   KPI schema, rules, LLM mapper, checks and the kpi stage
 │   ├── indexing/     chunking, retrievers and the index stage
+│   ├── ner/          entity extraction, name cleaning and the entities stage
 │   ├── storage/      build_db stage (SQLite)
 │   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes
@@ -232,7 +259,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | --- | --- |
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
 | Data pipeline | Apache Airflow, httpx, pypdf |
-| Document intelligence | Docling (parsing, table structure, figure classification); GLiNER *(planned)* |
+| Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
 | LLM and storage | Qwen3.8 27B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
 | Retrieval | ChromaDB, BM25 (`bm25s`), EmbeddingGemma 2 (via Ollama); LangGraph *(planned)* |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
