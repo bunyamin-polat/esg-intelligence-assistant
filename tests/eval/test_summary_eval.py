@@ -87,10 +87,3 @@ def test_the_jury_judges_each_topic_against_its_cited_pages() -> None:
     assert metrics["targets_precision"] == 0.5 and metrics["targets_recall"] == 1.0
     # bullets: 1, 12952, 25 · 9, 25 · 30; targets: 1, 2, 50, 50, 30 · 2040; "9" is unverified
     assert metrics["numbers_found"] == 11 / 12
-
-
-def test_jurors_that_cannot_take_a_temperature_are_not_sent_one() -> None:
-    assert ev.jury_config("openrouter:google/gemini-4-hydrogen")["temperature"] == 0
-    for model in ("openrouter:openai/gpt-6.2-sol", "openrouter:anthropic/claude-sonnet-5.5"):
-        config = ev.jury_config(model)
-        assert config["temperature"] is None and config["seed"] is None

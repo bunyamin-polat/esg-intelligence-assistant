@@ -127,3 +127,12 @@ def test_an_answer_that_ignores_the_schema_counts_as_no_answer(monkeypatch) -> N
     llm.USAGE.clear()
     assert llm.ask("prompt", Extraction, {}) is None
     assert llm.usage_metrics()["usage_calls"] == 1.0
+
+
+def test_gpt_and_claude_are_sent_no_temperature_or_seed(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    qwen = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b"})
+    assert (qwen.temperature, qwen.seed) == (0, 42)
+    for name in ("openrouter:openai/gpt-6.2-sol", "openrouter:anthropic/claude-sonnet-5.5"):
+        model = llm.chat_model(CONFIG | {"model": name})
+        assert (model.temperature, model.seed) == (None, None)

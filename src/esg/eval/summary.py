@@ -51,12 +51,8 @@ Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 
 
 def jury_config(model: str) -> dict[str, Any]:
-    """GPT-6.2's and Claude 5.5's endpoints take no temperature or seed while they reason, and
-    reasoning cannot be switched off: asking for either finds no provider."""
-    sampling = ("openai/", "anthropic/")
-    fixed = not model.removeprefix(llm.OPENROUTER).startswith(sampling)
-    return {"model": model, "temperature": 0 if fixed else None, "seed": 42 if fixed else None,
-            "num_predict": 8000, "reasoning_effort": "low"}  # fmt: skip
+    return {"model": model, "temperature": 0, "seed": 42, "num_predict": 8000,
+            "reasoning_effort": "low"}  # fmt: skip
 
 
 def short(model: str) -> str:
