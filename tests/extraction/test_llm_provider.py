@@ -1,0 +1,59 @@
+"""Which client a model name gets, the API key lookup and the usage ledger; no network."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from esg.extraction import llm
+
+CONFIG = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 512}
+
+
+def test_an_openrouter_name_gets_the_api_client(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    model = llm.chat_model(CONFIG | {"model": "openrouter:google/gemini-4-hydrogen"})
+    assert type(model).__name__ == "ChatOpenAI"
+    assert model.model_name == "google/gemini-4-hydrogen"
+    assert str(model.openai_api_base).startswith("https://openrouter.ai/api/v1")
+    assert model.max_tokens == 512
+
+
+def test_any_other_name_is_a_local_ollama_model() -> None:
+    model = llm.chat_model(CONFIG | {"model": "qwen3.8:27b"})
+    assert type(model).__name__ == "ChatOllama" and model.model == "qwen3.8:27b"
+
+
+def test_a_missing_key_is_a_clear_error(monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(llm.paths, "ROOT", tmp_path)  # no .env there
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
+        llm.chat_model(CONFIG | {"model": "openrouter:openai/gpt-6.2-sol"})
+
+
+def test_the_key_is_read_from_the_env_file(monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    (tmp_path / ".env").write_text("# keys\nOPENROUTER_API_KEY='from-file'\n")
+    monkeypatch.setattr(llm.paths, "ROOT", tmp_path)
+    assert llm.secret("OPENROUTER_API_KEY") == "from-file"
+
+
+def test_each_reply_adds_its_tokens_and_cost() -> None:
+    llm.USAGE.clear()
+    reply = SimpleNamespace(
+        usage_metadata={
+            "input_tokens": 1200,
+            "output_tokens": 80,
+            "output_token_details": {"reasoning": 30},
+        },
+        response_metadata={"token_usage": {"cost": 0.0021}},
+    )
+    llm.record_usage(reply)
+    llm.record_usage(SimpleNamespace(usage_metadata={"input_tokens": 10, "output_tokens": 5}))
+    llm.record_usage(None)  # a reply without metadata still counts as a call
+    assert llm.usage_metrics() == {
+        "usage_calls": 3.0,
+        "usage_input_tokens": 1210.0,
+        "usage_output_tokens": 85.0,
+        "usage_reasoning_tokens": 30.0,
+        "usage_cost_usd": 0.0021,
+    }
