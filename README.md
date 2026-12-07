@@ -144,10 +144,10 @@ uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # a
 
 ## Retrieval
 
-Questions are answered from passages of the report, found by meaning:
+Questions are answered from passages of the report, found by a hybrid search led by meaning:
 
 1. **Chunks.** The report is split by section (up to about 380 words), and every table row becomes a chunk of its own, written as a sentence with its group and years: "GHG Emissions (MT CO2e) › Scope 1: FY25 12,952; FY24 11,896; FY23 9,672". A table the parser broke is rebuilt from the PDF's words first.
-2. **Search.** An embedding model (Voyage 4 large, through OpenRouter, vectors stored in ChromaDB) ranks the chunks by meaning. BM25 word matching, fused with it until E13, is kept as an option (`retriever: hybrid`).
+2. **Search.** An embedding model (Voyage 4 large, through OpenRouter, vectors stored in ChromaDB) ranks the chunks by meaning and BM25 by the question's words. Reciprocal rank fusion merges the two, with BM25 at a tenth of the embeddings' weight (E13b): at equal weight, word matches pulled the wrong chunks up for questions asked in a user's own words.
 
 The setup was chosen by experiment, scored against 20 hand-checked questions about the pilot report. Each question was asked as written and again in a user's own words. Word matching collapses on the paraphrased questions. A small local embedding model needed BM25 beside it (E6), but a strong one does better alone (E13):
 
@@ -155,7 +155,8 @@ The setup was chosen by experiment, scored against 20 hand-checked questions abo
 | --- | --- | --- | --- |
 | BM25 | 0.91 | 0.53 | — |
 | Hybrid, EmbeddingGemma 2 (E6) | 1.00 | 0.62 | 0.79 |
-| **Voyage 4 large alone (E13)** | 0.94 | **0.86** | **1.00** |
+| Hybrid, Voyage 4 large, BM25 at equal weight (E13) | 1.00 | 0.66 | 0.79 |
+| **Hybrid, Voyage 4 large, BM25 at weight 0.1 (E13b)** | 0.94 | **0.86** | **1.00** |
 
 Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
 
@@ -171,11 +172,11 @@ Measured on the 20 gold questions, against reading the whole report in one promp
 
 | Context given to the model | Correct, as written | Correct, paraphrased | Seconds per question |
 | --- | --- | --- | --- |
-| **Retrieved passages, Voyage 4 large (E13), model through the API** | **1.00** | **1.00** | **1.5–3** |
+| **Retrieved passages, hybrid Voyage 4 large + BM25 ×0.1 (E13b), model through the API** | **1.00** | **1.00** | **1.5–3** |
 | Retrieved passages, hybrid EmbeddingGemma 2 (Phase 4), local model | 1.00 | 0.78 | 21 |
 | The whole report (about 23,000 tokens), local model | 1.00 | 1.00 | 286–356 |
 
-In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings (E13) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
+In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings and a light BM25 (E13b) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
@@ -262,7 +263,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
 | LLM and storage | Qwen3.8 27B through OpenRouter (local Ollama as fallback), LangChain structured output, Pydantic, SQLite, MLflow |
-| Retrieval | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`, optional); LangGraph *(planned)* |
+| Retrieval | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`), weighted reciprocal rank fusion; LangGraph *(planned)* |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
 | Operations *(planned)* | Docker, Google Cloud Run |
 
