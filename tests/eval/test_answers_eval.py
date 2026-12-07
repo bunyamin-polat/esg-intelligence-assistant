@@ -76,3 +76,16 @@ def test_run_asks_the_paraphrase_and_keeps_unanswerable_questions_as_written() -
     rows = run(gold, list(CHUNKS.values()), None, "retrieved", "paraphrase", ask=fake_ask)
     assert asked == ["Direct emissions?", "Offsets?"]
     assert [r["correctness"] for r in rows] == [1.0, 1.0]
+
+
+def test_a_reported_value_is_kept_as_text_and_not_averaged() -> None:
+    from esg.eval.answers import run
+    from esg.eval.qa import QAGold
+    from esg.eval.retrieval import aggregate
+
+    gold = QAGold(doc_id="r", status="draft", questions=[NUMERIC])
+    rows = run(gold, list(CHUNKS.values()), None, "retrieved", "question",
+               ask=lambda *args, **kwargs: answer("12,952 MT CO2e", value=12952.0))  # fmt: skip
+    assert rows[0]["value"] == "12952.0" and rows[0]["value_filled"] == 1.0
+    means = aggregate(rows)
+    assert "value" not in means and means["value_filled"] == 1.0

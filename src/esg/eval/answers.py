@@ -121,8 +121,12 @@ def run(
     for q in gold.questions:
         text = q.paraphrase if wording == "paraphrase" and q.paraphrase else q.question
         a = ask(text, gold.doc_id, chunks, retriever, mode=mode)
+        # the number the model put in the value field, kept as text: every float in a row is a
+        # metric that `aggregate` averages, and a reported value is not one
         row = {"id": q.id, "type": q.type, "question": text, "answer": a.answer,
-               "value": a.value, "citations": list(a.citations)} | score(q, a, by_id)  # fmt: skip
+               "value": None if a.value is None else str(a.value),
+               "value_filled": float(a.value is not None),
+               "citations": list(a.citations)} | score(q, a, by_id)  # fmt: skip
         print(
             f"  {q.id} {q.type:14} correct {row['correctness']:.2f} · {a.seconds:5.1f} s",
             flush=True,
