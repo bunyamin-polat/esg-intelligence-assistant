@@ -9,10 +9,16 @@ configs/models.yaml (Ollama, temperature 0, output constrained to a JSON schema)
 
 Both see the same tables as the rules: those whose header names years (`tables.layout`). The
 model call is the one function `ask`, so tests replace it and run without Ollama.
+
+`ask` serves every LLM role of the project. A model named `openrouter:<id>`, such as
+`openrouter:google/gemini-4-hydrogen`, runs through OpenRouter's API (key OPENROUTER_API_KEY in
+.env, experiment E12); any other name is a local Ollama model. Every call adds its tokens and,
+for OpenRouter, its cost in US dollars to `USAGE`, which the evaluations log to MLflow.
 """
 
 from __future__ import annotations
 
+import os
 import time
 from collections import Counter
 from collections.abc import Collection
@@ -38,6 +44,12 @@ from esg.extraction.tables import (
 from esg.extraction.values import parse_value
 
 MAPPER, WRITER = "llm_mapper", "llm_writer"
+OPENROUTER = "openrouter:"
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+USAGE: Counter = Counter()  # calls, input/output/reasoning tokens and cost of the calls so far
+# API models cannot switch thinking off (OpenRouter: "reasoning is mandatory"); at effort "low"
+# most think little, but the answer's token bound has to leave them room for it
+REASONING_HEADROOM = 4096
 MODELS = paths.ROOT / "configs" / "models.yaml"
 PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
@@ -127,22 +139,115 @@ def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Gr
     return text
 
 
-def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
-    """The model's answer parsed into `output`, or None when it does not parse."""
+def is_local(model: str) -> bool:
+    """Whether a model runs on this machine through Ollama (needs Ollama running)."""
+    return not model.startswith(OPENROUTER)
+
+
+def secret(name: str) -> str | None:
+    """An environment variable, else its line in the project's .env file (never committed)."""
+    if name in os.environ:
+        return os.environ[name]
+    env = paths.ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == name:
+                return value.strip().strip('"').strip("'")
+    return None
+
+
+def chat_model(config: dict[str, Any]) -> Any:
+    """The LangChain chat model a config names: OpenRouter for `openrouter:<id>`, else Ollama.
+    `num_predict` bounds the answer's tokens: a model caught repeating itself inside a JSON
+    string stops there, and the cut answer fails to parse instead of running for ever."""
+    model = config["model"]
+    if model.startswith(OPENROUTER):
+        from langchain_openai import ChatOpenAI  # imported here: only API runs need it
+
+        key = secret("OPENROUTER_API_KEY")
+        if not key:
+            raise RuntimeError("OPENROUTER_API_KEY is not set: add it to .env")
+        return ChatOpenAI(
+            model=model.removeprefix(OPENROUTER),
+            base_url=OPENROUTER_URL,
+            api_key=key,
+            temperature=config["temperature"],
+            seed=config.get("seed"),
+            max_tokens=config["num_predict"] + REASONING_HEADROOM
+            if config.get("num_predict")
+            else None,
+            timeout=300,
+            max_retries=3,
+            # little or no thinking: the tasks are extraction and short answers; `usage` makes
+            # OpenRouter report each call's cost; `provider` sends the call only to providers
+            # that support the parameters asked for (the JSON schema) and, if the config names
+            # them, run the model at those quantizations
+            extra_body={
+                "reasoning": {"effort": config.get("reasoning_effort", "low")},
+                "usage": {"include": True},
+                "provider": {"require_parameters": True}
+                | (
+                    {"quantizations": config["quantizations"]}
+                    if config.get("quantizations")
+                    else {}
+                ),
+            },
+        )
     from langchain_ollama import ChatOllama  # imported here: only the LLM runs need it
 
-    llm = ChatOllama(
-        model=config["model"],
+    return ChatOllama(
+        model=model,
         temperature=config["temperature"],
         num_ctx=config["num_ctx"],
         reasoning=config.get("reasoning"),
         seed=config.get("seed"),
-        # an upper bound on the answer's tokens: a model caught repeating itself inside a JSON
-        # string stops there, and the cut answer fails to parse instead of running for ever
         num_predict=config.get("num_predict"),
     )
-    chain = llm.with_structured_output(output, method="json_schema", include_raw=True)
-    return chain.invoke(prompt)["parsed"]
+
+
+def record_usage(message: Any) -> None:
+    """Add a reply's token counts, and OpenRouter's cost of it, to `USAGE`."""
+    USAGE["calls"] += 1
+    if message is not None and hasattr(message, "prompt_tokens"):  # an API usage record
+        details = getattr(message, "completion_tokens_details", None)
+        USAGE["input_tokens"] += message.prompt_tokens or 0
+        USAGE["output_tokens"] += message.completion_tokens or 0
+        USAGE["reasoning_tokens"] += getattr(details, "reasoning_tokens", 0) or 0
+        USAGE["cost_usd"] += float(getattr(message, "cost", 0.0) or 0.0)
+        return
+    usage = getattr(message, "usage_metadata", None) or {}
+    USAGE["input_tokens"] += usage.get("input_tokens", 0)
+    USAGE["output_tokens"] += usage.get("output_tokens", 0)
+    USAGE["reasoning_tokens"] += (usage.get("output_token_details") or {}).get("reasoning", 0)
+    token_usage = (getattr(message, "response_metadata", None) or {}).get("token_usage") or {}
+    USAGE["cost_usd"] += float(token_usage.get("cost") or 0.0)
+
+
+def usage_metrics() -> dict[str, float]:
+    return {f"usage_{k}": float(v) for k, v in USAGE.items()}
+
+
+def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
+    """The model's answer parsed into `output`, or None when it does not parse."""
+    # "json_schema" constrains the answer to the schema; "function_calling" asks for a tool call
+    # instead, for a model whose providers do not take a JSON schema
+    method = config.get("structured_method", "json_schema")
+    chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
+    try:
+        reply = chain.invoke(prompt)
+    except Exception as e:
+        # an API answer cut at its token bound, or one that ignores the schema (some providers
+        # return Markdown), cannot be parsed: it counts as no answer, like a local one
+        if type(e).__name__ == "LengthFinishReasonError":
+            record_usage(e.completion.usage)  # type: ignore[attr-defined]
+            return None
+        if type(e).__name__ in ("ValidationError", "JSONDecodeError", "OutputParserException"):
+            record_usage(None)
+            return None
+        raise
+    record_usage(reply.get("raw"))
+    return reply["parsed"]
 
 
 def checked_rows(

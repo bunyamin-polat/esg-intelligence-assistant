@@ -17,6 +17,9 @@
 # key_facts  strings a correct answer must contain (numbers as written in the report)
 # evidence   where the answer stands, as "page element_id". Each group is needed; any location
 #            within a group is enough (the same fact is often stated twice)
+# 2026-12-07: q01, q09, q11, q12, q14 and q16 corrected after a review by two models from other
+# families than the one that drafted the set (python -m esg.eval.review); the owner of the set
+# decided each change.
 doc_id: nvidia_fy2025_sr
 status: verified
 verified_by: >-
@@ -31,7 +34,7 @@ questions:
     type: numeric_metric
     question: What were NVIDIA's Scope 1 emissions in FY25?
     paraphrase: "How much greenhouse gas did NVIDIA release directly from its own operations in fiscal 2025?"
-    answer: 12,952 MT CO2e (biogenic emissions of 26 MT CO2e are reported separately).
+    answer: 12,952 MT CO2e.
     value: 12952
     unit: MT CO2e
     key_facts: ["12,952"]
@@ -114,12 +117,12 @@ questions:
   - id: q09
     type: narrative
     question: How much of NVIDIA's GPU systems packaging was recyclable in FY25?
-    paraphrase: "What fraction of the boxes and materials NVIDIA ships its GPU systems in can go into recycling?"
+    paraphrase: "What fraction of the boxes and materials NVIDIA shipped its GPU systems in during fiscal 2025 could go into recycling?"
     answer: 97% recyclable materials by weight.
     value: 97
     unit: "%"
     key_facts: ["97%"]
-    evidence: [["21 #/texts/524", "21 #/texts/526", "6 #/texts/146"]]
+    evidence: [["21 #/texts/524", "21 #/texts/526"]]
 
   - id: q10
     type: narrative
@@ -135,7 +138,7 @@ questions:
   - id: q11
     type: narrative
     question: Did NVIDIA meet its renewable electricity goal for FY25?
-    paraphrase: "Did NVIDIA reach its plan to run its offices and data centers fully on clean power by 2025?"
+    paraphrase: "Did NVIDIA hit its fiscal 2025 goal of getting all the electricity for the offices and data centers it controls from renewable sources?"
     answer: >-
       Yes. In FY23 it set a goal to match 100% of its global electricity use for offices and data
       centers under its operational control with renewable electricity by FY25; it achieved this
@@ -146,7 +149,7 @@ questions:
   - id: q12
     type: narrative
     question: Which NVIDIA sites does its ISO 14001 environmental management system cover?
-    paraphrase: "Which NVIDIA locations have an externally certified environmental program?"
+    paraphrase: "Which NVIDIA sites are covered by its ISO 14001 certified system for managing environmental impact?"
     answer: The Santa Clara, CA headquarters buildings and the Yokneam, Israel offices.
     key_facts: ["Santa Clara", "Yokneam"]
     evidence: [["12 #/texts/335"]]
@@ -166,8 +169,7 @@ questions:
     question: Which companies produce NVIDIA's semiconductor wafers?
     paraphrase: "Who manufactures the chips for NVIDIA?"
     answer: >-
-      Foundries such as Taiwan Semiconductor Manufacturing Company (TSMC) and Samsung Electronics;
-      memory is purchased from SK Hynix.
+      Foundries such as Taiwan Semiconductor Manufacturing Company (TSMC) and Samsung Electronics.
     key_facts: ["TSMC", "Samsung"]
     evidence: [["19 #/texts/490"]]
 
@@ -188,8 +190,8 @@ questions:
       How much did NVIDIA's market-based Scope 1 and 2 emissions change from FY23 to FY25, and
       how does that compare with its science-based target for these emissions?
     paraphrase: >-
-      How far have the emissions from NVIDIA's own operations and purchased power dropped since
-      fiscal 2023, and is that enough for its 2030 goal?
+      How far have the emissions from NVIDIA's own operations and the electricity it buys, counted
+      the market-based way, dropped since fiscal 2023, and is that enough for its 2030 goal?
     answer: >-
       They fell from 70,343 to 12,952 MT CO2e, about 82% lower. The target is a 50% reduction of
       absolute Scope 1 and 2 emissions by FY30 from the FY23 base year, so the FY25 level is
@@ -197,7 +199,7 @@ questions:
     value: 81.6  # (70,343 - 12,952) / 70,343
     unit: "%"
     key_facts: ["70,343", "12,952", "50%"]
-    evidence: [["29 #/tables/11"], ["12 #/texts/328"]]
+    evidence: [["29 #/tables/11"], ["12 #/texts/327"], ["12 #/texts/328"]]
 
   - id: q17
     type: multi_hop

@@ -215,7 +215,9 @@ def log_to_mlflow(
             }
             | params
         )
-        mlflow.log_metrics(result.metrics() | {"seconds": seconds} | dict(stats))
+        mlflow.log_metrics(
+            result.metrics() | {"seconds": seconds} | dict(stats) | llm.usage_metrics()
+        )
         mlflow.log_dict({"rows": result.rows}, "comparison.json")
         return run.info.run_id
 
@@ -290,7 +292,8 @@ def main(argv: list[str] | None = None) -> int:
         "--pdf-fallback", action="store_true", help="LLM methods: rebuild tables from the PDF (E4)"
     )
     parser.add_argument(
-        "--model", help="LLM methods: an Ollama model instead of configs/models.yaml (E3)"
+        "--model",
+        help="LLM methods: an Ollama model, or openrouter:<id> for an API model (E3, E12)",
     )
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
@@ -311,6 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         for doc_id in docs:
             gold = golds[doc_id]
             stats: Counter[str] = Counter()
+            llm.USAGE.clear()
             start = time.perf_counter()
             predicted = METHODS[args.method](
                 doc_id, elements[doc_id], schema, stats, gold.pages, **options

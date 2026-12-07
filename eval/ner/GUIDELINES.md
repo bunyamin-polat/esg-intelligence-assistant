@@ -20,7 +20,7 @@ Until experiment E10 the set had ten labels. `initiative` was then merged into `
 | `person` | A named person | Jensen Huang |
 | `role` | A job title or board role, only when attached to a named person or a named body's position in the report | Founder and CEO, Chief Sustainability Officer |
 | `organization` | A named external organization: supplier, customer, partner, NGO, university, government body, auditor, standard setter; and a named coalition, alliance, association, network, pledge or programme that companies join or sign | TSMC, Princeton University, National Science Foundation, Responsible Business Alliance, Science Based Targets initiative, RE100 |
-| `location` | A named place where the company operates, sources or acts: country, region, city, campus, site | Santa Clara, CA; Yokneam, Israel; Bangladesh |
+| `location` | A named place where the company operates, sources or acts: country, region, city, campus, site | Santa Clara; Yokneam; Bangladesh |
 | `standard` | A named framework, standard, regulation, convention or set of principles the report follows, uses or aligns with; and a named certification or label something holds | GRI, SASB, TCFD, ISO 14067, UN Guiding Principles on Business and Human Rights, ISO 14001, LEED Gold, FSC |
 | `product` | A named product, platform or service of the company or another, when the report makes an ESG statement about it | NVIDIA Earth-2, GB200 NVL72, HGX H100 |
 | `material` | A named material or substance the report discusses | cobalt, recycled aluminum, propylene glycol |
@@ -29,7 +29,13 @@ Until experiment E10 the set had ten labels. `initiative` was then merged into `
 ## Boundaries
 
 - Annotate the **shortest complete name**, without leading articles or trailing punctuation: "Responsible Business Alliance", not "the Responsible Business Alliance (RBA)".
+- **A place and the state or country written after it are two mentions:** "Santa Clara, CA" gives "Santa Clara" and "CA", "Madhya Pradesh, India" gives "Madhya Pradesh" and "India".
 - **A name and its abbreviation are two mentions:** "Responsible Business Alliance" and "RBA" are both annotated, with the same label.
 - **A role belongs with a person:** "our Chief Sustainability Officer" without a name is not annotated.
 - **Every mention counts:** an entity text annotated in an element covers every occurrence of that exact text in the element, as a whole word, except inside a longer annotated name ("Earth-2" inside "NVIDIA Earth-2" is one mention, the longer one).
 - **Events are not a label:** summits, forums and conferences are not annotated; an organization named in an event's name is.
+
+## Review history
+
+- **2026-12-03:** every page read by hand with its annotation highlighted; the corrections were applied.
+- **2026-12-07:** two models from other families than the one that drafted the sets (GPT-6.2 Astra and Gemini 4 Argon) reviewed every page (`python -m esg.eval.review`). The owner of the sets accepted the points both raised that follow these rules, rejected those that break them (the reporting company's own name, GRI and SASB as organizations), and decided that a place and its state or country are two mentions. The changes: eight entities added, six relabelled, one removed (a study, not an organization) and six places split.

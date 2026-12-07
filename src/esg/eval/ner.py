@@ -168,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     from dataclasses import asdict
 
     from esg import viewer
+    from esg.extraction import llm
     from esg.ner.extractors import EXTRACTORS, UNITS, make_extractor
 
     parser = argparse.ArgumentParser(description="Score entity extractors (E7, E8).")
@@ -178,9 +179,17 @@ def main(argv: list[str] | None = None) -> int:
         "--unit", choices=UNITS, help="what the LLM reads at once (default: config)"
     )
     parser.add_argument("--raw", action="store_true", help="keep the LLM's names uncleaned")
+    parser.add_argument(
+        "--model", help="LLM: an Ollama model, or openrouter:<id> for an API model (E12)"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     args = parser.parse_args(argv)
-    llm_options = {"prompt": args.prompt, "unit": args.unit, "normalize": not args.raw}
+    llm_options = {
+        "prompt": args.prompt,
+        "unit": args.unit,
+        "normalize": not args.raw,
+        "model": args.model,
+    }
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     golds = {d: load_gold(d) for d in docs}
     scoped = {d: in_scope(g, viewer.read_clean(d)[0]) for d, g in golds.items()}
@@ -193,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         if name == "llm":
             name = f"llm {extractor.prompt_file.removesuffix('.md')} {extractor.unit}"
             name += " raw" if args.raw else ""
+            name += f" {args.model}" if args.model else ""
+        llm.USAGE.clear()
         load_seconds = time.perf_counter() - start
         mentions: dict[str, Counter] = defaultdict(Counter)
         stats: Counter = Counter()
@@ -214,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
                 "load_seconds": load_seconds,
             }
             | {k: float(v) for k, v in stats.items()}
+            | llm.usage_metrics()
         )
         print(
             f"{name:28} exact P {metrics['exact_precision']:.3f} R {metrics['exact_recall']:.3f}"

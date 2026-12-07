@@ -10,11 +10,11 @@ pages: [104]
 
 entities:
   "#/texts/2346": [[Asia Pacific, location]]
-  "#/texts/2347": [[Climate Group, organization], [APAC, location]]
-  "#/texts/2348": [["Tokyo, Japan", location]]
+  "#/texts/2347": [[Climate Group, organization], [APAC, location], [ASEAN, organization]]
+  "#/texts/2348": [[Tokyo, location], [Japan, location], [SEMI, organization]]
   "#/texts/2349": [[APAC, location], [Asia Clean Energy Coalition, organization], [ACEC, organization], [Corporate Energy Buyers Association, organization], [CEBA, organization], [Asia Pacific, location]]
-  "#/texts/2350": [[Net-Zero Korea, organization], [Korea Advanced Institute of Science and Technology, organization], [Princeton University, organization]]
-  "#/texts/2351": [[APEC, organization]]
+  "#/texts/2350": [[Korea Advanced Institute of Science and Technology, organization], [Princeton University, organization]]
+  "#/texts/2351": [[APEC, organization], [ASEAN, organization]]
   "#/texts/2352": [[ASEAN Guide for Sustainable Data Centre Development, standard], [Southeast Asia, location]]
   "#/texts/2354": [[APAC, location], [ACEC, organization], [SEMI Energy Collaborative, organization], [Japan Climate Leaders Partnership, organization]]
   # Figure 35: trade associations, memberships and groups

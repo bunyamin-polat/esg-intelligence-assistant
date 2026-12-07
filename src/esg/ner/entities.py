@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from esg import paths
+from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ner import extractors, names
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config
@@ -161,7 +162,7 @@ def main(
     todo = [d for d in docs if not is_up_to_date(d, out_dir, clean_dir)]
     for doc_id in sorted(set(docs) - set(todo)):
         print(f"{doc_id}: up to date, skipped")
-    if todo and not ollama_running():
+    if todo and llm.is_local(config()["models"]["llm"]["name"]) and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
     for doc_id in todo:

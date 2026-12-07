@@ -1,8 +1,11 @@
-# Models per role. Local models run through Ollama (`ollama list` shows what is installed).
-# A change here is re-evaluated (`make eval-kpi`) and logged to MLflow with the model name.
+# Models per role. A model named `openrouter:<id>` runs through OpenRouter's API (key in .env);
+# any other name is a local Ollama model (`ollama list`). Qwen3.8 27B is the same open model in
+# both; OpenRouter serves it at 8-bit precision and about ten times faster (E12), so it is the
+# default and the local model the offline fallback ("qwen3.8:27b").
+# A change here is re-evaluated (`make eval`) and logged to MLflow with the model name.
 kpi_mapper:
-  provider: ollama
-  model: qwen3.8:27b  # E3 (D66): dev F1 as Qwen3 30B-A3B, test F1 0.891 instead of 0.844, ~3x slower
+  model: openrouter:qwen/qwen3.8-27b  # E3 (D66) chose Qwen3.8 27B; E12: same F1 local and API
+  quantizations: [fp8]  # API: only providers that serve the model at 8-bit precision
   temperature: 0
   num_ctx: 16384
   reasoning: false  # thinking mode off: the output is a JSON object, not an essay
@@ -15,12 +18,13 @@ kpi_mapper:
 retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
   chunking: section
   tables: rows  # one chunk per table row, written as a sentence with its group and years
-  embedding_model: embeddinggemma-2:740m  # ties qwen3-embedding:8b, fits beside the answering model
+  embedding_model: openrouter:mongodb/voyage-4-large  # E13; before: embeddinggemma-2:740m (E6b)
+  retriever: embedding  # E13: Voyage alone beat BM25 fusion on paraphrases (hybrid · embedding)
   rrf_k: 60  # reciprocal rank fusion constant (Cormack et al., 2009)
   candidates: 50  # how deep each ranking goes before fusion
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
-  provider: ollama
-  model: qwen3.8:27b  # the KPI model; fits in memory beside the embedding model
+  model: openrouter:qwen/qwen3.8-27b  # the KPI model (E12)
+  quantizations: [fp8]
   temperature: 0
   seed: 42
   reasoning: false  # thinking mode off: the answer is a JSON object

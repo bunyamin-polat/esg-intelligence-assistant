@@ -142,7 +142,11 @@ class LLMExtractor:
     name = "llm"
 
     def __init__(
-        self, prompt: str | None = None, unit: str | None = None, normalize: bool = True
+        self,
+        prompt: str | None = None,
+        unit: str | None = None,
+        normalize: bool = True,
+        model: str | None = None,
     ) -> None:
         settings = config()["models"]["llm"]
         self.prompt_file = prompt or settings["prompt"]
@@ -152,12 +156,13 @@ class LLMExtractor:
         self.normalize = normalize
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
         self.run_config = {
-            "model": settings["name"],
+            "model": model or settings["name"],  # `openrouter:<id>` runs through the API (E12)
             "temperature": 0,
             "seed": 42,
             "reasoning": False,
             "num_ctx": settings["num_ctx"],
             "num_predict": settings["num_predict"],
+            "quantizations": settings.get("quantizations"),  # API models: which precisions
         }
 
     def build_prompt(self, doc_id: str, text: str) -> str:

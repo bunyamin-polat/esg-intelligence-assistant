@@ -46,6 +46,7 @@ PROMPTS = {
     "nomic-embed-text": ("search_query: {text}", "search_document: {text}"),
     "embeddinggemma": ("task: search result | query: {text}", "title: none | text: {text}"),
     "bge-m3": ("{text}", "{text}"),
+    "openrouter:": ("{text}", "{text}"),  # API models take the text as it is (E13)
 }
 
 
@@ -102,10 +103,13 @@ class BM25Retriever:
 
 
 def ollama_embed(model: str) -> tuple[Embed, Embed]:
-    """Functions that embed questions and chunks with an Ollama model, with its prompts."""
+    """Functions that embed questions and chunks with an Ollama model, with its prompts; a model
+    named `openrouter:<id>` is called through OpenRouter's embeddings API instead (E13)."""
+    query, document = prompts_of(model)
+    if model.startswith("openrouter:"):
+        return openrouter_embed(model.removeprefix("openrouter:"), query, document)
     import ollama  # only the embedding runs need Ollama
 
-    query, document = prompts_of(model)
     client = ollama.Client()
 
     def embed(template: str) -> Embed:
@@ -114,6 +118,32 @@ def ollama_embed(model: str) -> tuple[Embed, Embed]:
             out: list[list[float]] = []
             for start in range(0, len(inputs), 32):
                 out.extend(client.embed(model=model, input=inputs[start : start + 32]).embeddings)
+            return out
+
+        return run
+
+    return embed(query), embed(document)
+
+
+def openrouter_embed(model: str, query: str, document: str) -> tuple[Embed, Embed]:
+    """Embedding functions over OpenRouter's OpenAI-compatible API; tokens and cost go to the
+    LLM usage ledger like a chat call's."""
+    from openai import OpenAI
+
+    from esg.extraction import llm
+
+    client = OpenAI(base_url=llm.OPENROUTER_URL, api_key=llm.secret("OPENROUTER_API_KEY"))
+
+    def embed(template: str) -> Embed:
+        def run(texts: list[str]) -> list[list[float]]:
+            out: list[list[float]] = []
+            for start in range(0, len(texts), 32):
+                batch = [template.format(text=t) for t in texts[start : start + 32]]
+                reply = client.embeddings.create(model=model, input=batch)
+                out.extend(d.embedding for d in sorted(reply.data, key=lambda d: d.index))
+                llm.USAGE["calls"] += 1
+                llm.USAGE["input_tokens"] += getattr(reply.usage, "prompt_tokens", 0) or 0
+                llm.USAGE["cost_usd"] += float(getattr(reply.usage, "cost", 0.0) or 0.0)
             return out
 
         return run

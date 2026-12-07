@@ -28,6 +28,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Mapping
+from functools import partial
 from importlib.metadata import version
 from typing import Any
 
@@ -35,6 +36,7 @@ from esg import paths
 from esg.eval.gate import failures, limits
 from esg.eval.qa import GOLD_DIR, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
+from esg.extraction import llm
 from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
 from esg.qa.answer import CONTEXTS, Answer, answer_question
@@ -119,8 +121,12 @@ def run(
     for q in gold.questions:
         text = q.paraphrase if wording == "paraphrase" and q.paraphrase else q.question
         a = ask(text, gold.doc_id, chunks, retriever, mode=mode)
+        # the number the model put in the value field, kept as text: every float in a row is a
+        # metric that `aggregate` averages, and a reported value is not one
         row = {"id": q.id, "type": q.type, "question": text, "answer": a.answer,
-               "value": a.value, "citations": list(a.citations)} | score(q, a, by_id)  # fmt: skip
+               "value": None if a.value is None else str(a.value),
+               "value_filled": float(a.value is not None),
+               "citations": list(a.citations)} | score(q, a, by_id)  # fmt: skip
         print(
             f"  {q.id} {q.type:14} correct {row['correctness']:.2f} · {a.seconds:5.1f} s",
             flush=True,
@@ -136,6 +142,8 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
     mlflow.set_experiment(EXPERIMENT)
     name = " · ".join(str(params[k]) for k in ("context", "wording", "model"))
+    if params.get("retriever", "index") != "index":
+        name += f" · {params['retriever']} {params['embedding_model']}"
     with mlflow.start_run(run_name=name) as run:
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)
@@ -157,7 +165,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="fail below configs/eval_thresholds.yaml"
     )
+    parser.add_argument(
+        "--model", help="an Ollama model, or openrouter:<id> for an API model (E12)"
+    )
+    parser.add_argument(
+        "--retriever",
+        choices=["hybrid", "embedding"],
+        help="build this retriever in memory instead of loading the index (E13)",
+    )
+    parser.add_argument("--embedding-model", help="with --retriever: the embedding model (E13)")
     args = parser.parse_args(argv)
+    if args.model:
+        config["model"] = args.model
+    ask = partial(answer_question, config=config)
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
@@ -166,11 +186,18 @@ def main(argv: list[str] | None = None) -> int:
         if not chunks:
             print(f"{doc_id}: no index; run the index stage first", file=sys.stderr)
             return 1
-        retriever = load_retriever([doc_id])
+        if args.retriever:
+            from esg.indexing.retrieval import EMBEDDING_MODEL, make_retriever
+
+            embedding_model = args.embedding_model or EMBEDDING_MODEL
+            retriever = make_retriever(args.retriever, chunks, model=embedding_model)
+        else:
+            retriever = load_retriever([doc_id])
         for mode in args.context:
             for wording in args.wording:
                 print(f"{doc_id} · {mode} · {wording}")
-                rows = run(gold, chunks, retriever, mode, wording)
+                llm.USAGE.clear()
+                rows = run(gold, chunks, retriever, mode, wording, ask=ask)
                 means = aggregate(rows)
                 if args.check:
                     problems += failures(means, limits("qa", wording))
@@ -184,9 +211,12 @@ def main(argv: list[str] | None = None) -> int:
                         "model": config["model"],
                         "prompt": config["prompt"],
                         "budget_words": config["budget_words"],
+                        "retriever": args.retriever or "index",
+                        "embedding_model": args.embedding_model or "index",
                         "n_questions": len(rows),
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
+                    metrics |= llm.usage_metrics()
                     log_to_mlflow(params, metrics, rows)
     if problems:
         print("quality gate failed: " + "; ".join(problems), file=sys.stderr)

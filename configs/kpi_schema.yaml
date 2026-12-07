@@ -84,6 +84,7 @@ dimensions:
       tCO2e per million USD revenue: 1
       gCO2e/$: 1
       gCO2e/$ revenue: 1
+      grams of CO2e per $ of revenue: 1  # Amazon's label; found from the KPI test set's errors (E12)
   energy_per_revenue:
     unit: MWh/$M
     units:

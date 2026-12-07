@@ -10,4 +10,4 @@ pages: [63]
 
 entities:
   "#/texts/1077": [[GHG Protocol, standard], [Global Reporting Initiative, standard], [GRI, standard]]
-  "#/texts/1078": [[CDP, standard], [International Financial Reporting Standards, standard], [IFRS, standard], [International Sustainability Standards Board, organization], [ISSB, organization], [Task Force on Climate-related Financial Disclosures, standard], [TCFD, standard]]
+  "#/texts/1078": [[CDP, organization], [International Financial Reporting Standards, standard], [IFRS, standard], [International Sustainability Standards Board, organization], [ISSB, organization], [Task Force on Climate-related Financial Disclosures, standard], [TCFD, standard]]
