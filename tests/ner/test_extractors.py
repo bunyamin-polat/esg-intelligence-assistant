@@ -36,13 +36,15 @@ def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
         ]
     )
     monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: reply)
-    extractor = ex.LLMExtractor(unit="element")
+    extractor = ex.LLMExtractor(unit="element", context=False)
     assert "NVIDIA" in extractor.build_prompt("nvidia_fy2025_sr", "text")
     assert "Google" in extractor.build_prompt("alphabet_fy2025_er", "text")
     result = extractor.extract("nvidia_fy2025_sr", [element(TEXT)])
     assert [m.text for m in result.mentions] == ["Responsible Business Alliance", "RBA"]
     assert result.stats["ungrounded"] == 1
-    raw = ex.LLMExtractor(unit="element", normalize=False).extract("x_fy1_y", [element(TEXT)])
+    raw = ex.LLMExtractor(unit="element", normalize=False, context=False).extract(
+        "x_fy1_y", [element(TEXT)]
+    )
     assert raw.mentions[0].text == "the Responsible Business Alliance"
     with pytest.raises(ValueError):
         model(entities=[{"text": "x", "label": "brand"}])
@@ -56,7 +58,7 @@ def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch)
     )
     elements = [element("We joined the RBA.", 1), element("The RBA audits suppliers.", 2)]
     elements.append(element("RBA again, on page 2.", 3) | {"page": 2})
-    result = ex.LLMExtractor(unit="page").extract("nvidia_fy2025_sr", elements)
+    result = ex.LLMExtractor(unit="page", context=False).extract("nvidia_fy2025_sr", elements)
     assert len(prompts) == 2 and "We joined the RBA.\n\nThe RBA audits" in prompts[0]
     assert [m.element_id for m in result.mentions] == ["#/texts/1", "#/texts/2", "#/texts/3"]
     with pytest.raises(ValueError):
@@ -65,7 +67,7 @@ def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch)
 
 def test_a_failed_llm_answer_is_counted(monkeypatch) -> None:
     monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: None)
-    result = ex.LLMExtractor().extract("nvidia_fy2025_sr", [element(TEXT)])
+    result = ex.LLMExtractor(context=False).extract("nvidia_fy2025_sr", [element(TEXT)])
     assert result.mentions == [] and result.stats["invalid_output"] == 1
 
 
@@ -95,3 +97,33 @@ def test_mentions_score_exact_and_overlap_matches() -> None:
 def test_an_unknown_extractor_is_an_error() -> None:
     with pytest.raises(ValueError):
         ex.make_extractor("spacy")
+
+
+def test_a_second_call_describes_the_entities_the_first_found(monkeypatch) -> None:
+    calls = []
+
+    def ask(prompt, output, config):
+        calls.append(output.__name__)
+        if output.__name__ == "Extraction":
+            return output(entities=[{"text": "RBA", "label": "organization"},
+                                    {"text": "ISO 14001", "label": "standard"}])  # fmt: skip
+        assert "- RBA (organization)" in prompt and "- ISO 14001 (standard)" in prompt
+        with pytest.raises(ValueError):  # only listed names may be described
+            output(entities=[{"text": "RE100", "context": "x"}])
+        described = {"text": "RBA", "context": "industry coalition NVIDIA is a member of"}
+        return output(entities=[described, {"text": "ISO 14001", "context": ""}])
+
+    monkeypatch.setattr("esg.extraction.llm.ask", ask)
+    result = ex.LLMExtractor(unit="page", context=True).extract("nvidia_fy2025_sr", [element(TEXT)])
+    assert calls == ["Extraction", "Contexts"]
+    assert result.contexts == {("organization", "RBA"): "industry coalition NVIDIA is a member of"}
+
+
+def test_no_context_call_without_the_option(monkeypatch) -> None:
+    calls = []
+    reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "organization"}])
+    monkeypatch.setattr(
+        "esg.extraction.llm.ask", lambda p, output, c: calls.append(output.__name__) or reply
+    )
+    ex.LLMExtractor(unit="page", context=False).extract("nvidia_fy2025_sr", [element(TEXT)])
+    assert calls == ["Extraction"]

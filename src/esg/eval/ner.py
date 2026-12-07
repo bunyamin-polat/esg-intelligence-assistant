@@ -182,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--model", help="LLM: an Ollama model, or openrouter:<id> for an API model (E12)"
     )
+    parser.add_argument(
+        "--context", action="store_true", help="LLM: also ask each entity's context (E15)"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     args = parser.parse_args(argv)
     llm_options = {
@@ -189,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         "unit": args.unit,
         "normalize": not args.raw,
         "model": args.model,
+        "context": args.context,  # off unless asked: scoring entities needs no context
     }
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     golds = {d: load_gold(d) for d in docs}
@@ -203,6 +207,7 @@ def main(argv: list[str] | None = None) -> int:
             name = f"llm {extractor.prompt_file.removesuffix('.md')} {extractor.unit}"
             name += " raw" if args.raw else ""
             name += f" {args.model}" if args.model else ""
+            name += " context" if args.context else ""
         llm.USAGE.clear()
         load_seconds = time.perf_counter() - start
         mentions: dict[str, Counter] = defaultdict(Counter)
@@ -217,7 +222,14 @@ def main(argv: list[str] | None = None) -> int:
             for label, c in match_mentions(result.mentions, gold_spans(gold, elements)).items():
                 mentions[label].update(c)
             stats.update(result.stats)
-            rows += [{"doc_id": doc_id} | asdict(m) for m in result.mentions]
+            named = {(m.label, m.text) for m in result.mentions}
+            stats["entities"] += len(named)
+            stats["entities_with_context"] += len(named & set(result.contexts))
+            rows += [
+                {"doc_id": doc_id, "context": result.contexts.get((m.label, m.text), "")}
+                | asdict(m)
+                for m in result.mentions
+            ]
         metrics = (
             summary(mentions)
             | {
