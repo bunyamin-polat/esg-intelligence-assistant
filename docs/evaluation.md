@@ -453,6 +453,56 @@ Rule, fixed before the runs: the context must not cost more than 0.02 of v3's me
 - **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
 - **E8 and E10 were tuned on the same set they are scored on;** there is no held-out NER set.
 
+## Summaries
+
+### Setup
+
+The `summarize` stage writes every report on the same template (`configs/summary.yaml`). Code fills the parts that need no language model: the KPIs of the report's year come from SQLite and the standards from the entity table. The model writes the rest for eight topics, from climate to governance:
+- bullets on the current state and on the targets, each one sentence citing its pages;
+- a targets table: goal, level, base year, deadline, status and progress, with pages.
+
+The model is Qwen3.8 27B through the API (8-bit), at temperature 0. Code then checks what the model wrote:
+- a bullet may cite only pages the model read, and one left with none is dropped;
+- every number in a bullet or target must appear on a page it cites, and the app marks one that does not.
+
+### Metrics
+
+A summary has no hand-written reference: it would be one reader's choice, and the gold sets' owner is not a domain expert. Its parts are scored instead (`python -m esg.eval.summary score`):
+- **Numbers found:** the share of numbers in bullets and targets that the cited pages write. Code checks it, with no judge.
+- **Support:** the share of bullets the cited pages support. Each topic's bullets go, with their pages, to a jury of three models from other families than the summarizer: GPT-6.2 Sol, Gemini 4 Hydrogen and Claude Sonnet 5.5. A bullet counts as supported when two of the three say so (`prompts/summary_judge_v1.md`).
+- **Targets precision and recall:** scored against a silver set of the report's targets (`eval/summary/`). Each juror reads the whole report and lists its targets (`prompts/targets_jury_v1.md`), and a target is in the set when two of the three list it. Two listings are the same target when they share a page and have the same level and deadline, compared by their numbers. The pilot's set has 8 targets, 6 of them listed by all three. Nobody checked it by hand.
+
+### E11: the whole report in one call, or page batches then topics
+
+- **map_reduce:** notes per batch of pages (about 3,000 words), then one call per topic writes its bullets from the notes. A target stated on several pages is merged by code.
+- **whole:** one call reads the whole report and writes everything.
+
+Rule, fixed before the runs: `whole` is chosen when its support is at most 0.03 below map_reduce's, at least 98 % of its numbers are found, and its targets F1 is at most 0.05 lower. It is simpler and cheaper.
+
+Pilot report, three runs each:
+
+| Method | Runs with a summary | Support | Numbers found | Targets P / R / F1 | Topics · bullets · targets | Cost · time per run |
+| --- | --- | --- | --- | --- | --- | --- |
+| **map_reduce** | **3 of 3** | 1.000 · 0.872 · 0.892 (mean 0.921) | 0.993 · 0.987 · 1.000 | 0.79 / 0.92 / 0.85 (0.941 · 0.778 · 0.824) | 8 · 37–39 · 9–10 | $0.05 · 47–75 s |
+| whole | 2 of 3 | 0.912 · — · 0.914 | 1.000 · — · 1.000 | 1.00 / 0.75 / 0.86 when it answers | 7 · 34–35 · 6 | $0.02 · 15 s |
+
+A run of `whole` that does not answer gives no summary at all. On the pilot, one run in three failed: the answer came back cut or not as valid JSON. On the longest report, Alphabet's (117 pages, 65,000 words, about 93,000 tokens in), it failed twice. With room for 12,000 tokens, the model spent them all thinking. With 32,000, the answer was cut again. map_reduce summarized the same report: 44 bullets in 8 topics, 32 targets and 99 % of the numbers found. A batch that fails there loses only its pages.
+
+**Chosen:** map_reduce. On the pilot, `whole` matched it when it answered. It is out because a stage cannot leave a report without a summary one time in three, nor fail on the longest reports.
+
+- **The number check and the jury catch different errors.** In one run, "Water withdrawal was 409,814 m³ in FY25, up from 134,219 m³ in FY24" passed the number check: both numbers are on page 32. All three jurors flagged it, because 134,219 is FY24's water consumption, not its withdrawal. The page's table row was garbled in parsing. The other partly supported bullets overstate the page:
+  - "NVIDIA's EarthRanger platform": the page says it is AI2's platform;
+  - "91% of suppliers audited": the page says strategic suppliers;
+  - "must comply": the page says expected to comply.
+- **Targets vary most between runs** (F1 0.78 to 0.94): the model lists one or two targets the jury did not, such as "use only conflict-free 3TG", which one juror listed.
+- **The jury costs more than the summary:** about $0.27 per summary judged, against $0.05 for writing it.
+
+### Limitations
+
+- **One report** is scored, three times per method, and the silver set is built by models, not checked by a person.
+- **Support is judged per bullet against its cited pages.** It does not tell whether the summary leaves out something important; the topics and the targets recall are the only coverage measures.
+- **The topics are fixed.** An environment-only report still gets a people and governance section when its pages say something about them.
+
 ## Gold set review
 
 The gold sets were drafted by one model family and checked by one person. Two models from other families, GPT-6.2 Astra and Gemini 4 Argon, then reviewed every item (`python -m esg.eval.review`):

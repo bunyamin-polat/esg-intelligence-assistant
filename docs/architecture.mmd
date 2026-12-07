@@ -29,7 +29,7 @@ flowchart TB
         VAL{"KPI Validation<br/>units · totals · YoY range"}
         HR["Human Review<br/>Streamlit data editor"]
         NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
-        SUM["Summarizer<br/>map-reduce over sections"]
+        SUM["Summarizer · LLM<br/>page batches → topics, number check"]
         CHK["Chunking + Embeddings<br/>Sentence Transformers"]
     end
 

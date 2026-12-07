@@ -28,7 +28,10 @@ topics:  # the template's sections in order: environment, then social, then gove
     title: Governance and ethics
     covers: sustainability oversight, ethics and compliance, cybersecurity, privacy, human rights policy, responsible AI
 
-method: map_reduce  # E11: map_reduce (notes per batch of pages, one call per topic) · whole (one call)
+# E11 chose map_reduce (notes per batch of pages, then one call per topic). whole (one call for
+# the report) wrote as well when it answered, but gave no summary in 1 of 3 pilot runs and in
+# both tries on the 117-page Alphabet report
+method: map_reduce  # map_reduce · whole
 batch_words: 3000  # map: consecutive pages up to this many words per call
 max_notes: 15  # map: notes on the current state per batch, the most important first
 max_state: 4  # bullets on the current state per topic
