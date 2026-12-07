@@ -37,6 +37,7 @@ def test_loads_the_project_schema_with_every_scope3_category() -> None:
         (1.09, "", "pue", 1.09),
         (0.1, "mtCO 2 e/$M revenue", "ghg_intensity_revenue", 0.1),
         (93.0, "gCO2e/$", "ghg_intensity_revenue", 93.0),  # grams per $ = tons per $M
+        (112.8, "grams of CO2e per $ of revenue", "ghg_intensity_revenue", 112.8),
         (6.3, "MWh/$M revenue", "energy_intensity_revenue", 6.3),
     ],
 )
