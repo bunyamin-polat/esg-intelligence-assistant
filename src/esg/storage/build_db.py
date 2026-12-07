@@ -10,6 +10,10 @@ so a reader never sees half a database. Tables:
   `check` marks a value kept only to validate others, such as the Scope 1 and 2 total
 - `entities`: every entity in data/processed/entities/*.jsonl, with its pages
 - `entity_mentions`: where each entity occurs (element and character span), for highlighting
+- `summaries`: the method and model of each report's summary in data/processed/summaries
+- `summary_bullets`: the summary's bullets per topic (current state or targets), with their
+  pages and the numbers not found on those pages
+- `targets`: the targets the summary lists (goal, level, base and target year, status, pages)
 """
 
 from __future__ import annotations
@@ -83,10 +87,41 @@ CREATE TABLE entity_mentions (
 );
 CREATE INDEX entities_by_doc ON entities (doc_id, label);
 CREATE INDEX mentions_by_entity ON entity_mentions (entity_id);
+CREATE TABLE summaries (
+    doc_id TEXT PRIMARY KEY REFERENCES documents (doc_id),
+    method TEXT NOT NULL,  -- map_reduce or whole (E11)
+    model TEXT NOT NULL
+);
+CREATE TABLE summary_bullets (
+    id INTEGER PRIMARY KEY,  -- in template order: topic, then state before targets
+    doc_id TEXT NOT NULL REFERENCES summaries (doc_id),
+    topic TEXT NOT NULL,
+    topic_title TEXT NOT NULL,
+    kind TEXT NOT NULL,  -- state or target
+    text TEXT NOT NULL,  -- written by the model
+    pages TEXT NOT NULL,  -- JSON list
+    unverified TEXT NOT NULL  -- JSON list: numbers no cited page writes
+);
+CREATE TABLE targets (
+    id INTEGER PRIMARY KEY,
+    doc_id TEXT NOT NULL REFERENCES summaries (doc_id),
+    topic TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    target_value TEXT NOT NULL,  -- as written: 50%, net zero
+    base_year TEXT NOT NULL,  -- as written: FY23, 2019; empty when none
+    target_year TEXT NOT NULL,
+    status TEXT NOT NULL,  -- achieved, on_track, not_met, new or not_stated
+    progress TEXT NOT NULL,
+    pages TEXT NOT NULL,  -- JSON list
+    unverified TEXT NOT NULL  -- JSON list
+);
+CREATE INDEX bullets_by_doc ON summary_bullets (doc_id);
+CREATE INDEX targets_by_doc ON targets (doc_id);
 """
 
 
 ENTITIES = paths.PROCESSED / "entities"
+SUMMARIES = paths.PROCESSED / "summaries"
 
 
 def read_records(kpi_dir: Path) -> list[dict[str, Any]]:
@@ -97,14 +132,30 @@ def read_records(kpi_dir: Path) -> list[dict[str, Any]]:
     return records
 
 
+def read_summaries(summaries_dir: Path) -> list[dict[str, Any]]:
+    """Each report's summary with its method and model (from its meta file)."""
+    out = []
+    for path in sorted(summaries_dir.glob("*.meta.json")):
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        summary_path = path.with_name(path.name.removesuffix(".meta.json") + ".json")
+        if summary_path.exists():
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            out.append(summary | {"method": meta["method"], "model": meta["model"]})
+    return out
+
+
 def build(
-    db_path: Path = paths.DB, kpi_dir: Path = paths.KPI, entities_dir: Path = ENTITIES
+    db_path: Path = paths.DB,
+    kpi_dir: Path = paths.KPI,
+    entities_dir: Path = ENTITIES,
+    summaries_dir: Path = SUMMARIES,
 ) -> dict[str, int]:
     """Write a fresh database and return the row count per table."""
     schema = load_schema()
     reports = load_manifest()
     records = read_records(kpi_dir)
     entities = read_records(entities_dir)
+    summaries = read_summaries(summaries_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = db_path.with_name(db_path.name + ".part")
     tmp.unlink(missing_ok=True)
@@ -134,6 +185,7 @@ def build(
                 [row(record, schema) for record in records],
             )
             insert_entities(con, entities)
+            insert_summaries(con, summaries)
         con.close()
         tmp.replace(db_path)
     finally:
@@ -142,6 +194,7 @@ def build(
         "documents": len(reports),
         "metric_observations": len(records),
         "entities": len(entities),
+        "summaries": len(summaries),
     }
 
 
@@ -167,6 +220,49 @@ def insert_entities(con: sqlite3.Connection, entities: list[dict[str, Any]]) -> 
                 (cursor.lastrowid, m["page"], m["element_id"], m["start"], m["end"], m["text"])
                 for m in e["mentions"]
             ],
+        )
+
+
+def insert_summaries(con: sqlite3.Connection, summaries: list[dict[str, Any]]) -> None:
+    for s in summaries:
+        values = (s["doc_id"], s["method"], s["model"])
+        con.execute("INSERT INTO summaries VALUES (?, ?, ?)", values)
+        con.executemany(
+            """INSERT INTO summary_bullets (doc_id, topic, topic_title, kind, text, pages,
+            unverified) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (
+                    s["doc_id"],
+                    t["topic"],
+                    t["title"],
+                    kind,
+                    b["text"],
+                    json.dumps(b["pages"]),
+                    json.dumps(b["unverified"]),
+                )
+                for t in s["topics"]
+                for kind, key in (("state", "state"), ("target", "targets"))
+                for b in t[key]
+            ],  # fmt: skip
+        )
+        con.executemany(
+            """INSERT INTO targets (doc_id, topic, goal, target_value, base_year, target_year,
+            status, progress, pages, unverified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (
+                    s["doc_id"],
+                    t["topic"],
+                    t["goal"],
+                    t["target_value"],
+                    t["base_year"],
+                    t["target_year"],
+                    t["status"],
+                    t["progress"],
+                    json.dumps(t["pages"]),
+                    json.dumps(t["unverified"]),
+                )
+                for t in s["targets"]
+            ],  # fmt: skip
         )
 
 
