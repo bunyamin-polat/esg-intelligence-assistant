@@ -139,6 +139,11 @@ def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Gr
     return text
 
 
+def is_local(model: str) -> bool:
+    """Whether a model runs on this machine through Ollama (needs Ollama running)."""
+    return not model.startswith(OPENROUTER)
+
+
 def secret(name: str) -> str | None:
     """An environment variable, else its line in the project's .env file (never committed)."""
     if name in os.environ:

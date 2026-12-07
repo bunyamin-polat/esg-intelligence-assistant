@@ -162,6 +162,7 @@ class LLMExtractor:
             "reasoning": False,
             "num_ctx": settings["num_ctx"],
             "num_predict": settings["num_predict"],
+            "quantizations": settings.get("quantizations"),  # API models: which precisions
         }
 
     def build_prompt(self, doc_id: str, text: str) -> str:

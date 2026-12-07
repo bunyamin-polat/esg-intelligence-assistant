@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 import time
 from collections.abc import Sequence
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from esg import paths
+from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.extraction.llm import pdf_of
 from esg.indexing import chunks as chunking
@@ -38,7 +40,14 @@ from esg.parsing.parse import select_docs, write_atomic
 
 OUT_DIR = paths.CHUNKS
 INDEX_DIR = paths.INDEX
-COLLECTION = "chunks"
+COLLECTION = "chunks"  # one collection per embedding model: "chunks", "chunks__<model>"
+
+
+def collection_name(model: str) -> str:
+    """The Chroma collection of an embedding model's vectors (models differ in dimensions)."""
+    if model == "embeddinggemma-2:740m":  # the first model keeps the collection it filled
+        return COLLECTION
+    return COLLECTION + "__" + re.sub(r"[^a-zA-Z0-9_-]", "_", model)[:50].strip("_-")
 
 
 def sha256(path: Path) -> str:
@@ -62,7 +71,8 @@ def store(index_dir: Path = INDEX_DIR) -> Any:
     client = chromadb.PersistentClient(
         path=str(index_dir / "chroma"), settings=chromadb.Settings(anonymized_telemetry=False)
     )
-    return client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+    name = collection_name(retrieval.SETTINGS["embedding_model"])
+    return client.get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
 
 
 def is_stored(collection: Any, doc_id: str) -> bool:
@@ -173,13 +183,16 @@ class NoChunks:
 def load_retriever(
     doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR, index_dir: Path = INDEX_DIR
 ) -> Any:
-    """The chosen retriever (hybrid: BM25 and stored embeddings) over the indexed reports."""
+    """The chosen retriever over the indexed reports: the stored embeddings alone (E13), or
+    fused with BM25 (`retriever: hybrid`, E6)."""
     found = load_chunks(doc_ids, chunk_dir)
     if not found:
         return NoChunks()
     embedding = StoredEmbeddingRetriever(
         store(index_dir), doc_ids, retrieval.SETTINGS["embedding_model"]
     )
+    if retrieval.SETTINGS.get("retriever", "hybrid") == "embedding":
+        return embedding
     return retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
 
 
@@ -194,7 +207,8 @@ def main(
     todo = [d for d in docs if not is_up_to_date(d, out_dir, collection, clean_dir)]
     for doc_id in sorted(set(docs) - set(todo)):
         print(f"{doc_id}: up to date, skipped")
-    if todo and not ollama_running():
+    local = llm.is_local(retrieval.SETTINGS["embedding_model"])
+    if todo and local and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
     for doc_id in todo:

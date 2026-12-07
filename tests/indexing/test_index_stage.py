@@ -74,6 +74,7 @@ def test_the_loaded_retriever_searches_the_indexed_reports(dirs) -> None:
 
 
 def test_stops_when_ollama_is_not_running(dirs, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(index.llm, "is_local", lambda model: True)  # a local embedding model
     monkeypatch.setattr(index, "ollama_running", lambda: False)
     assert index.main(["--docs", DOC], **dirs) == 1
     assert "Ollama is not running" in capsys.readouterr().err

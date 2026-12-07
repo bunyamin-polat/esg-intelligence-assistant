@@ -51,6 +51,7 @@ def test_writes_checked_observations_and_skips_an_unchanged_report(dirs, capsys)
 
 def test_stops_with_a_message_when_ollama_is_not_running(dirs, monkeypatch, capsys) -> None:
     clean, out = dirs
+    monkeypatch.setattr(kpi.llm, "is_local", lambda model: True)  # a local mapper needs Ollama
     monkeypatch.setattr(kpi, "ollama_running", lambda: False)
     assert kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 1
     assert "Ollama is not running" in capsys.readouterr().err
