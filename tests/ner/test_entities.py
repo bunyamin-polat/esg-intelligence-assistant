@@ -63,3 +63,14 @@ def test_a_report_gives_its_entities(tmp_path) -> None:
     assert stage.is_up_to_date("nvidia_fy2025_sr", out, clean)
     (clean / "nvidia_fy2025_sr.jsonl").write_text(lines + "\n", encoding="utf-8")
     assert not stage.is_up_to_date("nvidia_fy2025_sr", out, clean)
+
+
+def test_an_entity_takes_the_context_of_its_name_or_an_alias() -> None:
+    contexts = {("organization", "RBA"): "industry coalition NVIDIA is a member of"}
+    found = stage.group("nvidia_fy2025_sr", MENTIONS, ELEMENTS, contexts)
+    rba, gri = found
+    assert (
+        rba.name == "Responsible Business Alliance"
+        and rba.context == contexts[("organization", "RBA")]
+    )
+    assert gri.context == ""

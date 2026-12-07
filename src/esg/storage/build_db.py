@@ -69,6 +69,7 @@ CREATE TABLE entities (
     label TEXT NOT NULL,
     name TEXT NOT NULL,
     aliases TEXT NOT NULL,  -- JSON list, such as an abbreviation
+    context TEXT NOT NULL,  -- what the report says about it, a few words written by the model
     pages TEXT NOT NULL,  -- JSON list
     n_mentions INTEGER NOT NULL
 );
@@ -147,13 +148,14 @@ def build(
 def insert_entities(con: sqlite3.Connection, entities: list[dict[str, Any]]) -> None:
     for e in entities:
         cursor = con.execute(
-            """INSERT INTO entities (doc_id, label, name, aliases, pages, n_mentions)
-            VALUES (?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO entities (doc_id, label, name, aliases, context, pages, n_mentions)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 e["doc_id"],
                 e["label"],
                 e["name"],
                 json.dumps(e["aliases"]),
+                e.get("context", ""),
                 json.dumps(e["pages"]),
                 len(e["mentions"]),
             ),
