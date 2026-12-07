@@ -138,6 +138,8 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
     mlflow.set_experiment(EXPERIMENT)
     name = " · ".join(str(params[k]) for k in ("context", "wording", "model"))
+    if params.get("retriever", "index") != "index":
+        name += f" · {params['retriever']} {params['embedding_model']}"
     with mlflow.start_run(run_name=name) as run:
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)
@@ -162,6 +164,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--model", help="an Ollama model, or openrouter:<id> for an API model (E12)"
     )
+    parser.add_argument(
+        "--retriever",
+        choices=["hybrid", "embedding"],
+        help="build this retriever in memory instead of loading the index (E13)",
+    )
+    parser.add_argument("--embedding-model", help="with --retriever: the embedding model (E13)")
     args = parser.parse_args(argv)
     if args.model:
         config["model"] = args.model
@@ -174,7 +182,13 @@ def main(argv: list[str] | None = None) -> int:
         if not chunks:
             print(f"{doc_id}: no index; run the index stage first", file=sys.stderr)
             return 1
-        retriever = load_retriever([doc_id])
+        if args.retriever:
+            from esg.indexing.retrieval import EMBEDDING_MODEL, make_retriever
+
+            embedding_model = args.embedding_model or EMBEDDING_MODEL
+            retriever = make_retriever(args.retriever, chunks, model=embedding_model)
+        else:
+            retriever = load_retriever([doc_id])
         for mode in args.context:
             for wording in args.wording:
                 print(f"{doc_id} · {mode} · {wording}")
@@ -193,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
                         "model": config["model"],
                         "prompt": config["prompt"],
                         "budget_words": config["budget_words"],
+                        "retriever": args.retriever or "index",
+                        "embedding_model": args.embedding_model or "index",
                         "n_questions": len(rows),
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
