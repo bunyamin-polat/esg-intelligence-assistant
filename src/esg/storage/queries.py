@@ -93,3 +93,38 @@ def entities(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
         record["mentions"] = by_entity[record["id"]]
         out.append(record)
     return out
+
+
+def summary(db_path: Path, doc_id: str) -> dict[str, Any] | None:
+    """A report's summary: its method and model, its topics in template order, each with its
+    `state` and `targets` bullets, and its `targets` table; None when it has none."""
+    with closing(connect(db_path)) as con:
+        head = con.execute("SELECT * FROM summaries WHERE doc_id = ?", (doc_id,)).fetchone()
+        if head is None:
+            return None
+        bullets = con.execute(
+            "SELECT * FROM summary_bullets WHERE doc_id = ? ORDER BY id", (doc_id,)
+        ).fetchall()
+        targets = con.execute(
+            "SELECT * FROM targets WHERE doc_id = ? ORDER BY id", (doc_id,)
+        ).fetchall()
+    topics: dict[str, dict[str, Any]] = {}
+    for b in bullets:
+        topic = topics.setdefault(
+            b["topic"], {"topic": b["topic"], "title": b["topic_title"], "state": [], "targets": []}
+        )
+        kind = "state" if b["kind"] == "state" else "targets"
+        topic[kind].append(
+            {
+                "text": b["text"],
+                "pages": json.loads(b["pages"]),
+                "unverified": json.loads(b["unverified"]),
+            }  # fmt: skip
+        )
+    return dict(head) | {
+        "topics": list(topics.values()),
+        "targets": [
+            dict(t) | {"pages": json.loads(t["pages"]), "unverified": json.loads(t["unverified"])}
+            for t in targets
+        ],
+    }

@@ -62,8 +62,29 @@ ENTITIES = [
 ]
 
 
-@pytest.fixture
-def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+SUMMARY = {
+    "doc_id": "nvidia_fy2025_sr",
+    "method": "map_reduce",
+    "topics": [
+        {
+            "topic": "climate",
+            "title": "Climate and emissions",
+            "state": [
+                {"text": "Scope 1 was 12,952 MT CO2e in FY25.", "pages": [29], "unverified": []},
+                {"text": "Emissions fell 9% in FY25.", "pages": [11, 29], "unverified": ["9"]},
+            ],
+            "targets": [{"text": "Halve scope 1 and 2 by FY30.", "pages": [12], "unverified": []}],
+        }
+    ],
+    "targets": [
+        {"topic": "climate", "goal": "Reduce absolute scope 1 and 2 emissions 50%",
+         "target_value": "50%", "base_year": "FY23", "target_year": "FY30", "status": "new",
+         "progress": "", "pages": [12], "unverified": []}
+    ],
+}  # fmt: skip
+
+
+def make_db(tmp_path: Path, entities: list[dict] = ENTITIES, summary: dict | None = None) -> Path:
     kpi_dir = tmp_path / "kpi"
     kpi_dir.mkdir()
     found = check(
@@ -80,10 +101,22 @@ def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
     entities_dir = tmp_path / "entities"
     entities_dir.mkdir()
-    lines = "".join(json.dumps(e) + "\n" for e in ENTITIES)
+    lines = "".join(json.dumps(e) + "\n" for e in entities)
     (entities_dir / "nvidia_fy2025_sr.jsonl").write_text(lines, encoding="utf-8")
+    summaries_dir = tmp_path / "summaries"
+    summaries_dir.mkdir()
+    if summary:
+        (summaries_dir / "nvidia_fy2025_sr.json").write_text(json.dumps(summary))
+        meta = {"method": "map_reduce", "model": "openrouter:qwen/qwen3.8-27b"}
+        (summaries_dir / "nvidia_fy2025_sr.meta.json").write_text(json.dumps(meta))
     path = tmp_path / "esg.db"
-    build(path, kpi_dir, entities_dir)
+    build(path, kpi_dir, entities_dir, summaries_dir)
+    return path
+
+
+@pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = make_db(tmp_path)  # no summary: the summary tab only says how to build one
     monkeypatch.setenv("ESG_DB", str(path))
     return path
 
@@ -159,3 +192,24 @@ def test_shows_one_group(db: Path) -> None:
     ]  # groups without entities are left out
     group.set_value("People and roles").run()
     assert list(at.dataframe[1].value["Entity"]) == ["Jensen Huang"]
+
+
+def test_the_summary_shows_kpis_bullets_with_pages_targets_and_standards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entities = [*ENTITIES, entity("standard", "GRI Standards")]
+    monkeypatch.setenv("ESG_DB", str(make_db(tmp_path, entities, SUMMARY)))
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    glance, targets = at.dataframe[0].value, at.dataframe[1].value  # KPIs are [2], entities [3]
+    assert list(glance["Metric"]) == [
+        "Scope 1 emissions",
+        "Scope 3 emissions",
+        "Scope 3 category 2: Capital goods",
+    ]  # the report's own year only, KPIs only
+    assert list(targets["By"]) == ["FY30"] and list(targets["Status"]) == ["New"]
+    text = " ".join(m.value for m in at.markdown)
+    assert "Scope 1 was 12,952 MT CO2e in FY25. *(p. 29)*" in text
+    assert "*(pp. 11, 29)* ⚠ *9 not found on the cited page*" in text
+    assert "Halve scope 1 and 2 by FY30." in text and "GRI Standards" in text
+    assert any("Not covered by the report: Energy, Water" in c.value for c in at.caption)

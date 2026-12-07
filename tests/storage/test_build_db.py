@@ -105,44 +105,9 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
     assert spans == [(3, 14, 43), (5, 2, 5)]
 
 
-SUMMARY = {
-    "doc_id": "nvidia_fy2025_sr",
-    "method": "map_reduce",
-    "topics": [
-        {
-            "topic": "climate",
-            "title": "Climate and emissions",
-            "state": [{"text": "Scope 1 was 12,952 MT CO2e.", "pages": [29], "unverified": []}],
-            "targets": [{"text": "Halve scope 1 and 2 by FY30.", "pages": [12], "unverified": []}],
-        }
-    ],
-    "targets": [
-        {
-            "topic": "climate",
-            "goal": "Reduce absolute scope 1 and 2 emissions 50%",
-            "target_value": "50%",
-            "base_year": "FY23",
-            "target_year": "FY30",
-            "status": "new",
-            "progress": "",
-            "pages": [12],
-            "unverified": [],
-        }
-    ],
-}
-
-
-def write_summary(summaries_dir: Path) -> None:
-    summaries_dir.mkdir()
-    (summaries_dir / "nvidia_fy2025_sr.json").write_text(json.dumps(SUMMARY))
-    meta = {"method": "map_reduce", "model": "openrouter:qwen/qwen3.8-27b"}
-    (summaries_dir / "nvidia_fy2025_sr.meta.json").write_text(json.dumps(meta))
-
-
-def test_a_summary_its_bullets_and_targets_are_loaded(tmp_path: Path) -> None:
-    write_summary(tmp_path / "summaries")
+def test_a_summary_its_bullets_and_targets_are_loaded(tmp_path: Path, summaries_dir) -> None:
     db = tmp_path / "esg.db"
-    counts = build(db, tmp_path / "kpi", tmp_path / "entities", tmp_path / "summaries")
+    counts = build(db, tmp_path / "kpi", tmp_path / "entities", summaries_dir)
     assert counts["summaries"] == 1
     with sqlite3.connect(db) as con:
         assert con.execute("SELECT method, model FROM summaries").fetchone() == (
