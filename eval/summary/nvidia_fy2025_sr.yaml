@@ -1,0 +1,170 @@
+# Silver set: the targets of nvidia_fy2025_sr, listed by three models reading
+# the whole report (python -m esg.eval.summary silver); their own lists are in the
+# .jury.json beside it. A target is kept when two of the three list it (the same level
+# and deadline on a shared page); one_vote is not scored.
+# Nobody checked it by hand.
+doc_id: nvidia_fy2025_sr
+jury:
+- gpt-6.2-sol
+- gemini-4-hydrogen
+- claude-sonnet-5.5
+listed:
+  gpt-6.2-sol: 14
+  gemini-4-hydrogen: 6
+  claude-sonnet-5.5: 8
+targets:
+- goal: Match 100% of our global electricity usage for offices and data centers under our operational
+    control by FY25
+  target_value: 100%
+  base_year: ''
+  target_year: FY25
+  status: achieved
+  pages:
+  - 5
+  - 6
+  - 11
+  - 12
+  - 30
+  - 39
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Audit 100% of our strategic suppliers every two years
+  target_value: 100%
+  base_year: ''
+  target_year: ''
+  status: not_met
+  pages:
+  - 6
+  - 20
+  - 26
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Engage manufacturing suppliers comprising at least 67% of NVIDIA's scope 3 category 1 GHG emissions
+  target_value: at least 67%
+  base_year: ''
+  target_year: ''
+  status: achieved
+  pages:
+  - 6
+  - 11
+  - 20
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Maintain 100% renewable electricity for offices and data centers under our operational control
+  target_value: 100%
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 11
+  - 12
+  votes:
+  - gpt-6.2-sol
+  - claude-sonnet-5.5
+- goal: Reduce absolute scope 1 and 2 emissions 50% by FY30
+  target_value: 50%
+  base_year: FY23
+  target_year: FY30
+  status: new
+  pages:
+  - 12
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Reduce scope 3 emissions intensity from use of sold GPU products by 75% per PFLOP by FY30
+  target_value: 75% per PFLOP
+  base_year: FY23
+  target_year: FY30
+  status: new
+  pages:
+  - 12
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Achieve 100% Responsible Minerals Assurance Process-compliant 3TG processing facilities
+  target_value: 100%
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 18
+  votes:
+  - gpt-6.2-sol
+  - gemini-4-hydrogen
+  - claude-sonnet-5.5
+- goal: Review and update our Human Rights and Responsible Minerals policies
+  target_value: ''
+  base_year: ''
+  target_year: FY26
+  status: new
+  pages:
+  - 25
+  votes:
+  - gpt-6.2-sol
+  - claude-sonnet-5.5
+one_vote:
+- goal: Build a validated dataset of 400,000 video clips covering 1,000 signed words
+  target_value: 400,000 video clips covering 1,000 signed words
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 4
+  votes:
+  - gpt-6.2-sol
+- goal: Publish our FY26 progress toward these targets by next year, along with a complete inventory of
+    NVIDIA's significant scope 3 emissions
+  target_value: complete inventory
+  base_year: ''
+  target_year: next year
+  status: new
+  pages:
+  - 12
+  votes:
+  - gpt-6.2-sol
+- goal: Achieve promotion parity based on a variety of considerations
+  target_value: promotion parity
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 15
+  - 39
+  votes:
+  - gpt-6.2-sol
+- goal: Only source from conflict-free refiners for cobalt and mica
+  target_value: only source from conflict-free refiners
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 18
+  votes:
+  - gpt-6.2-sol
+- goal: Use only conflict-free gold, tantalum, tungsten, and tin (3TG) in our products
+  target_value: only conflict-free
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 18
+  votes:
+  - gpt-6.2-sol
+- goal: Ensure our vendors maintain FSC certification for their corrugate paper and expand certification
+    at all new locations
+  target_value: all new locations
+  base_year: ''
+  target_year: ''
+  status: not_stated
+  pages:
+  - 21
+  votes:
+  - gpt-6.2-sol

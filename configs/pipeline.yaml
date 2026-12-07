@@ -17,5 +17,7 @@ stages:
     module: esg.indexing.index
   - name: entities
     module: esg.ner.entities
+  - name: summarize
+    module: esg.summarization.summaries
   - name: build_db
     module: esg.storage.build_db

@@ -50,6 +50,7 @@ USAGE: Counter = Counter()  # calls, input/output/reasoning tokens and cost of t
 # API models cannot switch thinking off (OpenRouter: "reasoning is mandatory"); at effort "low"
 # most think little, but the answer's token bound has to leave them room for it
 REASONING_HEADROOM = 4096
+NO_SAMPLING = ("openai/", "anthropic/")  # API models that take no temperature or seed
 MODELS = paths.ROOT / "configs" / "models.yaml"
 PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
@@ -168,12 +169,16 @@ def chat_model(config: dict[str, Any]) -> Any:
         key = secret("OPENROUTER_API_KEY")
         if not key:
             raise RuntimeError("OPENROUTER_API_KEY is not set: add it to .env")
+        model_id = model.removeprefix(OPENROUTER)
+        # GPT's and Claude's endpoints take no temperature or seed while they reason, and their
+        # reasoning cannot be switched off: asked for either, no provider takes the call
+        fixed = not model_id.startswith(NO_SAMPLING)
         return ChatOpenAI(
-            model=model.removeprefix(OPENROUTER),
+            model=model_id,
             base_url=OPENROUTER_URL,
             api_key=key,
-            temperature=config["temperature"],
-            seed=config.get("seed"),
+            temperature=config["temperature"] if fixed else None,
+            seed=config.get("seed") if fixed else None,
             max_tokens=config["num_predict"] + REASONING_HEADROOM
             if config.get("num_predict")
             else None,

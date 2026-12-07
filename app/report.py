@@ -1,7 +1,10 @@
-"""Report view: a report's KPIs and named entities under its PDF page.
+"""Report view: a report's summary, KPIs and named entities beside its PDF page.
 
 Run with `make app` (http://localhost:8502). Numbers come from the SQLite database that
 `make pipeline` builds (data/db/esg.db), never from an LLM.
+- Summary: the same template for every report: the KPIs of its year from the tables, then per
+  topic what the report says on the current state and the targets, each bullet with its pages,
+  the targets table and the standards it names; pick a cited page to read it.
 - KPIs: select a row of the KPI table; the page opens with the KPI's table cell framed in red
   and the page's other KPI cells tinted.
 - Entities: grouped like the questions a reader asks (standards and certifications,
@@ -13,13 +16,20 @@ import os
 from pathlib import Path
 
 import streamlit as st
+import yaml
 
 from esg import paths, viewer
 from esg.ingestion.manifest import load_manifest
-from esg.storage.queries import entities, observations, reports_with_kpis
+from esg.storage.queries import entities, observations, reports_with_kpis, summary
 
 DB = Path(os.environ.get("ESG_DB", paths.DB))
 SCALE = 1.6
+SUMMARY_TOPICS = {  # the summary template's topics (configs/summary.yaml), key -> title
+    key: topic["title"]
+    for key, topic in yaml.safe_load(
+        (paths.ROOT / "configs" / "summary.yaml").read_text(encoding="utf-8")
+    )["topics"].items()
+}
 
 st.set_page_config(page_title="ESG report view", layout="wide")
 
@@ -82,7 +92,104 @@ with st.sidebar:
         "covers several metrics."
     )
 
-kpi_tab, entity_tab = st.tabs(["KPIs", "Entities"])
+STATUS = {"achieved": "Achieved", "on_track": "On track", "not_met": "Not met",
+          "new": "New", "not_stated": "–"}  # fmt: skip
+
+
+def pages_text(pages: list[int]) -> str:
+    return ("p. " if len(pages) == 1 else "pp. ") + ", ".join(map(str, pages))
+
+
+def bullet_line(b: dict) -> str:
+    line = f"- {b['text']} *({pages_text(b['pages'])})*"
+    if b["unverified"]:
+        line += f" ⚠ *{', '.join(b['unverified'])} not found on the cited page*"
+    return line
+
+
+summary_tab, kpi_tab, entity_tab = st.tabs(["Summary", "KPIs", "Entities"])
+with summary_tab:
+    found_summary = summary(DB, doc_id)
+    if found_summary is None:
+        st.info("No summary for this report yet: run `make pipeline`.")
+    else:
+        text_col, page_col = st.columns([3, 2])
+        with text_col:
+            st.subheader(f"{report['company'].title()} · {report['report_title']}")
+            st.caption(
+                f"Fiscal year {report['coverage_fiscal_year']}: {report['period_start']} to "
+                f"{report['period_end']}. As reported by the company."
+            )
+            glance = [
+                r for r in rows
+                if r["role"] == "kpi" and r["fiscal_year"] == report["coverage_fiscal_year"]
+            ]  # fmt: skip
+            if glance:
+                st.markdown("**At a glance** (from the report's tables)")
+                st.dataframe(
+                    [
+                        {
+                            "Metric": r["metric_name"],
+                            "Value": number(r["value"]),
+                            "Unit": r["unit"] or "?",
+                            "Page": r["page"],
+                        }
+                        for r in glance
+                    ],  # fmt: skip
+                    hide_index=True,
+                    width="stretch",
+                )
+            for topic in found_summary["topics"]:
+                st.markdown(f"#### {topic['title']}")
+                if topic["state"]:
+                    st.markdown("**Current state**\n" + "\n".join(map(bullet_line, topic["state"])))
+                if topic["targets"]:
+                    st.markdown("**Targets**\n" + "\n".join(map(bullet_line, topic["targets"])))
+            covered = {t["topic"] for t in found_summary["topics"]}
+            missing = [t for t in SUMMARY_TOPICS if t not in covered]
+            if missing:
+                titles = ", ".join(SUMMARY_TOPICS[t] for t in missing)
+                st.caption(f"Not covered by the report: {titles}.")
+            if found_summary["targets"]:
+                st.markdown("#### Targets")
+                st.dataframe(
+                    [
+                        {
+                            "Goal": t["goal"],
+                            "Level": t["target_value"],
+                            "Base": t["base_year"],
+                            "By": t["target_year"],
+                            "Status": STATUS[t["status"]],
+                            "Progress": t["progress"],
+                            "Pages": ", ".join(map(str, t["pages"])),
+                        }
+                        for t in found_summary["targets"]
+                    ],  # fmt: skip
+                    hide_index=True,
+                    width="stretch",
+                )
+            standards = [e["name"] for e in entities(DB, doc_id) if e["label"] == "standard"]
+            if standards:
+                st.markdown("**Standards and certifications named:** " + ", ".join(standards))
+            st.caption(
+                "Bullets and targets are written by a language model from the report's pages "
+                f"({found_summary['model'].removeprefix('openrouter:')}); every number is "
+                "checked against the pages a bullet cites, and ⚠ marks one not found there. "
+                "Not checked by hand."
+            )
+        with page_col:
+            cited = sorted(
+                {p for t in found_summary["topics"] for k in ("state", "targets")
+                 for b in t[k] for p in b["pages"]}
+                | {p for t in found_summary["targets"] for p in t["pages"]}
+            )  # fmt: skip
+            pdf_path = pdf_paths().get(doc_id)
+            if cited and pdf_path and Path(pdf_path).exists():
+                page = st.selectbox("Cited page", cited, key=f"summary-page-{doc_id}")
+                st.image(page_image(pdf_path, page), caption=f"Page {page}", width="stretch")
+            elif cited:
+                st.warning(f"The PDF of {doc_id} is not on disk: run `make pipeline`.")
+
 with kpi_tab:
     shown = [
         r

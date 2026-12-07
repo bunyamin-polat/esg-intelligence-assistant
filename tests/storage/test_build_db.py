@@ -34,8 +34,13 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
     (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
     db = tmp_path / "db" / "esg.db"
 
-    counts = build(db, kpi_dir, tmp_path / "no_entities")
-    assert counts == {"documents": len(load_manifest()), "metric_observations": 1, "entities": 0}
+    counts = build(db, kpi_dir, tmp_path / "no_entities", tmp_path / "no_summaries")
+    assert counts == {
+        "documents": len(load_manifest()),
+        "metric_observations": 1,
+        "entities": 0,
+        "summaries": 0,
+    }
     with sqlite3.connect(db) as con:
         con.row_factory = sqlite3.Row
         obs = con.execute("SELECT * FROM metric_observations").fetchone()
@@ -98,3 +103,18 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
     assert row == ("Responsible Business Alliance", '["RBA"]', "[3, 5]", 2)
     assert context == "industry coalition NVIDIA is a member of"
     assert spans == [(3, 14, 43), (5, 2, 5)]
+
+
+def test_a_summary_its_bullets_and_targets_are_loaded(tmp_path: Path, summaries_dir) -> None:
+    db = tmp_path / "esg.db"
+    counts = build(db, tmp_path / "kpi", tmp_path / "entities", summaries_dir)
+    assert counts["summaries"] == 1
+    with sqlite3.connect(db) as con:
+        assert con.execute("SELECT method, model FROM summaries").fetchone() == (
+            "map_reduce",
+            "openrouter:qwen/qwen3.8-27b",
+        )
+        bullets = con.execute("SELECT topic, kind, pages FROM summary_bullets ORDER BY id")
+        assert bullets.fetchall() == [("climate", "state", "[29]"), ("climate", "target", "[12]")]
+        target = con.execute("SELECT goal, target_year, status FROM targets").fetchone()
+    assert target == ("Reduce absolute scope 1 and 2 emissions 50%", "FY30", "new")

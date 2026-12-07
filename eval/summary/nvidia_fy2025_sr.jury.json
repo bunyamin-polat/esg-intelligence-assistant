@@ -1,0 +1,402 @@
+{
+ "openrouter:openai/gpt-6.2-sol": [
+  {
+   "topic": "energy",
+   "goal": "Match 100% of our global electricity usage for offices and data centers under our operational control by FY25",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "FY25",
+   "progress": "Achieved 100% renewable electricity in FY25, reducing Scope 2 market-based emissions to zero.",
+   "status": "achieved",
+   "pages": [
+    5,
+    6,
+    11,
+    12,
+    30,
+    39
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "energy",
+   "goal": "Maintain 100% renewable electricity for offices and data centers under our operational control",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Achieved 100% in FY25 and plans to continue the goal annually.",
+   "status": "not_stated",
+   "pages": [
+    11,
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce absolute scope 1 and 2 emissions 50% by FY30",
+   "target_value": "50%",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce scope 3 emissions intensity from use of sold GPU products by 75% per PFLOP by FY30",
+   "target_value": "75% per PFLOP",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Publish our FY26 progress toward these targets by next year, along with a complete inventory of NVIDIA's significant scope 3 emissions",
+   "target_value": "complete inventory",
+   "base_year": "",
+   "target_year": "next year",
+   "progress": "",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Engage manufacturing suppliers comprising at least 67% of NVIDIA's scope 3 category 1 GHG emissions",
+   "target_value": "at least 67%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Achieved ahead of schedule. In FY25, NVIDIA engaged suppliers comprising over 80% of Scope 3 category 1 emissions.",
+   "status": "achieved",
+   "pages": [
+    6,
+    11,
+    20
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Audit 100% of our strategic suppliers every two years",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "In FY25, NVIDIA reviewed VAP audits on 48% of strategic suppliers, bringing total audits in the past two years to 91%.",
+   "status": "not_met",
+   "pages": [
+    6,
+    20,
+    26
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Use only conflict-free gold, tantalum, tungsten, and tin (3TG) in our products",
+   "target_value": "only conflict-free",
+   "base_year": "",
+   "target_year": "",
+   "progress": "NVIDIA removed noncompliant 3TG smelters and refiners from its supply chain.",
+   "status": "not_stated",
+   "pages": [
+    18
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Achieve 100% Responsible Minerals Assurance Process-compliant 3TG processing facilities",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "NVIDIA removed noncompliant 3TG smelters and refiners; 100% of suppliers and component manufacturers responded with the requested information.",
+   "status": "not_stated",
+   "pages": [
+    18
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Only source from conflict-free refiners for cobalt and mica",
+   "target_value": "only source from conflict-free refiners",
+   "base_year": "",
+   "target_year": "",
+   "progress": "NVIDIA collects cobalt and mica smelter data from strategic suppliers and reports initial results to customers.",
+   "status": "not_stated",
+   "pages": [
+    18
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "circularity",
+   "goal": "Ensure our vendors maintain FSC certification for their corrugate paper and expand certification at all new locations",
+   "target_value": "all new locations",
+   "base_year": "",
+   "target_year": "",
+   "progress": "",
+   "status": "not_stated",
+   "pages": [
+    21
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "people",
+   "goal": "Achieve promotion parity based on a variety of considerations",
+   "target_value": "promotion parity",
+   "base_year": "",
+   "target_year": "",
+   "progress": "NVIDIA tracks equity and parity in retention, promotions, and pay.",
+   "status": "not_stated",
+   "pages": [
+    15,
+    39
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "people",
+   "goal": "Build a validated dataset of 400,000 video clips covering 1,000 signed words",
+   "target_value": "400,000 video clips covering 1,000 signed words",
+   "base_year": "",
+   "target_year": "",
+   "progress": "NVIDIA and partners launched Signs, an AI-powered platform that lets users practice signing and receive real-time feedback.",
+   "status": "not_stated",
+   "pages": [
+    4
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "governance",
+   "goal": "Review and update our Human Rights and Responsible Minerals policies",
+   "target_value": "",
+   "base_year": "",
+   "target_year": "FY26",
+   "progress": "NVIDIA commissioned a human rights saliency assessment in FY25 and plans to use the results to guide policy and program enhancements.",
+   "status": "new",
+   "pages": [
+    25
+   ],
+   "unverified": []
+  }
+ ],
+ "openrouter:google/gemini-4-hydrogen": [
+  {
+   "topic": "energy",
+   "goal": "Match 100% of global electricity usage for offices and data centers under operational control with renewable electricity by FY25.",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "FY25",
+   "progress": "Achieved 100% renewable electricity in FY25, reducing Scope 2 market-based emissions to zero, and will maintain 100% annually.",
+   "status": "achieved",
+   "pages": [
+    5,
+    6,
+    11,
+    12,
+    30,
+    39
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Engage manufacturing suppliers comprising at least 67% of Scope 3 category 1 GHG emissions for science-based targets.",
+   "target_value": "67%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Achieved ahead of schedule; in FY25, engaged suppliers comprising over 80% of Scope 3 category 1 emissions.",
+   "status": "achieved",
+   "pages": [
+    6,
+    11,
+    20
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce absolute Scope 1 and 2 emissions 50% by FY30 from a FY23 base year.",
+   "target_value": "50%",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "Plan to publish FY26 progress toward this target by next year.",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce Scope 3 emissions intensity from use of sold GPU products by 75% per PFLOP by FY30.",
+   "target_value": "75% per PFLOP",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "Plan to publish FY26 progress toward this target by next year.",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Use only conflict-free 3TG and achieve 100% Responsible Minerals Assurance Process-compliant 3TG processing facilities.",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Removed noncompliant 3TG smelters and refiners; 100% of suppliers and component manufacturers responded with requested information.",
+   "status": "not_stated",
+   "pages": [
+    18
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Audit 100% of strategic suppliers every two years.",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Reviewed VAP audits on 48% of strategic suppliers in FY25, bringing total audits in the past two years to 91%.",
+   "status": "not_stated",
+   "pages": [
+    6,
+    20,
+    26
+   ],
+   "unverified": []
+  }
+ ],
+ "openrouter:anthropic/claude-sonnet-5.5": [
+  {
+   "topic": "energy",
+   "goal": "Purchase or generate enough renewable electricity to match 100% of global electricity usage for offices and data centers under operational control",
+   "target_value": "100%",
+   "base_year": "FY23",
+   "target_year": "FY25",
+   "progress": "Achieved 100% renewable electricity in FY25 for offices and data centers under operational control; reduced Scope 2 market-based emissions to zero.",
+   "status": "achieved",
+   "pages": [
+    5,
+    6,
+    11,
+    12,
+    39
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "energy",
+   "goal": "Continue goal of 100% renewable electricity use annually",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Achieved 100% in FY25 and will maintain it.",
+   "status": "on_track",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Engage manufacturing suppliers comprising at least 67% of Scope 3 category 1 GHG emissions, for adoption of science-based targets",
+   "target_value": "67%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Achieved ahead of schedule; in FY25 engaged suppliers comprising over 80% of Scope 3 category 1 emissions.",
+   "status": "achieved",
+   "pages": [
+    6,
+    11,
+    20
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce absolute scope 1 and 2 emissions 50% by FY30 (SBTi validated)",
+   "target_value": "50%",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "FY26 progress to be published next year; Scope 1 and 2 market-based emissions fell from 70,343 (FY23) to 12,952 mt CO2e in FY25.",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": [
+    "70343",
+    "12952"
+   ]
+  },
+  {
+   "topic": "climate",
+   "goal": "Reduce scope 3 emissions intensity from use of sold GPU products by 75% per PFLOP by FY30",
+   "target_value": "75% per PFLOP",
+   "base_year": "FY23",
+   "target_year": "FY30",
+   "progress": "FY26 progress toward target to be published next year.",
+   "status": "new",
+   "pages": [
+    12
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Audit 100% of strategic suppliers every two years",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "every two years",
+   "progress": "In FY25 reviewed VAP audits on 48% of strategic suppliers, bringing total audits in the past two years to 91%.",
+   "status": "not_met",
+   "pages": [
+    20,
+    26
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "supply_chain",
+   "goal": "Use only conflict-free 3TG and achieve 100% RMAP-compliant 3TG processing facilities",
+   "target_value": "100%",
+   "base_year": "",
+   "target_year": "",
+   "progress": "Removed noncompliant 3TG smelters and refiners from supply chain; 100% of suppliers responded with requested information.",
+   "status": "not_stated",
+   "pages": [
+    18
+   ],
+   "unverified": []
+  },
+  {
+   "topic": "governance",
+   "goal": "Review and update Human Rights and Responsible Minerals policies in FY26",
+   "target_value": "",
+   "base_year": "",
+   "target_year": "FY26",
+   "progress": "Human rights saliency assessment completed in FY25 to guide policy enhancement.",
+   "status": "new",
+   "pages": [
+    25
+   ],
+   "unverified": []
+  }
+ ]
+}

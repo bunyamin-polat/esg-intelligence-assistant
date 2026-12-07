@@ -21,6 +21,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (pilot report, evaluated) |
 | 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | In progress |
+| 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | In progress (pilot report, evaluated) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -89,13 +90,15 @@ make airflow-stop  # stop the background Airflow
 
 ## Report view
 
-The first page of the app: a report's KPIs and named entities under its PDF page, each linked to where it was found.
+The first page of the app: a report's summary, KPIs and named entities beside its PDF page, each linked to where it was found.
 
 ```bash
 make app  # http://localhost:8502
 ```
 
 Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged, or one that covers several metrics (Scope 3 categories the report gives as one number), carries a warning, so you know where to look first. Check values such as the Scope 1 and 2 total only serve to validate the KPIs: they stay hidden unless you switch them on. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
+
+The Summary tab opens first. Under the report's title and period come its KPIs for the report's own year, read from the database, then each topic's bullets on the current state and the targets, the targets table (goal, level, base year, deadline, status, progress) and the standards the report names. Each bullet ends with its pages, and ⚠ marks a number not found on them; pick a cited page beside the text to read it. The bullets are written by a language model and say so.
 
 The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on and what the report says about it, in a few words the model wrote from the page (marked as not checked by hand). Select one: every occurrence of its name on the page is framed.
 
@@ -206,6 +209,26 @@ uv run python -m esg.eval.ner      # score the extractors on the gold set, logge
 uv run python -m esg.eval.profile  # E9: fixed questions against reading every page
 ```
 
+## Summaries
+
+The `summarize` stage writes every report on one template (`configs/summary.yaml`), so reports can be read side by side. The model reads the report in batches of pages and notes the current state and the targets, with their pages. One call per topic then writes the bullets from those notes. The topics are climate, energy, water, circularity, nature, supply chain, people and governance. The targets go into a table: goal, level, base year, deadline, status, progress and pages. Code drops a bullet that cites no page the model read, and checks every number against the pages cited. The KPIs at the top of a summary come from the database, never from the model.
+
+Scored on the pilot report, three runs (E11, [`docs/evaluation.md`](docs/evaluation.md)):
+
+| Method | Runs with a summary | Bullets the cited pages support | Numbers found on the cited pages | Targets F1 | Cost per report |
+| --- | --- | --- | --- | --- | --- |
+| **Page batches, then one call per topic** | **3 of 3** | **0.92** | **0.99** | **0.85** | $0.05 |
+| The whole report in one call | 2 of 3 (0 of 2 on a 117-page report) | 0.91 | 1.00 | 0.86 | $0.02 |
+
+- **Support** is judged by three models from other families (GPT, Gemini, Claude); a bullet counts when two of the three say its pages support it.
+- **Targets** are scored against the targets two of the three models list when each reads the whole report.
+- **The jury catches what the number check cannot.** One bullet gave FY24's water consumption as its withdrawal: both numbers were on the page, so only the jury caught it.
+
+```bash
+uv run python -m esg.eval.summary silver  # the jury lists the targets: eval/summary/<doc_id>.yaml
+uv run python -m esg.eval.summary score --runs 3  # summarize, judge and score, logged to MLflow
+```
+
 ## Data
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
@@ -235,6 +258,7 @@ Each report records the fiscal year it covers and the year it was published as s
 │   ├── extraction/   KPI schema, rules, LLM mapper, checks and the kpi stage
 │   ├── indexing/     chunking, retrievers and the index stage
 │   ├── ner/          entity extraction, name cleaning and the entities stage
+│   ├── summarization/ the summarize stage (topics, targets, number check)
 │   ├── storage/      build_db stage (SQLite)
 │   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes

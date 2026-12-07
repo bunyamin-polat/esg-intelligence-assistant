@@ -97,3 +97,15 @@ def test_every_read_closes_its_connection(tmp_path: Path, monkeypatch) -> None:
     for con in opened:
         with pytest.raises(sqlite3.ProgrammingError):  # "Cannot operate on a closed database"
             con.execute("SELECT 1")
+
+
+def test_a_summary_comes_back_by_topic_with_its_targets(tmp_path: Path, summaries_dir) -> None:
+    db = tmp_path / "esg.db"
+    build(db, tmp_path / "kpi", tmp_path / "entities", summaries_dir)
+    found = queries.summary(db, "nvidia_fy2025_sr")
+    assert found["method"] == "map_reduce"
+    (climate,) = found["topics"]
+    assert climate["title"] == "Climate and emissions"
+    assert climate["state"][0]["pages"] == [29] and climate["targets"][0]["pages"] == [12]
+    assert found["targets"][0]["target_year"] == "FY30"
+    assert queries.summary(db, "apple_fy2025_epr") is None
