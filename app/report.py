@@ -191,6 +191,9 @@ with entity_tab:
                 st.subheader(entity["name"])
                 aliases = f" · also “{'”, “'.join(entity['aliases'])}”" if entity["aliases"] else ""
                 st.caption(f"{entity['label']}{aliases} · {entity['n_mentions']} mentions")
+                if entity["context"]:
+                    st.markdown(entity["context"])
+                    st.caption("Written by the model from the report's page; not checked by hand.")
                 page = st.selectbox("Page", entity["pages"], key=f"entity-page-{entity['id']}")
         with left:
             pdf_path = pdf_paths().get(doc_id)
@@ -212,6 +215,7 @@ with entity_tab:
                     "Entity": e["name"] + (f" ({', '.join(e['aliases'])})" if e["aliases"] else ""),
                     "Group": GROUP_OF[e["label"]],
                     "Label": e["label"],
+                    "Context": e["context"],
                     "Pages": ", ".join(map(str, e["pages"])),
                     "Mentions": e["n_mentions"],
                 }

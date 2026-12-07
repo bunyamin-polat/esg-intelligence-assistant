@@ -45,12 +45,19 @@ def entity(label: str, name: str, **fields) -> dict:
         "aliases": [],
         "pages": [5],
         "mentions": [mention | {"label": label}],
+        "context": "",
     } | fields
 
 
 ENTITIES = [
     entity("person", "Jensen Huang"),
-    entity("organization", "Responsible Business Alliance", aliases=["RBA"], pages=[5, 26]),
+    entity(
+        "organization",
+        "Responsible Business Alliance",
+        aliases=["RBA"],
+        pages=[5, 26],
+        context="industry coalition NVIDIA is a member of",
+    ),  # fmt: skip
     entity("location", "Yokneam"),
 ]
 
@@ -137,6 +144,8 @@ def test_lists_the_entities_by_group_with_their_pages(db: Path) -> None:
     ]  # organizations, then people, then places
     assert list(table["Group"]) == ["Organizations and initiatives", "People and roles", "Places"]
     assert list(table["Pages"]) == ["5, 26", "5", "5"]
+    assert table["Context"][0] == "industry coalition NVIDIA is a member of"
+    assert "industry coalition NVIDIA is a member of" in " ".join(m.value for m in at.markdown)
 
 
 def test_shows_one_group(db: Path) -> None:

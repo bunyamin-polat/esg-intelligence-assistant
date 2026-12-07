@@ -66,6 +66,7 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
         "label": "organization",
         "name": "Responsible Business Alliance",
         "aliases": ["RBA"],
+        "context": "industry coalition NVIDIA is a member of",
         "pages": [3, 5],
         "mentions": [
             {
@@ -92,6 +93,8 @@ def test_entities_and_their_mentions_are_loaded(tmp_path: Path) -> None:
     assert build(db, tmp_path / "kpi", entities_dir)["entities"] == 1
     with sqlite3.connect(db) as con:
         row = con.execute("SELECT name, aliases, pages, n_mentions FROM entities").fetchone()
+        context = con.execute("SELECT context FROM entities").fetchone()[0]
         spans = con.execute('SELECT page, start, "end" FROM entity_mentions').fetchall()
     assert row == ("Responsible Business Alliance", '["RBA"]', "[3, 5]", 2)
+    assert context == "industry coalition NVIDIA is a member of"
     assert spans == [(3, 14, 43), (5, 2, 5)]

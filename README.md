@@ -97,7 +97,7 @@ make app  # http://localhost:8502
 
 Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged, or one that covers several metrics (Scope 3 categories the report gives as one number), carries a warning, so you know where to look first. Check values such as the Scope 1 and 2 total only serve to validate the KPIs: they stay hidden unless you switch them on. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
 
-The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on. Select one: every occurrence of its name on the page is framed.
+The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on and what the report says about it, in a few words the model wrote from the page (marked as not checked by hand). Select one: every occurrence of its name on the page is framed.
 
 ## Report Inspector
 
@@ -185,7 +185,7 @@ make eval     # quality gate: fails when retrieval or answers fall below configs
 
 ## Named entities
 
-The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A report the size of the pilot takes a few minutes through the API (about 8 on the local model).
+The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A second call per page describes each entity found in a few words: "wafer foundry partner", "assures the FY25 GHG data" (E15). A report the size of the pilot takes a few minutes through the API (about 8 on the local model).
 
 Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports ([`docs/evaluation.md`](docs/evaluation.md)):
 

@@ -17,4 +17,5 @@ models:
   # num_predict: the most tokens an answer may have; a page's entities take a few hundred
   # name: E7-E10 chose Qwen3.8 27B; the API serves the same model (E12), local "qwen3.8:27b"
   llm: {name: "openrouter:qwen/qwen3.8-27b", quantizations: [fp8], num_ctx: 8192, num_predict: 2048,
-        prompt: ner_llm_v3.md, unit: page}
+        prompt: ner_llm_v3.md, unit: page,
+        context: true, context_prompt: ner_context_v1.md}  # E15: a second call per page

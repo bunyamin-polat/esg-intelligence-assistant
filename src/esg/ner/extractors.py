@@ -56,6 +56,8 @@ class Result:
     # seconds each question took
     found_by: dict[tuple[str, str], set[str]] = field(default_factory=dict)
     seconds: dict[str, float] = field(default_factory=dict)
+    # (label, name) -> what the passage says about the entity, in a few words (prompt v5, E15)
+    contexts: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
 @cache
@@ -132,10 +134,19 @@ def company_name(doc_id: str) -> str:
 
 
 @cache
-def llm_output_model() -> type[BaseModel]:
+def llm_output_model(with_context: bool = False) -> type[BaseModel]:
     label = Literal[tuple(config()["labels"])]  # type: ignore[valid-type]
-    entity = create_model("Entity", text=(str, ...), label=(label, ...))
+    fields: dict[str, Any] = {"text": (str, ...), "label": (label, ...)}
+    if with_context:
+        fields["context"] = (str, ...)
+    entity = create_model("Entity", **fields)
     return create_model("Extraction", entities=(list[entity], ...))
+
+
+def context_output_model(names: tuple[str, ...]) -> type[BaseModel]:
+    """The context pass's answer: one context per listed name, and only for listed names."""
+    item = create_model("EntityContext", text=(Literal[names], ...), context=(str, ...))  # type: ignore[valid-type]
+    return create_model("Contexts", entities=(list[item], ...))
 
 
 class LLMExtractor:
@@ -147,6 +158,7 @@ class LLMExtractor:
         unit: str | None = None,
         normalize: bool = True,
         model: str | None = None,
+        context: bool | None = None,
     ) -> None:
         settings = config()["models"]["llm"]
         self.prompt_file = prompt or settings["prompt"]
@@ -154,6 +166,13 @@ class LLMExtractor:
         if self.unit not in UNITS:
             raise ValueError(f"unknown unit {self.unit!r}; choose from {UNITS}")
         self.normalize = normalize
+        # a second call per page describes the entities the first one found (E15)
+        self.context = settings.get("context", False) if context is None else context
+        self.context_prompt = (
+            (paths.ROOT / "prompts" / settings["context_prompt"]).read_text(encoding="utf-8")
+            if self.context
+            else ""
+        )
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
         self.run_config = {
             "model": model or settings["name"],  # `openrouter:<id>` runs through the API (E12)
@@ -197,8 +216,36 @@ class LLMExtractor:
             if answer is None:
                 result.stats["invalid_output"] += 1
                 continue
-            result.mentions += grounded(group, self.names(answer.entities), result.stats)
+            found = grounded(group, self.names(answer.entities), result.stats)
+            result.mentions += found
+            if self.context and found:
+                self.describe(doc_id, text, found, result)
         return result
+
+    def describe(self, doc_id: str, text: str, found: Sequence[Mention], result: Result) -> None:
+        """The context of each entity found on a page, from a second call that sees the page
+        and the list; the first page that says something about an entity wins."""
+        from esg.extraction.llm import ask
+
+        labels = {}
+        for m in found:
+            labels.setdefault(m.text, m.label)
+        listing = "\n".join(f"- {name} ({label})" for name, label in labels.items())
+        prompt = self.context_prompt
+        for key, value in {
+            "company": company_name(doc_id),
+            "entities": listing,
+            "text": text,
+        }.items():
+            prompt = prompt.replace("{{" + key + "}}", value)
+        answer = ask(prompt, context_output_model(tuple(labels)), self.run_config)
+        if answer is None:
+            result.stats["invalid_context"] += 1
+            return
+        for x in answer.entities:
+            words = " ".join(x.context.split()[:20])
+            if words:
+                result.contexts.setdefault((labels[x.text], x.text), words)
 
 
 def make_extractor(name: str, **options: Any) -> Any:

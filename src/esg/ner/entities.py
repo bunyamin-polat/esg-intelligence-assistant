@@ -45,6 +45,7 @@ class Entity:
     aliases: list[str] = field(default_factory=list)
     pages: list[int] = field(default_factory=list)
     mentions: list[dict] = field(default_factory=list)  # element_id, page, start, end, text
+    context: str = ""  # what the report says about it, in a few words, written by the model
 
 
 def in_scope(elements: Sequence[dict]) -> list[dict]:
@@ -72,9 +73,14 @@ def abbreviations(mentions: Sequence[Mention], text_of: dict[str, str]) -> dict[
     return found
 
 
-def group(doc_id: str, mentions: Sequence[Mention], elements: Sequence[dict]) -> list[Entity]:
+def group(
+    doc_id: str,
+    mentions: Sequence[Mention],
+    elements: Sequence[dict],
+    contexts: dict[tuple[str, str], str] | None = None,
+) -> list[Entity]:
     """One entity per label and name, an abbreviation folded into its full name, in order of
-    first mention."""
+    first mention, with the context of its name or, failing that, of an alias."""
     page_of = {e["element_id"]: e["page"] for e in elements}
     text_of = {e["element_id"]: e["text"] for e in elements}
     short = abbreviations(mentions, text_of)
@@ -88,8 +94,11 @@ def group(doc_id: str, mentions: Sequence[Mention], elements: Sequence[dict]) ->
         entity.mentions.append(asdict(m) | {"page": page})
         if page not in entity.pages:
             entity.pages.append(page)
+    contexts = contexts or {}
     for entity in entities.values():
         entity.pages.sort()
+        names = [entity.name, *entity.aliases]
+        entity.context = next((c for n in names if (c := contexts.get((entity.label, n)))), "")
     return list(entities.values())
 
 
@@ -124,7 +133,7 @@ def extract_report(
     elements = in_scope(read_elements(doc_id, clean_dir))
     extractor = extractor or LLMExtractor()
     result = extractor.extract(doc_id, elements)
-    found = group(doc_id, result.mentions, elements)
+    found = group(doc_id, result.mentions, elements, result.contexts)
     meta = {
         "doc_id": doc_id,
         "inputs": inputs(doc_id, clean_dir),
@@ -134,6 +143,7 @@ def extract_report(
         "n_elements": len(elements),
         "n_mentions": len(result.mentions),
         "n_entities": len(found),
+        "n_with_context": sum(bool(e.context) for e in found),
         "stats": dict(result.stats),
         "seconds": round(time.perf_counter() - start, 1),
     }
