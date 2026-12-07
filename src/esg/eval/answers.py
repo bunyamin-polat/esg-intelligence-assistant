@@ -28,6 +28,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Mapping
+from functools import partial
 from importlib.metadata import version
 from typing import Any
 
@@ -35,6 +36,7 @@ from esg import paths
 from esg.eval.gate import failures, limits
 from esg.eval.qa import GOLD_DIR, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
+from esg.extraction import llm
 from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
 from esg.qa.answer import CONTEXTS, Answer, answer_question
@@ -157,7 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="fail below configs/eval_thresholds.yaml"
     )
+    parser.add_argument(
+        "--model", help="an Ollama model, or openrouter:<id> for an API model (E12)"
+    )
     args = parser.parse_args(argv)
+    if args.model:
+        config["model"] = args.model
+    ask = partial(answer_question, config=config)
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
@@ -170,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
         for mode in args.context:
             for wording in args.wording:
                 print(f"{doc_id} · {mode} · {wording}")
-                rows = run(gold, chunks, retriever, mode, wording)
+                llm.USAGE.clear()
+                rows = run(gold, chunks, retriever, mode, wording, ask=ask)
                 means = aggregate(rows)
                 if args.check:
                     problems += failures(means, limits("qa", wording))
@@ -187,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
                         "n_questions": len(rows),
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
+                    metrics |= llm.usage_metrics()
                     log_to_mlflow(params, metrics, rows)
     if problems:
         print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
