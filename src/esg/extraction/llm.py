@@ -47,6 +47,9 @@ MAPPER, WRITER = "llm_mapper", "llm_writer"
 OPENROUTER = "openrouter:"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 USAGE: Counter = Counter()  # calls, input/output/reasoning tokens and cost of the calls so far
+# API models cannot switch thinking off (OpenRouter: "reasoning is mandatory"); at effort "low"
+# most think little, but the answer's token bound has to leave them room for it
+REASONING_HEADROOM = 4096
 MODELS = paths.ROOT / "configs" / "models.yaml"
 PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
@@ -166,7 +169,9 @@ def chat_model(config: dict[str, Any]) -> Any:
             api_key=key,
             temperature=config["temperature"],
             seed=config.get("seed"),
-            max_tokens=config.get("num_predict"),
+            max_tokens=config["num_predict"] + REASONING_HEADROOM
+            if config.get("num_predict")
+            else None,
             timeout=300,
             max_retries=3,
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
@@ -191,6 +196,13 @@ def chat_model(config: dict[str, Any]) -> Any:
 def record_usage(message: Any) -> None:
     """Add a reply's token counts, and OpenRouter's cost of it, to `USAGE`."""
     USAGE["calls"] += 1
+    if message is not None and hasattr(message, "prompt_tokens"):  # an API usage record
+        details = getattr(message, "completion_tokens_details", None)
+        USAGE["input_tokens"] += message.prompt_tokens or 0
+        USAGE["output_tokens"] += message.completion_tokens or 0
+        USAGE["reasoning_tokens"] += getattr(details, "reasoning_tokens", 0) or 0
+        USAGE["cost_usd"] += float(getattr(message, "cost", 0.0) or 0.0)
+        return
     usage = getattr(message, "usage_metadata", None) or {}
     USAGE["input_tokens"] += usage.get("input_tokens", 0)
     USAGE["output_tokens"] += usage.get("output_tokens", 0)
@@ -208,7 +220,13 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     chain = chat_model(config).with_structured_output(
         output, method="json_schema", include_raw=True
     )
-    reply = chain.invoke(prompt)
+    try:
+        reply = chain.invoke(prompt)
+    except Exception as e:  # an API answer cut at its token bound cannot be parsed
+        if type(e).__name__ != "LengthFinishReasonError":
+            raise
+        record_usage(e.completion.usage)  # type: ignore[attr-defined]
+        return None
     record_usage(reply.get("raw"))
     return reply["parsed"]
 

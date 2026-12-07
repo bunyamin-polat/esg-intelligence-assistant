@@ -15,7 +15,7 @@ def test_an_openrouter_name_gets_the_api_client(monkeypatch) -> None:
     assert type(model).__name__ == "ChatOpenAI"
     assert model.model_name == "google/gemini-4-hydrogen"
     assert str(model.openai_api_base).startswith("https://openrouter.ai/api/v1")
-    assert model.max_tokens == 512
+    assert model.max_tokens == 512 + llm.REASONING_HEADROOM  # room to think
 
 
 def test_any_other_name_is_a_local_ollama_model() -> None:
@@ -57,3 +57,27 @@ def test_each_reply_adds_its_tokens_and_cost() -> None:
         "usage_reasoning_tokens": 30.0,
         "usage_cost_usd": 0.0021,
     }
+
+
+def test_an_answer_cut_at_its_bound_counts_as_no_answer(monkeypatch) -> None:
+    import openai
+
+    usage = SimpleNamespace(
+        prompt_tokens=196,
+        completion_tokens=100,
+        cost=0.001,
+        completion_tokens_details=SimpleNamespace(reasoning_tokens=100),
+    )
+
+    class Cut:
+        def with_structured_output(self, *args, **kwargs):
+            return self
+
+        def invoke(self, prompt):
+            raise openai.LengthFinishReasonError(completion=SimpleNamespace(usage=usage))
+
+    monkeypatch.setattr(llm, "chat_model", lambda config: Cut())
+    llm.USAGE.clear()
+    assert llm.ask("prompt", object, {}) is None
+    assert llm.usage_metrics()["usage_reasoning_tokens"] == 100.0
+    assert llm.usage_metrics()["usage_cost_usd"] == 0.001
