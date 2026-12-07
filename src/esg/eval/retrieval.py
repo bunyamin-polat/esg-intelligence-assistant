@@ -44,6 +44,7 @@ from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
 from esg.extraction.llm import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
 from esg.indexing.retrieval import (
+    BM25_WEIGHT,
     EMBEDDING_MODEL,
     RETRIEVERS,
     BM25Retriever,
@@ -165,9 +166,15 @@ def aggregate(rows: Sequence[dict]) -> dict[str, float]:
     return means
 
 
-def retrievers(chunks: Sequence[Chunk], names: Sequence[str], models: Sequence[str]):
+def retrievers(
+    chunks: Sequence[Chunk],
+    names: Sequence[str],
+    models: Sequence[str],
+    bm25_weights: Sequence[float] = (1.0,),
+):
     """(name, embedding model, retriever, seconds to build) for every requested combination.
-    The chunks are embedded once per model and shared by the embedding and hybrid retrievers."""
+    The chunks are embedded once per model and shared by the embedding and hybrid retrievers;
+    a hybrid is built for each BM25 weight (E13b)."""
     start = time.perf_counter()
     bm25 = BM25Retriever(chunks)
     bm25_seconds = time.perf_counter() - start
@@ -184,7 +191,9 @@ def retrievers(chunks: Sequence[Chunk], names: Sequence[str], models: Sequence[s
         if "embedding" in names:
             yield "embedding", model, embedding, seconds
         if "hybrid" in names:
-            yield "hybrid", model, HybridRetriever(bm25, embedding), seconds + bm25_seconds
+            for w in bm25_weights:
+                name = "hybrid" if w == 1.0 else f"hybrid×{w:g}"
+                yield name, model, HybridRetriever(bm25, embedding, w), seconds + bm25_seconds
 
 
 def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
@@ -211,6 +220,13 @@ def main(argv: list[str] | None = None) -> int:
         "--tables", nargs="+", choices=TABLES, default=["markdown"], help="how tables are written"
     )
     parser.add_argument("--embedding-model", nargs="+", default=list(EMBEDDING_MODELS))
+    parser.add_argument(
+        "--bm25-weight",
+        nargs="+",
+        type=float,
+        default=[BM25_WEIGHT],
+        help="hybrid: BM25's weight in the fusion, the embeddings' is 1 (E13b)",
+    )
     parser.add_argument(
         "--wording",
         choices=["question", "paraphrase"],
@@ -240,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
             form = "markdown" if tables == "-" else tables
             chunks = chunk_elements(elements, strategy, tables=form, pdf_path=pdf_path)
             for name, model, retriever, seconds in retrievers(
-                chunks, args.retriever, args.embedding_model
+                chunks, args.retriever, args.embedding_model, args.bm25_weight
             ):
                 rows = run(gold, chunks, retriever, args.wording)
                 means = aggregate(rows)
@@ -259,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                         "tables": tables,
                         "wording": args.wording,
                         "retriever": name,
+                        "bm25_weight": getattr(retriever, "weights", (None,))[0],
                         "embedding_model": model or "-",
                         "query_prompt": prompts_of(model)[0] if model else "-",
                         "n_chunks": len(chunks),

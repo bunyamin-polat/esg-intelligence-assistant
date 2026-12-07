@@ -19,7 +19,8 @@ retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
   chunking: section
   tables: rows  # one chunk per table row, written as a sentence with its group and years
   embedding_model: openrouter:mongodb/voyage-4-large  # E13; before: embeddinggemma-2:740m (E6b)
-  retriever: embedding  # E13: Voyage alone beat BM25 fusion on paraphrases (hybrid · embedding)
+  retriever: hybrid  # Voyage fused with BM25 (hybrid · embedding)
+  bm25_weight: 0.1  # E13b: at equal weight BM25 pulled paraphrases down; at 0.1 QA matches Voyage alone
   rrf_k: 60  # reciprocal rank fusion constant (Cormack et al., 2009)
   candidates: 50  # how deep each ranking goes before fusion
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)

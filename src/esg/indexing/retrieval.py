@@ -19,6 +19,7 @@ import re
 import uuid
 from collections.abc import Callable, Sequence
 from functools import cache
+from typing import Any
 
 import bm25s
 import Stemmer
@@ -32,6 +33,7 @@ SETTINGS = model_config("retrieval")  # configs/models.yaml, chosen in E5, E6 an
 EMBEDDING_MODEL = SETTINGS["embedding_model"]
 RRF_K = SETTINGS["rrf_k"]  # damps the weight of the top ranks
 CANDIDATES = SETTINGS["candidates"]  # how deep each ranking goes before fusion
+BM25_WEIGHT = SETTINGS.get("bm25_weight", 1.0)  # BM25's say in the fusion, the embeddings' is 1
 
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[a-z][a-z0-9]*")
 STOPWORDS = frozenset(STOPWORDS_EN_PLUS)
@@ -188,21 +190,32 @@ class EmbeddingRetriever:
         return list(found["ids"][0])
 
 
-def rrf(rankings: Sequence[Sequence[str]], k: int = RRF_K) -> list[str]:
-    """Reciprocal rank fusion: each ranking gives a chunk 1 / (k + rank); highest sum first."""
+def rrf(
+    rankings: Sequence[Sequence[str]], k: int = RRF_K, weights: Sequence[float] | None = None
+) -> list[str]:
+    """Reciprocal rank fusion: each ranking gives a chunk weight / (k + rank); highest sum
+    first. Without weights every ranking counts the same."""
+    weights = weights or [1.0] * len(rankings)
     scores: dict[str, float] = {}
-    for ranking in rankings:
+    for ranking, weight in zip(rankings, weights, strict=True):
         for rank, chunk_id in enumerate(ranking, start=1):
-            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1 / (k + rank)
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + weight / (k + rank)
     return sorted(scores, key=lambda c: -scores[c])
 
 
 class HybridRetriever:
-    def __init__(self, bm25: BM25Retriever, embedding: EmbeddingRetriever) -> None:
+    """BM25 and embeddings fused by reciprocal rank fusion; `bm25_weight` below 1 lets the
+    embeddings lead, so a paraphrase's word matches do not pull the wrong chunks up (E13b)."""
+
+    def __init__(
+        self, bm25: BM25Retriever, embedding: Any, bm25_weight: float | None = None
+    ) -> None:
         self.parts = (bm25, embedding)
+        self.weights = (BM25_WEIGHT if bm25_weight is None else bm25_weight, 1.0)
 
     def search(self, question: str, k: int) -> list[str]:
-        return rrf([r.search(question, CANDIDATES) for r in self.parts])[:k]
+        rankings = [r.search(question, CANDIDATES) for r in self.parts]
+        return rrf(rankings, weights=self.weights)[:k]
 
 
 def make_retriever(
@@ -210,8 +223,9 @@ def make_retriever(
     chunks: Sequence[Chunk],
     embed: Embed | None = None,
     model: str = EMBEDDING_MODEL,
+    bm25_weight: float | None = None,
 ):
-    """A retriever over `chunks`. `embed` replaces the Ollama model (tests)."""
+    """A retriever over `chunks`. `embed` replaces the embedding model (tests)."""
     if name == "keyword":
         return KeywordRetriever(chunks)
     if name == "bm25":
@@ -220,6 +234,6 @@ def make_retriever(
         return EmbeddingRetriever(chunks, embed, model=model)
     if name == "hybrid":
         return HybridRetriever(
-            BM25Retriever(chunks), EmbeddingRetriever(chunks, embed, model=model)
+            BM25Retriever(chunks), EmbeddingRetriever(chunks, embed, model=model), bm25_weight
         )
     raise ValueError(f"unknown retriever {name!r}; choose from {RETRIEVERS}")

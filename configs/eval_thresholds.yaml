@@ -1,23 +1,24 @@
 # Limits that `make eval` holds for the chosen setup, per wording of the QA gold questions.
-# Set from the Phase 4 baseline on nvidia_fy2025_sr, about one question below what was measured
-# (one question moves a mean by 0.05-0.06): a change that makes things worse fails the gate.
+# Set from the measured baseline on nvidia_fy2025_sr, about one question below it (one question
+# moves a mean by about 0.06): a change that makes things worse fails the gate.
 # Raise a limit when a change makes things better.
-retrieval:  # section chunks, table rows, hybrid (BM25 + embeddinggemma-2), measured recall@5 1.000 / 0.588
+retrieval:  # section chunks, table rows, hybrid Voyage 4 large + BM25 at weight 0.1 (E13b),
+  # measured recall@5 0.941 / 0.863, recall@budget 1.000 / 1.000
   question:
-    recall_at_5: {min: 0.95}
-    mrr_at_10: {min: 0.6}
-    recall_at_budget: {min: 0.95}
-    context_recall_at_5: {min: 0.95}
+    recall_at_5: {min: 0.88}
+    mrr_at_10: {min: 0.78}
+    recall_at_budget: {min: 0.94}
+    context_recall_at_5: {min: 0.94}
   paraphrase:
-    recall_at_5: {min: 0.5}
-    recall_at_budget: {min: 0.7}
-qa:  # context `retrieved`, measured correctness 1.000 / 0.783
+    recall_at_5: {min: 0.8}
+    recall_at_budget: {min: 0.94}
+qa:  # context `retrieved`, Qwen3.8 27B through the API, measured correctness 1.000 / 1.000
   question:
-    correctness: {min: 0.95}
-    false_abstention: {max: 0.05}
-    citation_precision: {min: 0.9}
-    numeric_faithfulness: {min: 0.95}
+    correctness: {min: 0.94}
+    false_abstention: {max: 0.06}
+    citation_precision: {min: 0.83}
+    numeric_faithfulness: {min: 0.93}
   paraphrase:
-    correctness: {min: 0.7}
-    false_abstention: {max: 0.3}
-    numeric_faithfulness: {min: 0.95}
+    correctness: {min: 0.94}
+    false_abstention: {max: 0.06}
+    numeric_faithfulness: {min: 0.9}
