@@ -198,8 +198,35 @@ Cohere reaches recall@budget 1.000 but ranks the evidence low (recall@5 0.39 on 
 
 - **Voyage alone answers every paraphrased question.** Each miss before E13 was a passage the retriever did not find.
 - **Fusing BM25 hurts on paraphrases.** A paraphrase avoids the report's words, so BM25 ranks the wrong chunks, and fusion pulls them up.
-- **Chosen:** Voyage 4 large alone (`configs/models.yaml` `retrieval`). It costs about $0.12 per million tokens, a fraction of a cent for a report.
+- **Voyage 4 large is the embedding model.** It costs about $0.12 per million tokens, a fraction of a cent for a report.
 - **Caveat:** this is one report with 17 paraphrased questions. Across several reports, BM25 or company and year headers on the chunks may matter again; that is measured when the corpus grows.
+
+#### E13b: how much BM25 to fuse
+
+BM25 stays in the fusion for exact terms such as "GRI 305-4" and for questions over several reports. Its weight was varied against the embeddings' weight of 1 (reciprocal rank fusion with weights):
+
+| BM25 weight | Recall@5, as written | Recall@5, paraphrased | Recall@budget, paraphrased | QA correct, paraphrased |
+| --- | --- | --- | --- | --- |
+| 1 (E13) | 1.000 | 0.657 | 0.794 | 0.833 |
+| 0.5 | 1.000 | 0.775 | 0.794 | — |
+| 0.25 | 1.000 | 0.775 | 0.941 | 0.890 |
+| **0.1** | 0.941 | **0.863** | **1.000** | **1.000** |
+| Voyage alone | 0.941 | 0.863 | 1.000 | 1.000 |
+
+**Chosen:** hybrid with BM25 at weight 0.1 (`retriever: hybrid`, `bm25_weight: 0.1`). Every question, as written and paraphrased, is answered correctly. On this single report the light BM25 changes nothing measurable; it is kept for exact codes and for the corpus.
+
+#### Run-to-run spread through the API
+
+An API call at temperature 0 may reach another provider or machine each time, so a score moves between runs. The NER prompt was run three times each:
+
+| Prompt | Run 1 | Run 2 | Run 3 | Mean |
+| --- | --- | --- | --- | --- |
+| v3 | 0.894 | 0.885 | 0.880 | **0.886** |
+| v4, with "a place and its state are two entities" (E14) | 0.848 | 0.874 | 0.882 | 0.868 |
+
+- **Prompt v4 is not better, so v3 stays.**
+- **Single runs move by 0.01 to 0.03.** A decision resting on a smaller margin than that needs repeated runs.
+- **Pinning matters.** With the calls pinned to 8-bit providers, Qwen3.8 27B averages 0.886. That is above its single unpinned run in E12 (0.837) and level with GPT-6.2 Sol and Claude Opus 5.5.
 
 ### Limitations
 
@@ -448,5 +475,5 @@ Rule, fixed before the run: an API model replaces the local Qwen for a task if i
 - **NER:** on the corrected set, GPT-6.2 Sol passes the rule (+0.051, about $0.45 per report). Gemini (+0.071) and Opus (+0.059) score higher but cost more than $0.80 per report, through reasoning and output tokens. On the set before the review, GPT was 0.010 below the local Qwen. Since the reviewers who corrected the set come from GPT's and Gemini's families, this decision waits for an independent set annotated by three model families.
 - **Qwen3.8 Max (2.4T, open weights)** ignored the JSON schema and returned Markdown. Its answers count as invalid.
 
-**Chosen:** Qwen3.8 27B through the API for every LLM role, pinned to providers that serve it at 8-bit precision (`quantizations: [fp8]`). It is the same open model the experiments chose. Its scores match the local model's, it runs about ten times faster and a full evaluation costs about ten cents. The local model stays the offline fallback: name it `qwen3.8:27b` in `configs/`.
+**Chosen:** Qwen3.8 27B through the API for every LLM role, pinned to providers that serve it at 8-bit precision (`quantizations: [fp8]`). Pinned, it averages NER exact F1 0.886 over three runs (E13b below the retrieval tables). It is the same open model the experiments chose. Its scores match the local model's, it runs about ten times faster and a full evaluation costs about ten cents. The local model stays the offline fallback: name it `qwen3.8:27b` in `configs/`.
 
