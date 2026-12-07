@@ -81,3 +81,30 @@ def test_an_answer_cut_at_its_bound_counts_as_no_answer(monkeypatch) -> None:
     assert llm.ask("prompt", object, {}) is None
     assert llm.usage_metrics()["usage_reasoning_tokens"] == 100.0
     assert llm.usage_metrics()["usage_cost_usd"] == 0.001
+
+
+def test_api_calls_go_only_to_providers_that_take_the_schema(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    model = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b"})
+    assert model.extra_body["provider"] == {"require_parameters": True}
+    pinned = llm.chat_model(
+        CONFIG | {"model": "openrouter:qwen/qwen3.8-27b", "quantizations": ["fp8"]}
+    )
+    assert pinned.extra_body["provider"]["quantizations"] == ["fp8"]
+
+
+def test_a_config_can_ask_for_a_tool_call_instead_of_a_schema(monkeypatch) -> None:
+    methods = []
+
+    class Model:
+        def with_structured_output(self, output, method, include_raw):
+            methods.append(method)
+            return self
+
+        def invoke(self, prompt):
+            return {"raw": None, "parsed": "answer"}
+
+    monkeypatch.setattr(llm, "chat_model", lambda config: Model())
+    llm.ask("p", object, {})
+    llm.ask("p", object, {"structured_method": "function_calling"})
+    assert methods == ["json_schema", "function_calling"]

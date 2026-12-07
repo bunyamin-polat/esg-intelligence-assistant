@@ -175,10 +175,18 @@ def chat_model(config: dict[str, Any]) -> Any:
             timeout=300,
             max_retries=3,
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
-            # OpenRouter report each call's cost
+            # OpenRouter report each call's cost; `provider` sends the call only to providers
+            # that support the parameters asked for (the JSON schema) and, if the config names
+            # them, run the model at those quantizations
             extra_body={
                 "reasoning": {"effort": config.get("reasoning_effort", "low")},
                 "usage": {"include": True},
+                "provider": {"require_parameters": True}
+                | (
+                    {"quantizations": config["quantizations"]}
+                    if config.get("quantizations")
+                    else {}
+                ),
             },
         )
     from langchain_ollama import ChatOllama  # imported here: only the LLM runs need it
@@ -217,9 +225,10 @@ def usage_metrics() -> dict[str, float]:
 
 def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
     """The model's answer parsed into `output`, or None when it does not parse."""
-    chain = chat_model(config).with_structured_output(
-        output, method="json_schema", include_raw=True
-    )
+    # "json_schema" constrains the answer to the schema; "function_calling" asks for a tool call
+    # instead, for a model whose providers do not take a JSON schema
+    method = config.get("structured_method", "json_schema")
+    chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
     try:
         reply = chain.invoke(prompt)
     except Exception as e:  # an API answer cut at its token bound cannot be parsed
