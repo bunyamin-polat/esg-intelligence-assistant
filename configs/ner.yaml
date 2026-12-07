@@ -15,4 +15,6 @@ labels:
 models:
   # unit: what the model reads at once, one element (paragraph, list item, heading) or one page
   # num_predict: the most tokens an answer may have; a page's entities take a few hundred
-  llm: {name: "qwen3.8:27b", num_ctx: 8192, num_predict: 2048, prompt: ner_llm_v3.md, unit: page}  # E8, E10
+  # name: E7-E10 chose Qwen3.8 27B; the API serves the same model (E12), local "qwen3.8:27b"
+  llm: {name: "openrouter:qwen/qwen3.8-27b", quantizations: [fp8], num_ctx: 8192, num_predict: 2048,
+        prompt: ner_llm_v3.md, unit: page}
