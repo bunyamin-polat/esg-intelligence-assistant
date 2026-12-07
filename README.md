@@ -50,7 +50,7 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. KPI extraction also needs [Ollama](https://ollama.com) running locally with the model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull qwen3.8:27b`, about 18 GB).
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. The LLM stages (KPIs, entities, answers) and the embeddings run through [OpenRouter](https://openrouter.ai): copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` (a key with a credit limit; a full pilot run costs a few cents). To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
 
 ```bash
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
@@ -67,7 +67,7 @@ Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless ou
 
 KPIs land in `data/processed/kpi/` (one observation per line, with its source page, table cell and flags) and in the SQLite database `data/db/esg.db`, which the app reads.
 
-For question answering, the `index` stage writes each report's chunks to `data/processed/chunks/` (one chunk per line, with its pages, elements and boxes) and their embeddings to a ChromaDB store in `data/index/`. It needs Ollama with the embedding model named in [`configs/models.yaml`](configs/models.yaml) (`ollama pull embeddinggemma-2:740m`, about 1.3 GB). A report is indexed again only when its clean output, the retrieval settings or the chunking code change.
+For question answering, the `index` stage writes each report's chunks to `data/processed/chunks/` (one chunk per line, with its pages, elements and boxes) and their embeddings to a ChromaDB store in `data/index/`. The embedding model is named in [`configs/models.yaml`](configs/models.yaml). A report is indexed again only when its clean output, the retrieval settings or the chunking code change.
 
 The pipeline processes the reports listed under `active_docs` in [`params.yaml`](params.yaml). To parse other reports without changing that list, name them:
 
@@ -144,18 +144,18 @@ uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # a
 
 ## Retrieval
 
-Questions are answered from passages of the report, found by a hybrid search:
+Questions are answered from passages of the report, found by meaning:
 
 1. **Chunks.** The report is split by section (up to about 380 words), and every table row becomes a chunk of its own, written as a sentence with its group and years: "GHG Emissions (MT CO2e) › Scope 1: FY25 12,952; FY24 11,896; FY23 9,672". A table the parser broke is rebuilt from the PDF's words first.
-2. **Search.** BM25 ranks the chunks by the question's words, an embedding model (EmbeddingGemma 2, through Ollama, stored in ChromaDB) by meaning, and reciprocal rank fusion merges the two rankings.
+2. **Search.** An embedding model (Voyage 4 large, through OpenRouter, vectors stored in ChromaDB) ranks the chunks by meaning. BM25 word matching, fused with it until E13, is kept as an option (`retriever: hybrid`).
 
-The setup was chosen by experiment, scored against 20 hand-checked questions about the pilot report. Each question was asked as written and again in a user's own words. Word matching alone collapses on the paraphrased questions, embeddings alone miss tables, and the hybrid holds up on both:
+The setup was chosen by experiment, scored against 20 hand-checked questions about the pilot report. Each question was asked as written and again in a user's own words. Word matching collapses on the paraphrased questions. A small local embedding model needed BM25 beside it (E6), but a strong one does better alone (E13):
 
-| Retriever (section chunks, table rows) | Recall@5, as written | Recall@5, paraphrased |
-| --- | --- | --- |
-| BM25 | 0.91 | 0.53 |
-| Embeddings | 0.53 | 0.47 |
-| **Hybrid** | **1.00** | **0.59** |
+| Retriever (section chunks, table rows) | Recall@5, as written | Recall@5, paraphrased | Evidence within the answer's 1,500 words, paraphrased |
+| --- | --- | --- | --- |
+| BM25 | 0.91 | 0.53 | — |
+| Hybrid, EmbeddingGemma 2 (E6) | 1.00 | 0.62 | 0.79 |
+| **Voyage 4 large alone (E13)** | 0.94 | **0.86** | **1.00** |
 
 Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
 
@@ -165,16 +165,17 @@ make eval-retrieval  # score every chunking and retriever on the QA gold set, lo
 
 ## Question answering
 
-A question is answered from the passages the retriever finds. The model (Qwen3.8 27B through Ollama) reads them labelled with their pages and returns the answer, the passages it used, and whether the report covers the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
+A question is answered from the passages the retriever finds. The model (Qwen3.8 27B, through OpenRouter) reads them labelled with their pages and returns the answer, the passages it used, and whether the report covers the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
 
 Measured on the 20 gold questions, against reading the whole report in one prompt:
 
 | Context given to the model | Correct, as written | Correct, paraphrased | Seconds per question |
 | --- | --- | --- | --- |
-| **Retrieved passages (about 1,500 words)** | **1.00** | 0.78 | **21** |
-| The whole report (about 23,000 tokens) | 1.00 | 1.00 | 286–356 |
+| **Retrieved passages, Voyage 4 large (E13), model through the API** | **1.00** | **1.00** | **1.5–3** |
+| Retrieved passages, hybrid EmbeddingGemma 2 (Phase 4), local model | 1.00 | 0.78 | 21 |
+| The whole report (about 23,000 tokens), local model | 1.00 | 1.00 | 286–356 |
 
-Every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say". No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
+In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings (E13) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
@@ -183,7 +184,7 @@ make eval     # quality gate: fails when retrieval or answers fall below configs
 
 ## Named entities
 
-The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A report the size of the pilot takes about 8 minutes.
+The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A report the size of the pilot takes a few minutes through the API (about 8 on the local model).
 
 Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports ([`docs/evaluation.md`](docs/evaluation.md)):
 
@@ -247,7 +248,7 @@ Each report records the fiscal year it covers and the year it was published as s
 ```bash
 make check          # lint (ruff) and unit tests (pytest), the same checks CI runs
 make validate-data  # cross-check catalogue, downloaded PDFs and registry
-make eval-kpi       # score KPI extraction on the development gold sets (needs Ollama)
+make eval-kpi       # score KPI extraction on the development gold sets
 make mlflow         # browse experiment runs on http://localhost:5001
 ```
 
@@ -260,8 +261,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
-| LLM and storage | Qwen3.8 27B (local, via Ollama), LangChain structured output, Pydantic, SQLite, MLflow |
-| Retrieval | ChromaDB, BM25 (`bm25s`), EmbeddingGemma 2 (via Ollama); LangGraph *(planned)* |
+| LLM and storage | Qwen3.8 27B through OpenRouter (local Ollama as fallback), LangChain structured output, Pydantic, SQLite, MLflow |
+| Retrieval | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`, optional); LangGraph *(planned)* |
 | App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
 | Operations *(planned)* | Docker, Google Cloud Run |
 
