@@ -231,11 +231,16 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
     try:
         reply = chain.invoke(prompt)
-    except Exception as e:  # an API answer cut at its token bound cannot be parsed
-        if type(e).__name__ != "LengthFinishReasonError":
-            raise
-        record_usage(e.completion.usage)  # type: ignore[attr-defined]
-        return None
+    except Exception as e:
+        # an API answer cut at its token bound, or one that ignores the schema (some providers
+        # return Markdown), cannot be parsed: it counts as no answer, like a local one
+        if type(e).__name__ == "LengthFinishReasonError":
+            record_usage(e.completion.usage)  # type: ignore[attr-defined]
+            return None
+        if type(e).__name__ in ("ValidationError", "JSONDecodeError", "OutputParserException"):
+            record_usage(None)
+            return None
+        raise
     record_usage(reply.get("raw"))
     return reply["parsed"]
 

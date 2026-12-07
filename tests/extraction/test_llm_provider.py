@@ -108,3 +108,22 @@ def test_a_config_can_ask_for_a_tool_call_instead_of_a_schema(monkeypatch) -> No
     llm.ask("p", object, {})
     llm.ask("p", object, {"structured_method": "function_calling"})
     assert methods == ["json_schema", "function_calling"]
+
+
+def test_an_answer_that_ignores_the_schema_counts_as_no_answer(monkeypatch) -> None:
+    from pydantic import BaseModel
+
+    class Extraction(BaseModel):
+        entities: list[str]
+
+    class Markdown:
+        def with_structured_output(self, *args, **kwargs):
+            return self
+
+        def invoke(self, prompt):
+            return Extraction.model_validate_json("- **The Centre** — organization")
+
+    monkeypatch.setattr(llm, "chat_model", lambda config: Markdown())
+    llm.USAGE.clear()
+    assert llm.ask("prompt", Extraction, {}) is None
+    assert llm.usage_metrics()["usage_calls"] == 1.0
