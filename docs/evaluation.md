@@ -174,6 +174,33 @@ Tables the parser broke are rebuilt from the PDF's words first, as for the KPIs.
 
 **Chosen:** section chunks, tables as one chunk per row, and hybrid retrieval (BM25 with `embeddinggemma-2:740m`, reciprocal rank fusion).
 
+### E13: embedding models through an API
+
+Embedding models served through OpenRouter's API were scored on the same chunks: section chunks with every table row a chunk. The QA gold set had been corrected after the gold review below. Recall@budget, questions as written → paraphrased:
+
+| Embedding model | Embeddings alone | Fused with BM25 (hybrid) |
+| --- | --- | --- |
+| EmbeddingGemma 2 (local, chosen in E6b) | 1.000 → 0.676 | 1.000 → 0.794 |
+| **Voyage 4 large** | **1.000 → 1.000** | 1.000 → 0.794 |
+| Qwen3-Embedding 8B | 1.000 → 0.941 | 1.000 → 0.735 |
+| OpenAI text-embedding-3-large | 0.971 → 0.735 | 1.000 → 0.794 |
+| Gemini embedding 2 | 0.833 → 0.657 | 1.000 → 0.735 |
+| Cohere embed 5 pro | 1.000 → 1.000 | 1.000 → 0.853 |
+| Nemotron 3.5 embed 8B (free) | 1.000 → 0.765 | (rate limit) |
+
+Cohere reaches recall@budget 1.000 but ranks the evidence low (recall@5 0.39 on paraphrases, against 0.86 for Voyage), so Voyage was tested end to end. The model was the same Qwen3.8 27B served through the API:
+
+| Retrieval | Correct, as written | Correct, paraphrased | False abstention, paraphrased | Context recall, paraphrased |
+| --- | --- | --- | --- | --- |
+| Hybrid, EmbeddingGemma 2 (before) | 1.000 | 0.790 | 0.235 | 0.794 |
+| Hybrid, Voyage 4 large | 1.000 | 0.833 | 0.176 | 0.794 |
+| **Voyage 4 large alone** | **1.000** | **1.000** | **0** | **1.000** |
+
+- **Voyage alone answers every paraphrased question.** Each miss before E13 was a passage the retriever did not find.
+- **Fusing BM25 hurts on paraphrases.** A paraphrase avoids the report's words, so BM25 ranks the wrong chunks, and fusion pulls them up.
+- **Chosen:** Voyage 4 large alone (`configs/models.yaml` `retrieval`). It costs about $0.12 per million tokens, a fraction of a cent for a report.
+- **Caveat:** this is one report with 17 paraphrased questions. Across several reports, BM25 or company and year headers on the chunks may matter again; that is measured when the corpus grows.
+
 ### Limitations
 
 - **The set is small.** 17 answerable questions on one report: one question moves a score by 0.059, so differences below about 0.05 are ties. The choice is measured again on more reports in the scale-up phase.
@@ -384,3 +411,42 @@ Overlap F1 per label: organization 0.93, product 0.97, standard 0.86, location 0
 - **The set is small,** and four labels (person, role, material, technology) have fewer than 10 mentions, so they are not scored on their own.
 - **One annotator** drew the boundaries. The overlap score shows how much of the gap is a boundary choice rather than a wrong entity.
 - **E8 and E10 were tuned on the same set they are scored on;** there is no held-out NER set.
+
+## Gold set review
+
+The gold sets were drafted by one model family and checked by one person. Two models from other families, GPT-6.2 Astra and Gemini 4 Argon, then reviewed every item (`python -m esg.eval.review`):
+- the 12 NER pages;
+- the 3 KPI files;
+- the 20 QA questions.
+
+They raised 58 distinct points, 25 of them by both. Neither found a mistake in the KPI files. Their review cost $1.21.
+
+The owner of the sets decided on each point:
+- **Accepted:** points that follow the annotation rules. Eight entities were added, among them organizations named inside event titles that the rules include. Six were relabelled, such as CDP and NIST as organizations. One was removed (a study, not an organization). Six QA items were corrected: paraphrases that changed the question, an answer with an unrelated clause, and incomplete evidence.
+- **Rejected:** points that break the rules: the reporting company's own name as a product, and GRI or SASB as organizations.
+- **Decided:** a place and the state or country after it are two mentions ("Santa Clara" and "CA").
+
+The NER set grew from 269 to 281 mentions. The reviewers come from the same families as two of the models E12 compares, so on the corrected set those two may be favoured.
+
+## Models and providers (E12)
+
+The same gold sets and prompts were run through OpenRouter with four API models, at the lowest reasoning effort their endpoints allow. The local Qwen3.8 27B and the same model through the API were run too. Thinking cannot be switched off on these endpoints ("reasoning is mandatory"); at effort low, Gemini still thinks while GPT and Claude barely do.
+
+| Model | NER exact F1 (corrected set) | KPI F1, Amazon test (before the unit fix) | QA correct, as written | Cost: NER / QA / KPI runs |
+| --- | --- | --- | --- | --- |
+| Qwen3.8 27B, local (Ollama, 4-bit) | 0.830 | 0.891 | 1.000 | $0 |
+| **Qwen3.8 27B, API (8-bit)** | 0.837 | 0.891 | 1.000 | **$0.05 / $0.03 / $0.02** |
+| Qwen3.8 Max (0902) | 0.864 | — | — | $0.20 / — / — |
+| Gemini 4 Hydrogen | **0.901** | 0.826 | 1.000 | $0.16 / $0.30 / $0.13 |
+| Claude Opus 5.5 | 0.889 | 0.891 | 1.000 | $0.24 / $0.78 / $0.32 |
+| GPT-6.2 Sol | 0.881 | 0.826 | 1.000 | $0.09 / $0.25 / $0.12 |
+| Claude Sonnet 5.5 | 0.849 | 0.891 | 1.000 | $0.12 / $0.38 / $0.16 |
+
+Rule, fixed before the run: an API model replaces the local Qwen for a task if it is at least 0.03 better on the task's main metric and costs at most $0.50 per report.
+- **KPI:** no model is better. All seven misses on the Amazon test were one row, "Carbon intensity (grams of CO2e per $ of revenue)", whose unit the schema did not know. Adding that spelling gives F1 1.000 (64 of 64). Because it was found from the test set's errors, the Amazon set no longer holds out for unit spellings.
+- **QA:** every model answers all questions as written. The paraphrased ones were limited by retrieval for every model (E13).
+- **NER:** on the corrected set, GPT-6.2 Sol passes the rule (+0.051, about $0.45 per report). Gemini (+0.071) and Opus (+0.059) score higher but cost more than $0.80 per report, through reasoning and output tokens. On the set before the review, GPT was 0.010 below the local Qwen. Since the reviewers who corrected the set come from GPT's and Gemini's families, this decision waits for an independent set annotated by three model families.
+- **Qwen3.8 Max (2.4T, open weights)** ignored the JSON schema and returned Markdown. Its answers count as invalid.
+
+**Chosen:** Qwen3.8 27B through the API for every LLM role, pinned to providers that serve it at 8-bit precision (`quantizations: [fp8]`). It is the same open model the experiments chose. Its scores match the local model's, it runs about ten times faster and a full evaluation costs about ten cents. The local model stays the offline fallback: name it `qwen3.8:27b` in `configs/`.
+
