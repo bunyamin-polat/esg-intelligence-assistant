@@ -34,13 +34,13 @@ validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are 
 eval-kpi:  ## Score the chosen KPI method on the dev gold sets (needs Ollama), logged to MLflow
 	uv run python -m esg.eval.kpi --method llm_mapper
 
-eval-retrieval:  ## Score every chunking and retriever on the QA gold sets (needs Ollama), logged to MLflow
+eval-retrieval:  ## Score every chunking and retriever on the QA gold sets, logged to MLflow
 	uv run python -m esg.eval.retrieval
 
-eval-qa:  ## Answer the QA gold questions and score the answers (needs Ollama and the index), logged to MLflow
+eval-qa:  ## Answer the QA gold questions and score the answers (needs the index), logged to MLflow
 	uv run python -m esg.eval.answers
 
-eval:  ## Quality gate: score the chosen retrieval and QA setup, fail below configs/eval_thresholds.yaml (needs Ollama, ~15 min)
+eval:  ## Quality gate: score the chosen retrieval and QA setup, fail below configs/eval_thresholds.yaml (~2 min)
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording question --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --check
 	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --check
