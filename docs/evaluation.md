@@ -433,6 +433,20 @@ Overlap F1 per label: organization 0.93, product 0.97, standard 0.86, location 0
 
 **Chosen:** prompt v3, eight labels, a page at a time, names cleaned.
 
+### E15: what the report says about each entity
+
+The entity table shows each entity's context: what the report says about it, in a few words, such as "confidential worker safety reporting channel in Bangladesh" for the Amader Kotha Helpline. A sentence cut from the page around the mention was tried first, but on list pages it gives only the name ("- WindEurope"). The model, which also reads the page's headings, can write "trade association Google participates in".
+
+| How the context is asked | Exact F1 (three runs) | Contexts | Cost of the gold pages |
+| --- | --- | --- | --- |
+| In the extraction call (prompt v5) | 0.874, 0.866, 0.857 (mean 0.866) | 100 % | about $0.06 |
+| **A second call per page, for the entities the first found** | the extraction is v3's | 100 %, 6.7 words on average | $0.075 (v3 alone: about $0.05) |
+
+Rule, fixed before the runs: the context must not cost more than 0.02 of v3's mean exact F1 (0.886). Asked in the extraction call, it fell to that limit, because the model listed fewer entities. A second call leaves the extraction as v3 measured it, so it was chosen (`prompts/ner_context_v1.md`). The second call may describe only the names on its list.
+
+- **The contexts are written by the model and not checked by hand;** the app says so. Most read right, but not all. Princeton ZERO Lab, named on the same page as a list of trade associations, was called one, though the page names it for a study.
+- **The extraction itself still moves between runs.** With the second call on, v3's fourth run scored 0.856, so its four runs now span 0.856 to 0.894.
+
 ### Limitations
 
 - **The set is small,** and four labels (person, role, material, technology) have fewer than 10 mentions, so they are not scored on their own.
