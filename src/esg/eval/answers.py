@@ -144,6 +144,8 @@ def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[
     name = " · ".join(str(params[k]) for k in ("context", "wording", "model"))
     if params.get("retriever", "index") != "index":
         name += f" · {params['retriever']} {params['embedding_model']}"
+        if params.get("bm25_weight") is not None:
+            name += f" ×{params['bm25_weight']:g}"
     with mlflow.start_run(run_name=name) as run:
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)
@@ -174,6 +176,9 @@ def main(argv: list[str] | None = None) -> int:
         help="build this retriever in memory instead of loading the index (E13)",
     )
     parser.add_argument("--embedding-model", help="with --retriever: the embedding model (E13)")
+    parser.add_argument(
+        "--bm25-weight", type=float, help="with --retriever hybrid: BM25's fusion weight (E13b)"
+    )
     args = parser.parse_args(argv)
     if args.model:
         config["model"] = args.model
@@ -190,7 +195,9 @@ def main(argv: list[str] | None = None) -> int:
             from esg.indexing.retrieval import EMBEDDING_MODEL, make_retriever
 
             embedding_model = args.embedding_model or EMBEDDING_MODEL
-            retriever = make_retriever(args.retriever, chunks, model=embedding_model)
+            retriever = make_retriever(
+                args.retriever, chunks, model=embedding_model, bm25_weight=args.bm25_weight
+            )
         else:
             retriever = load_retriever([doc_id])
         for mode in args.context:
@@ -213,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
                         "budget_words": config["budget_words"],
                         "retriever": args.retriever or "index",
                         "embedding_model": args.embedding_model or "index",
+                        "bm25_weight": args.bm25_weight,
                         "n_questions": len(rows),
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
