@@ -20,8 +20,8 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (pilot report, evaluated) |
-| 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | In progress |
-| 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | In progress (pilot report, evaluated) |
+| 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | Available (pilot report, evaluated) |
+| 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | Available (pilot report, evaluated) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -297,7 +297,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [x] Document parsing with Docling
 - [x] KPI extraction and structured store
 - [x] Retrieval baseline and evaluation
-- [ ] Entity extraction and summarization
+- [x] Entity extraction and summarization
 - [ ] Query graph with LangGraph
 - [ ] Streamlit app: single- and multi-report modes
 - [ ] Deployment on Google Cloud Run
