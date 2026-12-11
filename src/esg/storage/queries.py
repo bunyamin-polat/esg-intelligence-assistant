@@ -149,3 +149,12 @@ def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str
         if year not in best or rank < best[year]["_rank"]:
             best[year] = record | {"_rank": rank}
     return {y: {k: v for k, v in r.items() if k != "_rank"} for y, r in sorted(best.items())}
+
+
+def written(row: dict[str, Any]) -> str:
+    """A value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
+    text = " ".join(row["cell_text"].split())
+    marker = row.get("footnote")
+    if marker and text.endswith(" " + marker):
+        text = text[: -len(marker) - 1]
+    return text
