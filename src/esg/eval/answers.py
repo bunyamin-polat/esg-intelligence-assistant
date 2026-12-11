@@ -80,8 +80,10 @@ def covered(chunks: list[Chunk], q: Question) -> float:
 
 
 def score(q: Question, a: Answer, chunks: Mapping[str, Chunk]) -> dict[str, Any]:
-    """The metrics of one answer to one gold question."""
+    """The metrics of one answer to one gold question. A query graph's answer also brings its
+    `sources`: the facts it read from SQLite count as evidence like chunks."""
     row: dict[str, Any] = {"seconds": float(a.seconds), "valid": a.valid, "found": a.found}
+    chunks = {**chunks, **getattr(a, "sources", {})}
     text = a.answer.lower()
     facts = sum(f.lower() in text for f in q.key_facts) / len(q.key_facts) if q.key_facts else 0.0
     if q.type == "unanswerable":
@@ -183,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         "--model", help="an Ollama model, or openrouter:<id> for an API model (E12)"
     )
     parser.add_argument(
+        "--system", choices=["chain", "graph"], default="chain",
+        help="the Phase 4 chain (esg.qa.answer) or the query graph (esg.qa.graph, E17)",
+    )  # fmt: skip
+    parser.add_argument(
         "--retriever",
         choices=["hybrid", "embedding"],
         help="build this retriever in memory instead of loading the index (E13)",
@@ -195,6 +201,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.model:
         config["model"] = args.model
     ask = partial(answer_question, config=config)
+    if args.system == "graph":
+        from esg.qa import graph
+
+        settings = graph.config() | ({"model": args.model} if args.model else {})
+        ask = partial(graph.answer_question, settings=settings)
+        prompts = f"{settings['router_prompt']},{settings['prompt']}"
+        config = config | {"model": settings["model"], "prompt": prompts}
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
@@ -235,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
                         "bm25_weight": args.bm25_weight,
                         "n_questions": len(rows),
                         "origins": ",".join(args.origin),
+                        "system": args.system,
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
                     metrics |= llm.usage_metrics()

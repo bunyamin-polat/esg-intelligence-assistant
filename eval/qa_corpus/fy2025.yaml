@@ -1,0 +1,315 @@
+# Questions across three FY2025 reports: comparing NVIDIA, Alphabet and Amazon, one company
+# across years, and sums. Used to score answers over several reports (python -m esg.eval.corpus),
+# where one retrieval call has to bring the values of several reports at once (Phase 6, D88).
+#
+# Every answer comes from the hand-checked KPI gold sets (eval/kpi/<doc_id>.yaml); code computed
+# the changes, the conversion to metric tons and the sum, so no model drafted an answer. The
+# wording of the questions and paraphrases was drafted by a model and not checked by hand.
+#
+# The companies' latest years cover different periods: NVIDIA FY25 is 2024-01-29 to 2025-01-26;
+# Alphabet's and Amazon's 2025 is the calendar year. Units differ: NVIDIA writes MT CO2e,
+# Alphabet tCO2e (both metric tons), Amazon MMT CO2e (million metric tons).
+#
+# key_facts  strings a correct answer contains, such as the company that ranks first
+# cells      the values as the reports write them, to recognise the evidence's table rows
+# changes    changes in %, signed; each must appear in the answer within 0.5 percentage points
+# amounts    values, each group within 0.5 % in one of its forms: as written, or in metric tons
+#            (15.37 MMT CO2e = 15,370,000 t), or a sum (15,469,052 or 15.47 million)
+# evidence   "doc_id page element_id"; each group is needed
+name: fy2025
+scope:
+- nvidia_fy2025_sr
+- alphabet_fy2025_er
+- amazon_fy2025_sr
+status: draft
+questions:
+- id: c01
+  type: compare
+  origin: kpi_gold
+  question: Which of NVIDIA, Alphabet and Amazon reported the highest Scope 1 emissions for its latest
+    reporting year, and what were the three values?
+  paraphrase: Among NVIDIA, Google's parent company and Amazon, whose own operations released the most
+    greenhouse gas in its most recent year, and how much did each release?
+  answer: 'Amazon: 15.37 MMT CO2e (2025), against 86,100 tCO2e for Alphabet (2025) and 12,952 MT CO2e
+    for NVIDIA (FY25).'
+  key_facts:
+  - Amazon
+  cells:
+  - '15.37'
+  - 86,100
+  - 12,952
+  amounts:
+  - - 15.37
+    - 15370000.0
+  - - 86100.0
+  - - 12952.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c02
+  type: compare
+  origin: kpi_gold
+  question: Compare the market-based Scope 2 emissions of NVIDIA, Alphabet and Amazon in their latest
+    reporting year.
+  paraphrase: Counting their clean-energy purchases, how much greenhouse gas came from the electricity
+    NVIDIA, Google's parent company and Amazon bought in their most recent year?
+  answer: NVIDIA 0 MT CO2e (FY25); Alphabet 2,815,000 tCO2e (2025); Amazon 3.74 MMT CO2e (2025).
+  cells:
+  - 2,815,000
+  - '3.74'
+  amounts:
+  - - 2815000.0
+  - - 3.74
+    - 3740000.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c03
+  type: compare
+  origin: kpi_gold
+  question: Rank NVIDIA, Alphabet and Amazon by their total Scope 3 emissions in their latest reporting
+    year.
+  paraphrase: Order NVIDIA, Google's parent company and Amazon by the greenhouse gas from their value
+    chains in their most recent year, largest first.
+  answer: Amazon 61.74 MMT CO2e, Alphabet 15,946,000 tCO2e, NVIDIA 6,912,577 MT CO2e.
+  cells:
+  - '61.74'
+  - 15,946,000
+  - 6,912,577
+  amounts:
+  - - 61.74
+    - 61740000.0
+  - - 15946000.0
+  - - 6912577.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c04
+  type: compare
+  origin: kpi_gold
+  question: 'Whose total Scope 3 emissions grew fastest in its latest reporting year compared with the
+    year before: NVIDIA''s, Alphabet''s or Amazon''s? Give each change in percent.'
+  paraphrase: 'Comparing each company''s most recent year with the one before, whose value-chain emissions
+    rose the most in percent: NVIDIA, Google''s parent company or Amazon?'
+  answer: 'NVIDIA''s: +90.0% from FY24 to FY25, against +23.0% for Alphabet and +19.6% for Amazon from
+    2024 to 2025.'
+  key_facts:
+  - NVIDIA
+  changes:
+  - 90.0
+  - 23.0
+  - 19.6
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c05
+  type: trend
+  origin: kpi_gold
+  question: By what percentage did Alphabet's Scope 1 emissions change from 2019 to 2025?
+  paraphrase: How much, in percent, did the greenhouse gas from Google's parent company's own operations
+    change between 2019 and 2025?
+  answer: From 65,300 to 86,100 tCO2e, a change of +31.9%.
+  cells:
+  - 65,300
+  - 86,100
+  changes:
+  - 31.9
+  amounts:
+  - - 65300.0
+  - - 86100.0
+  evidence:
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+- id: c06
+  type: trend
+  origin: kpi_gold
+  question: By what percentage did Amazon's Scope 2 emissions change from 2019 to 2025?
+  paraphrase: How much, in percent, did the greenhouse gas from the electricity Amazon bought change between
+    2019 and 2025?
+  answer: From 5.50 to 3.74 MMT CO2e, a change of -32.0%.
+  cells:
+  - '5.50'
+  - '3.74'
+  changes:
+  - -32.0
+  amounts:
+  - - 5.5
+    - 5500000.0
+  - - 3.74
+    - 3740000.0
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c07
+  type: trend
+  origin: kpi_gold
+  question: By what percentage did Amazon's carbon intensity per dollar of revenue change from 2019 to
+    2025?
+  paraphrase: Relative to its sales, how much did Amazon's carbon footprint change in percent between
+    2019 and 2025?
+  answer: From 182.4 to 112.8 gCO2e/$ revenue, a change of -38.2%.
+  cells:
+  - '182.4'
+  - '112.8'
+  changes:
+  - -38.2
+  amounts:
+  - - 182.4
+  - - 112.8
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c08
+  type: trend
+  origin: kpi_gold
+  question: By what percentage did Alphabet's location-based Scope 2 emissions change from 2019 to 2025?
+  paraphrase: Using average local grid emission factors, how much did the emissions from the electricity
+    Google's parent company bought change in percent between 2019 and 2025?
+  answer: From 5,173,000 to 15,148,700 tCO2e, a change of +192.8%.
+  cells:
+  - 5,173,000
+  - 15,148,700
+  changes:
+  - 192.8
+  amounts:
+  - - 5173000.0
+  - - 15148700.0
+  evidence:
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+- id: c09
+  type: compare
+  origin: kpi_gold
+  question: Compare NVIDIA's, Alphabet's and Amazon's Scope 3 Category 1 (purchased goods and services)
+    emissions in their latest reporting year.
+  paraphrase: How much greenhouse gas came from the goods and services NVIDIA, Google's parent company
+    and Amazon bought in their most recent year?
+  answer: Amazon 18.63 MMT CO2e, NVIDIA 6,036,105 MT CO2e, Alphabet 4,023,000 tCO2e.
+  cells:
+  - '18.63'
+  - 6,036,105
+  - 4,023,000
+  amounts:
+  - - 18.63
+    - 18630000.0
+  - - 6036105.0
+  - - 4023000.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c10
+  type: compare
+  origin: kpi_gold
+  question: Compare the business travel emissions (Scope 3 Category 6) of NVIDIA, Alphabet and Amazon
+    in their latest reporting year.
+  paraphrase: How much greenhouse gas did work trips cause at NVIDIA, Google's parent company and Amazon
+    in their most recent year?
+  answer: Amazon 1.04 MMT CO2e, Alphabet 449,000 tCO2e, NVIDIA 36,032 MT CO2e.
+  cells:
+  - '1.04'
+  - 449,000
+  - 36,032
+  amounts:
+  - - 1.04
+    - 1040000.0
+  - - 449000.0
+  - - 36032.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c11
+  type: compare
+  origin: kpi_gold
+  question: Which of NVIDIA, Alphabet and Amazon reported zero market-based Scope 2 emissions in its latest
+    reporting year?
+  paraphrase: Which of NVIDIA, Google's parent company and Amazon counted no emissions from the electricity
+    it bought in its most recent year, after its clean-energy purchases?
+  answer: NVIDIA (FY25). Alphabet reported 2,815,000 tCO2e and Amazon 3.74 MMT CO2e for 2025.
+  key_facts:
+  - NVIDIA
+  cells:
+  - 2,815,000
+  - '3.74'
+  amounts:
+  - - 2815000.0
+  - - 3.74
+    - 3740000.0
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c12
+  type: total
+  origin: kpi_gold
+  question: What were the combined Scope 1 emissions of NVIDIA, Alphabet and Amazon in their latest reporting
+    years, in metric tons of CO2e?
+  paraphrase: Adding up the greenhouse gas from the own operations of NVIDIA, Google's parent company
+    and Amazon in their most recent years, how many metric tons is that?
+  answer: About 15,469,052 metric tons of CO2e (12,952 + 86,100 + 15.37 million).
+  amounts:
+  - - 15469052.0
+    - 15.47
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c13
+  type: trend
+  origin: kpi_gold
+  question: By what percentage did Alphabet's and Amazon's total Scope 3 emissions change from 2022 to
+    2025?
+  paraphrase: How much, in percent, did the value-chain emissions of Google's parent company and of Amazon
+    change between 2022 and 2025?
+  answer: Alphabet +58.2% (10,079,000 to 15,946,000 tCO2e); Amazon +25.3% (49.29 to 61.74 MMT CO2e).
+  cells:
+  - 10,079,000
+  - 15,946,000
+  - '49.29'
+  - '61.74'
+  changes:
+  - 58.2
+  - 25.3
+  amounts:
+  - - 10079000.0
+  - - 15946000.0
+  - - 49.29
+    - 49290000.0
+  - - 61.74
+    - 61740000.0
+  evidence:
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c14
+  type: compare
+  origin: kpi_gold
+  question: 'Whose Scope 1 emissions rose the most in percent in its latest reporting year compared with
+    the year before: NVIDIA''s, Alphabet''s or Amazon''s? Give each change.'
+  paraphrase: 'Comparing each company''s most recent year with the one before, whose own-operations emissions
+    grew the most in percent: NVIDIA, Google''s parent company or Amazon?'
+  answer: 'Alphabet''s: +20.1% from 2024 to 2025, against +8.9% for NVIDIA (FY24 to FY25) and +1.6% for
+    Amazon.'
+  key_facts:
+  - Alphabet
+  changes:
+  - 20.1
+  - 8.9
+  - 1.6
+  evidence:
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: c15
+  type: unanswerable
+  origin: kpi_gold
+  question: What were NVIDIA's, Alphabet's and Amazon's Scope 1 emissions in 2018?
+  answer: null
+  evidence: []
+- id: c16
+  type: unanswerable
+  origin: kpi_gold
+  question: Compare the Scope 3 Category 15 (investments) emissions of NVIDIA, Alphabet and Amazon in
+    their latest reporting year.
+  answer: null
+  evidence: []
