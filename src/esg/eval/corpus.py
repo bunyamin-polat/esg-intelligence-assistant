@@ -238,7 +238,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=1, help="repeats (API runs vary)")
     parser.add_argument("--trace", action="store_true", help="trace each run in MLflow")
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (qa_corpus)"
+    )
     args = parser.parse_args(argv)
+    from esg.eval.gate import failures, limits
+
+    problems: list[str] = []
     gold = load_corpus(args.set)
     chunks = load_chunks(gold.scope)
     missing = sorted(set(gold.scope) - {c.doc_id for c in chunks})
@@ -264,12 +270,19 @@ def main(argv: list[str] | None = None) -> int:
                 rows = run(gold, lambda text, ask=ask: ask(text), by_id, wording)
                 means = aggregate(rows)
                 print("  " + " · ".join(f"{k} {v:.3f}" for k, v in means.items()), flush=True)
+                if args.check:
+                    problems += failures(means, limits("qa_corpus", wording))
                 if not args.no_mlflow:
                     params = {"system": name, "set": gold.name, "wording": wording,
                               "scope": ",".join(gold.scope), "model": settings["model"],
                               "prompt": prompts, "n_questions": len(rows),
                               "run": i + 1}  # fmt: skip
                     log_to_mlflow(params, means | llm.usage_metrics(), rows)
+    if problems:
+        print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
+        return 1
+    if args.check:
+        print("quality gate passed")
     return 0
 
 

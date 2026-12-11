@@ -22,3 +22,11 @@ qa:  # context `retrieved`, Qwen3.8 27B through the API, measured correctness 1.
     correctness: {min: 0.94}
     false_abstention: {max: 0.06}
     numeric_faithfulness: {min: 0.9}
+qa_corpus:  # questions across three reports (eval/qa_corpus/fy2025.yaml) answered by the query
+  # graph, measured correctness 0.990 / 1.000 over three runs (E17b); one question moves it 0.06
+  question:
+    correctness: {min: 0.93}
+    false_abstention: {max: 0.07}
+  paraphrase:
+    correctness: {min: 0.93}
+    false_abstention: {max: 0.07}

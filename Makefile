@@ -40,10 +40,11 @@ eval-retrieval:  ## Score every chunking and retriever on the QA gold sets, logg
 eval-qa:  ## Answer the QA gold questions and score the answers (needs the index), logged to MLflow
 	uv run python -m esg.eval.answers
 
-eval:  ## Quality gate: score the chosen retrieval and QA setup, fail below configs/eval_thresholds.yaml (~2 min)
+eval:  ## Quality gate: retrieval, answers on the pilot and the graph across reports; fails below configs/eval_thresholds.yaml (~4 min)
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording question --origin hand --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --origin hand --check
 	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --origin hand --check
+	uv run python -m esg.eval.corpus --system graph --wording question paraphrase --check
 
 # --- App --------------------------------------------------------------------
 app:  ## Report view on http://localhost:8502: a report's KPIs, each linked to its source cell
