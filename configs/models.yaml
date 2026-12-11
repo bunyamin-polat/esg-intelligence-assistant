@@ -43,6 +43,6 @@ qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL fa
   reasoning: false
   num_ctx: 16384  # passages within the budget, the facts and the prompt
   router_prompt: qa_router_v1.md
-  prompt: qa_graph_v1.md
+  prompt: qa_graph_v2.md  # E17b: values with a change, found false when nothing is given
   budget_words: 1500  # the passages, as for the chain
   retries: 1  # answers again once when the check by code finds a problem
