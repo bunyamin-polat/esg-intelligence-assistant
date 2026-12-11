@@ -8,8 +8,15 @@
 # type       numeric_metric   a value in the KPI store (data/db/esg.db)
 #            numeric_table    a value in a report table that is not a schema metric
 #            narrative        an answer in the running text, sometimes with a number
+#            trend            the change of a KPI between two years, in % (value), with both values
+#            target           a goal or commitment and its status
+#            entity           which organizations, standards, places or principles the report names
 #            multi_hop        needs two places of the report
 #            unanswerable     the report does not say; the right answer is to abstain
+# origin     hand (default): drafted from the report and checked by hand against the PDF
+#            kpi_gold: values from the hand-checked KPI gold set (eval/kpi), changes computed by code
+#            jury: drafted by a model and accepted by two of three reviewing models (GPT, Gemini,
+#            Claude; python -m esg.eval.review --origin jury kpi_gold); nobody checked it by hand
 # answer     the reference answer, as the report gives it
 # value      numeric questions: the number as written, without separators; unit as written
 # paraphrase the same question in a user's words, avoiding the report's terms: retrieval is also
@@ -228,4 +235,395 @@ questions:
     type: unanswerable
     question: How much did NVIDIA spend on carbon offsets in FY25?
     answer: null  # the report does not mention offsets
+    evidence: []
+
+  # --- QA v2 (Phase 6) · harder questions, not checked by hand (see origin) ----------
+  - id: q21
+    type: numeric_metric
+    origin: kpi_gold
+    question: What were NVIDIA's location-based Scope 2 emissions in FY25?
+    paraphrase: Using average local grid emission factors and ignoring its renewable energy purchases, what
+      were NVIDIA's indirect greenhouse gas emissions from purchased energy (Scope 2) in fiscal 2025?
+    answer: 228,378 MT CO2e.
+    value: 228378
+    unit: MT CO2e
+    key_facts:
+    - 228,378
+    evidence:
+    - - '29 #/tables/11'
+  - id: q22
+    type: numeric_metric
+    origin: kpi_gold
+    question: What were NVIDIA's total Scope 3 emissions in FY24?
+    paraphrase: How much greenhouse gas did NVIDIA's value chain, outside its own operations and the energy
+      it buys, produce in fiscal 2024?
+    answer: 3,638,432 MT CO2e.
+    value: 3638432
+    unit: MT CO2e
+    key_facts:
+    - 3,638,432
+    evidence:
+    - - '29 #/tables/11'
+  - id: q23
+    type: numeric_metric
+    origin: kpi_gold
+    question: What were NVIDIA's Scope 3 emissions from business travel in FY25?
+    paraphrase: Under Scope 3, how much greenhouse gas did NVIDIA report for its employees' business trips
+      in fiscal 2025?
+    answer: 36,032 MT CO2e.
+    value: 36032
+    unit: MT CO2e
+    key_facts:
+    - 36,032
+    evidence:
+    - - '29 #/tables/11'
+  - id: q24
+    type: numeric_metric
+    origin: kpi_gold
+    question: What was NVIDIA's energy intensity per million dollars of revenue in FY23?
+    paraphrase: How much energy did NVIDIA use for each million dollars it earned in fiscal 2023?
+    answer: 17.9 MWh/$M revenue.
+    value: 17.9
+    unit: MWh/$M revenue
+    key_facts:
+    - '17.9'
+    evidence:
+    - - '30 #/tables/12'
+  - id: q25
+    type: numeric_metric
+    origin: kpi_gold
+    question: How much waste did NVIDIA generate in FY24?
+    paraphrase: What tonnage of waste did NVIDIA's operations produce in fiscal 2024?
+    answer: 2,346 metric tons.
+    value: 2346
+    unit: metric tons
+    key_facts:
+    - 2,346
+    evidence:
+    - - '31 #/tables/13'
+  - id: q26
+    type: numeric_metric
+    origin: kpi_gold
+    question: What was NVIDIA's landfill diversion rate in FY25?
+    paraphrase: What share of its waste did NVIDIA keep out of landfills in fiscal 2025?
+    answer: 84 %.
+    value: 84
+    unit: '%'
+    key_facts:
+    - '84'
+    evidence:
+    - - '31 #/tables/13'
+  - id: q27
+    type: numeric_metric
+    origin: kpi_gold
+    question: How much water did NVIDIA discharge in FY23?
+    paraphrase: How much water did NVIDIA release back out of its sites in fiscal 2023?
+    answer: 178,807 m³.
+    value: 178807
+    unit: m³
+    key_facts:
+    - 178,807
+    evidence:
+    - - '32 #/tables/14'
+  - id: q28
+    type: numeric_metric
+    origin: kpi_gold
+    question: What was NVIDIA's Scope 1 and 2 GHG emissions intensity per million dollars of revenue in
+      FY25?
+    paraphrase: How much greenhouse gas from its own operations and the energy it bought (Scope 1 and 2)
+      did NVIDIA emit per million dollars of revenue in fiscal 2025?
+    answer: 0.1 mtCO2e/$M revenue.
+    value: 0.1
+    unit: mtCO2e/$M revenue
+    key_facts:
+    - '0.1'
+    evidence:
+    - - '30 #/tables/12'
+  - id: q29
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did NVIDIA's Scope 3 emissions change from FY24 to FY25?
+    paraphrase: How much bigger or smaller, in percent, was NVIDIA's value-chain carbon footprint in fiscal
+      2025 than a year earlier?
+    answer: It rose from 3,638,432 to 6,912,577 MT CO2e, a change of +90.0%.
+    value: 90.0
+    unit: '%'
+    key_facts:
+    - 3,638,432
+    - 6,912,577
+    evidence:
+    - - '29 #/tables/11'
+  - id: q30
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did NVIDIA's energy use change from FY23 to FY25?
+    paraphrase: In percent, how much did NVIDIA's total energy consumption grow or shrink from fiscal 2023
+      to fiscal 2025?
+    answer: It rose from 482,147 to 821,200 MWh, a change of +70.3%.
+    value: 70.3
+    unit: '%'
+    key_facts:
+    - 482,147
+    - 821,200
+    evidence:
+    - - '30 #/tables/12'
+  - id: q31
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did NVIDIA's water consumption change from FY23 to FY25?
+    paraphrase: How did the amount of water NVIDIA used up without returning it change, in percent, between
+      fiscal 2023 and 2025?
+    answer: It fell from 197,849 to 141,772 m³, a change of -28.3%.
+    value: -28.3
+    unit: '%'
+    key_facts:
+    - 197,849
+    - 141,772
+    evidence:
+    - - '32 #/tables/14'
+  - id: q32
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did NVIDIA's location-based Scope 2 emissions change from FY24 to FY25?
+    paraphrase: Measured with grid-average factors, how much did the emissions from NVIDIA's purchased electricity
+      change in percent in fiscal 2025 compared with the year before?
+    answer: It rose from 178,087 to 228,378 MT CO2e, a change of +28.2%.
+    value: 28.2
+    unit: '%'
+    key_facts:
+    - 178,087
+    - 228,378
+    evidence:
+    - - '29 #/tables/11'
+  - id: q33
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did the waste NVIDIA generated change from FY23 to FY25?
+    paraphrase: How much more or less waste, in percent, did NVIDIA produce in fiscal 2025 than in fiscal
+      2023?
+    answer: It rose from 1,856 to 3,299 metric tons, a change of +77.7%.
+    value: 77.7
+    unit: '%'
+    key_facts:
+    - 1,856
+    - 3,299
+    evidence:
+    - - '31 #/tables/13'
+  - id: q34
+    type: trend
+    origin: kpi_gold
+    question: By what percentage did NVIDIA's energy intensity per million dollars of revenue change from
+      FY23 to FY25?
+    paraphrase: Relative to its sales, how much did NVIDIA's energy use change in percent between fiscal
+      2023 and 2025?
+    answer: It fell from 17.9 to 6.3 MWh/$M revenue, a change of -64.8%.
+    value: -64.8
+    unit: '%'
+    key_facts:
+    - '17.9'
+    - '6.3'
+    evidence:
+    - - '30 #/tables/12'
+  - id: q35
+    type: target
+    origin: jury
+    question: What goal did NVIDIA set for engaging its manufacturing suppliers on science-based targets,
+      and did it meet it?
+    answer: It aimed to engage manufacturing suppliers making up at least 67% of its Scope 3 category 1
+      emissions; it achieved this ahead of schedule, reaching over 80% in FY25.
+    key_facts:
+    - 67%
+    - 80%
+    evidence:
+    - - '11 #/texts/300'
+  - id: q36
+    type: target
+    origin: jury
+    question: What is NVIDIA's goal for auditing its strategic suppliers, and how close is it?
+    paraphrase: What is NVIDIA's goal for auditing its strategic suppliers, and what share had been audited
+      in the past two years?
+    answer: To audit 100% of its strategic suppliers every two years; in FY25 it reviewed VAP audits for
+      48% of them, bringing the two-year total to 91%.
+    key_facts:
+    - 100%
+    - two years
+    - 91%
+    evidence:
+    - - '20 #/texts/508'
+  - id: q37
+    type: target
+    origin: jury
+    question: What are NVIDIA's goals for conflict minerals?
+    answer: To use only conflict-free gold, tantalum, tungsten and tin (3TG) in its products and to achieve
+      100% Responsible Minerals Assurance Process-compliant 3TG processing facilities.
+    key_facts:
+    - conflict-free
+    - 100%
+    evidence:
+    - - '18 #/texts/474'
+  - id: q38
+    type: target
+    origin: jury
+    question: What will NVIDIA do with its Human Rights and Responsible Minerals policies in FY26?
+    paraphrase: What does NVIDIA intend to do in fiscal 2026 about its policies on human rights and on sourcing
+      minerals?
+    answer: It will review and update its Human Rights and Responsible Minerals policies.
+    key_facts:
+    - review
+    - update
+    - Responsible Minerals
+    evidence:
+    - - '25 #/texts/659'
+  - id: q39
+    type: target
+    origin: jury
+    question: After FY25, does NVIDIA plan to keep matching 100% of the electricity used by its offices
+      and data centers under its operational control with renewable electricity?
+    paraphrase: Having hit its renewable power goal, will NVIDIA keep covering all the electricity of the
+      offices and data centers it controls with renewable sources?
+    answer: Yes. It achieved 100% renewable electricity for offices and data centers under its operational
+      control in FY25, says it will maintain it, and plans to continue the goal annually.
+    key_facts:
+    - 100%
+    evidence:
+    - - '11 #/texts/298'
+      - '12 #/texts/342'
+      - '12 #/texts/343'
+      - '12 #/texts/344'
+  - id: q40
+    type: entity
+    origin: jury
+    question: Which international human rights principles does NVIDIA endorse?
+    paraphrase: Which internationally recognized human rights principles does NVIDIA say it endorses?
+    answer: The United Nations Global Compact, the United Nations Guiding Principles, the Universal Declaration
+      of Human Rights, the International Covenant on Civil and Political Rights, the International Covenant
+      on Economic, Social and Cultural Rights, the Core Conventions of the International Labour Organization
+      and the ILO Declaration on Fundamental Principles and Rights at Work.
+    key_facts:
+    - Global Compact
+    - Guiding Principles
+    - Universal Declaration of Human Rights
+    - Civil and Political Rights
+    - Economic, Social and Cultural Rights
+    - Core Conventions of the International Labour Organization
+    - Fundamental Principles and Rights at Work
+    evidence:
+    - - '25 #/texts/647'
+    - - '25 #/texts/648'
+    - - '25 #/texts/649'
+    - - '25 #/texts/650'
+    - - '25 #/texts/651'
+    - - '25 #/texts/652'
+    - - '25 #/texts/653'
+    - - '25 #/texts/654'
+  - id: q41
+    type: entity
+    origin: jury
+    question: Which code of conduct does NVIDIA expect its manufacturing suppliers to comply with?
+    paraphrase: Which code of conduct does NVIDIA hold the manufacturers in its supply chain to?
+    answer: The RBA Code of Conduct; since 2016 every Master Service Agreement with suppliers requires compliance
+      with it.
+    key_facts:
+    - RBA
+    evidence:
+    - - '20 #/texts/504'
+  - id: q42
+    type: entity
+    origin: jury
+    question: Which guidance frames NVIDIA's conflict minerals due diligence?
+    paraphrase: Which international guidance document is NVIDIA's checking of conflict minerals in its supply
+      chain based on?
+    answer: The OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected
+      and High-Risk Areas.
+    key_facts:
+    - OECD
+    - Due Diligence Guidance
+    evidence:
+    - - '18 #/texts/477'
+  - id: q43
+    type: entity
+    origin: jury
+    question: Which NVIDIA buildings are LEED Gold certified?
+    answer: Two headquarters buildings in Santa Clara, California, and the Hyderabad, India campus.
+    key_facts:
+    - Santa Clara
+    - Hyderabad
+    evidence:
+    - - '12 #/texts/340'
+  - id: q44
+    type: entity
+    origin: jury
+    question: To which standard is NVIDIA's data center energy management system certified, and what share
+      of its data center energy use did it cover in FY25?
+    paraphrase: Which certification standard does NVIDIA's energy management at its data centers follow,
+      and what share of their energy use did it cover in fiscal 2025?
+    answer: ISO 50001; it covered approximately 41% of NVIDIA's data center energy use in FY25.
+    key_facts:
+    - ISO 50001
+    - 41%
+    evidence:
+    - - '12 #/texts/338'
+  - id: q45
+    type: entity
+    origin: jury
+    question: Which framework does NVIDIA use to calculate its greenhouse gas emissions?
+    paraphrase: What accounting rulebook does NVIDIA follow to work out its carbon footprint?
+    answer: The GHG Protocol.
+    key_facts:
+    - GHG Protocol
+    evidence:
+    - - '12 #/texts/333'
+      - '29 #/texts/705'
+  - id: q46
+    type: narrative
+    origin: jury
+    question: Which salient human rights risk areas did NVIDIA's assessment identify?
+    paraphrase: Which main human rights risk areas did NVIDIA's assessment find?
+    answer: 'Five: responsible minerals sourcing; working conditions in the supply chain; a clean, healthy,
+      sustainable environment; responsible product development; and responsible product use.'
+    key_facts:
+    - minerals
+    - working conditions
+    - environment
+    - product development
+    - product use
+    evidence:
+    - - '25 #/texts/658'
+  - id: q47
+    type: multi_hop
+    origin: jury
+    question: How did NVIDIA's renewable electricity share develop from FY23 to FY25, and which goal did
+      it serve?
+    paraphrase: How did the share of renewable electricity in NVIDIA's electricity use change from fiscal
+      2023 to 2025, and which goal did that serve?
+    answer: It rose from 44% in FY23 to 76% in FY24 and 100% in FY25, meeting the goal set in FY23 to match
+      100% of the electricity used by offices and data centers under its operational control with renewable
+      electricity by FY25.
+    key_facts:
+    - '44'
+    - '76'
+    - 100%
+    - offices and data centers
+    evidence:
+    - - '30 #/tables/12'
+    - - '11 #/texts/298'
+      - '12 #/texts/341'
+  - id: q48
+    type: unanswerable
+    origin: jury
+    question: What were NVIDIA's Scope 1 emissions in FY21?
+    answer: null
+    evidence: []
+  - id: q49
+    type: unanswerable
+    origin: jury
+    question: By which year does NVIDIA aim to reach net-zero emissions?
+    answer: null
+    evidence: []
+  - id: q50
+    type: unanswerable
+    origin: jury
+    question: What were NVIDIA's Scope 3 Category 9 (downstream transportation and distribution) emissions
+      in FY25?
+    answer: null
     evidence: []
