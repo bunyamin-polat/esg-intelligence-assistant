@@ -209,7 +209,7 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
         changes: dict[str, tuple[int, int, float]] = {}
         for d in docs:
             series = metric_series(db_path, d, metric)
-            asked = list(route["years"])
+            asked = sorted(set(route["years"]))  # a change runs from the earlier year
             if not series:
                 note = f"{name}, {label(d)}: no value in its report's KPI tables."
                 facts.append(Fact(f"missing:{d}:{metric}", note))

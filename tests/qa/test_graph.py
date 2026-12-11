@@ -132,3 +132,9 @@ def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
                                 ask=Model(COMPARE, [wrong, dict(wrong)]))  # fmt: skip
     assert out.attempts == 2 and not out.verified and out.unverified == ("16000000",)
     assert out.found and out.answer == "About 16,000,000 t."
+
+
+def test_a_change_runs_from_the_earlier_year_whatever_the_order_asked(db: Path) -> None:
+    route = COMPARE | {"intent": "trend", "years": [2025, 2024], "companies": ["nvidia"]}
+    texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
+    assert "NVIDIA FY2024 to FY2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
