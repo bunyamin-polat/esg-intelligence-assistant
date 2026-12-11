@@ -310,6 +310,59 @@ The Phase 4 chain on the 30 questions (three runs; `esg.eval.answers --origin kp
 - **Numeric faithfulness below 1 is the computed changes,** which no passage writes, and "fiscal 2023" written as "2023". It is not a wrong number.
 - **One report is no longer a test for a query graph.** A router, SQL facts and checks by code cannot raise correctness above 0.99 here. Where a graph should matter is questions over several reports: comparing companies, or one company across years. There, the passages one retrieval call returns cannot hold every value the answer needs.
 
+### E17: a query graph for questions across reports
+
+Questions across reports are where retrieval alone should fail: one search, within one word budget, has to bring the right table row of every report, and the values come in different units over different fiscal years. The pipeline now covers three FY2025 reports whose KPI tables have hand-checked gold sets: NVIDIA, Alphabet and Amazon. Sixteen questions were drafted over them (`eval/qa_corpus/fy2025.yaml`):
+
+| Kind | Questions | Example |
+| --- | --- | --- |
+| Compare | 8 | Which of the three reported the highest Scope 1 emissions in its latest year? |
+| Trend | 5 | By what percentage did Alphabet's Scope 1 emissions change from 2019 to 2025? |
+| Total | 1 | The three companies' Scope 1 emissions combined, in metric tons |
+| Unanswerable | 2 | Their Scope 1 emissions in 2018 (no report goes back that far) |
+
+Every answer comes from the gold sets: code computed the changes, the conversion to metric tons and the sum. A value counts as written (15.37 MMT CO2e) or in metric tons (15,370,000 t); a change counts within half a percentage point.
+
+The query graph (`esg.qa.graph`, LangGraph):
+
+```text
+route ──→ facts ──┐
+retrieve ─────────┴→ answer → verify ─→ (retry once) → answer
+```
+
+1. **route:** the model names the intent (metric · trend · compare · text), the KPIs, companies and years. The KPIs are constrained to the schema's keys.
+2. **retrieve:** the hybrid search runs at the same time.
+3. **facts:** code reads the values from SQLite, each with its page and table cell (`metric_series`). A year a report gives twice keeps the value on the GHG Protocol boundary without check flags. Code then computes the changes, the values in one unit, rankings and sums, and states a year or company with no value as missing.
+4. **answer:** the model answers from the facts and passages, citing them, and is told not to calculate.
+5. **verify:** code checks every number of the answer against the facts, passages and report periods. On a miss the model answers once more; if the miss stays, the answer is marked unverified.
+
+Rule, fixed before the runs, for the graph to answer questions: across reports, it must be at least 0.10 more correct than the chain in both wordings; on the pilot's 50 questions, at most 0.02 less correct; and at most twice as slow.
+
+| Round | System | Across reports, as written (3 runs) | Paraphrased (3 runs) | Pilot, as written · paraphrased | Seconds per question, median |
+| --- | --- | --- | --- | --- | --- |
+| E17 | chain | 0.620 | 0.387 | 1.000 · 0.971 | 3.2 / 2.5 · 1.8 / 1.6 |
+| E17 | graph | 0.892 | 0.698 | 1.000 · 0.931 | 5.3 / 6.0 · 3.7 / 3.9 |
+| **E17b** | chain | 0.608 | 0.359 | 1.000 · 0.991 | 2.2 / 2.6 · 1.2 / 1.3 |
+| **E17b** | **graph** | **0.990** | **1.000** | **1.000 · 0.995** | 4.0 / 3.9 · 3.1 / 3.7 |
+
+- **The chain misses across reports because the evidence never reaches it.** Its passages hold the evidence for 0.45 of the questions as written and 0.26 paraphrased; the graph's facts hold it for 0.86.
+- **E17 failed the rule** on the pilot (−0.04 paraphrased) and on time. The misses had four causes:
+  - when the router listed the later year first, the change was computed backwards (+90.0 % became −47.4 %);
+  - trend answers gave the change without its two values;
+  - an answer that said no report gives the value was not marked as not found;
+  - four paraphrases said "own operations", which reads as Scope 1 and 2 as well, and both systems answered them that way.
+
+  The fixes were a sorted year order, prompt v2 (`prompts/qa_graph_v2.md`) and "directly" in the four paraphrases. A further fix was a search that no longer waits for the route.
+- **E17b passed on accuracy:** +0.38 and +0.64 across reports, with no loss on the pilot.
+- **E17b failed on time on one report only.** Across reports the graph is as fast as the chain (4.4 s against 4.3 s per question, means). On one report it is 2.6–2.8 times slower (median 3.1–3.7 s against 1.2–1.3 s), because the router is a second model call.
+
+**Chosen:** split by scope (`esg.qa.ask`). A question over one report goes to the chain, as accurate and faster; a question over several goes to the graph. `qa_graph.use_for: every_question` sends all to the graph. `make eval` now also runs the graph on the 16 questions and fails below 0.93.
+
+- **Left:**
+  - the router still sometimes reads "whose grew the most" as a lookup instead of a comparison (c14, 2 runs of 6);
+  - one paraphrased pilot question still misses FY24's share (q47).
+- **Not built:** an agent that picks its own tools. Comparisons and trends need no step that depends on an earlier result, so a fixed graph is enough. "Workflow vs agent" stays an experiment for Phase 9.
+
 ### Limitations
 
 - **The set is small:** 20 questions on one report.

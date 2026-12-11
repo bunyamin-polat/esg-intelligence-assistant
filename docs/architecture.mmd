@@ -38,20 +38,21 @@ flowchart TB
         VDB[("ChromaDB<br/>+ BM25 index")]
     end
 
-    subgraph QRY["2 · Query Graph (LangGraph)"]
-        Q["User Question"]
-        RT["Router<br/>intent · company · year · metric"]
-        MT["get_metric<br/>typed SQL query"]
-        RET["Hybrid Retrieval<br/>BM25 + dense + reranker"]
-        GEN["Answer Generation<br/>medium LLM + citations"]
-        QAA["QA Agent<br/>get_metric · search_reports · make_chart"]
-        CV{"Citation<br/>Verifier"}
-        CH["Chart Builder<br/>Plotly"]
+    subgraph QRY["2 · Question answering (LangGraph)"]
+        Q["User Question<br/>+ reports in scope"]
+        SC{"one report<br/>or several?"}
+        CHN["Retrieval chain<br/>passages + LLM"]
+        RT["Router · LLM<br/>intent · metrics · companies · years"]
+        MT["get_metric · SQL<br/>values, changes, units,<br/>rankings, sums by code"]
+        RET["Hybrid Retrieval<br/>Voyage + BM25"]
+        GEN["Answer · LLM<br/>facts + passages, citations"]
+        CV{"Verify by code<br/>every number in a source"}
+        CH["Chart Builder"]
     end
 
-    subgraph UI["3 · Streamlit UI"]
-        P1["Chat<br/>answers · sources · charts"]
-        P2["Compare Dashboard<br/>KPI charts"]
+    subgraph UI["3 · Web UI (React + FastAPI)"]
+        P1["Ask<br/>answers · sources · charts"]
+        P2["Compare<br/>KPIs across companies and years"]
         P3["Report Explorer<br/>summary · KPIs · entities · review queue"]
     end
 
@@ -78,21 +79,20 @@ flowchart TB
     SUM --> DB
     CHK --> VDB
 
-    Q --> RT
-    RT -->|simple metric| MT
-    RT -->|narrative| RET
-    RT -->|"compare / trend / mixed"| QAA
+    Q --> SC
+    SC -->|one report| CHN
+    SC -->|several| RT
+    SC -->|several| RET
+    RT --> MT
     DB --> MT
     VDB --> RET
+    VDB --> CHN
     MT --> GEN
     RET --> GEN
-    QAA -.->|tool| MT
-    QAA -.->|tool| RET
-    QAA -.->|tool| CH
     GEN --> CV
-    QAA --> CV
-    CV -.->|retry| RET
-    CV -->|verified| P1
+    CV -.->|"retry once"| GEN
+    CV -->|answer| P1
+    CHN --> P1
     CH --> P1
 
     DB --> P2
@@ -100,7 +100,7 @@ flowchart TB
 
     SL -->|manual check| GT --> EV
     JD -.-> EV
-    CV -.->|answers| EV
+    P1 -.->|answers| EV
     EV --> MLF
 
     classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
@@ -110,10 +110,10 @@ flowchart TB
     classDef cHuman fill:#E3F4E8,stroke:#3B8A5A,color:#0F3320
     classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
 
-    class L1,PDF,UP,DOC,FIL,META,VAL,Q,MT,CV,CH,P1,P2,P3,EV,MLF,CI,AF cCode
+    class L1,PDF,UP,DOC,FIL,META,VAL,Q,SC,MT,CV,CH,P1,P2,P3,EV,MLF,CI,AF cCode
     class L2,CHK,RET cModel
-    class L3,KPIA,NER,SUM,RT,GEN,SL,JD cLLM
-    class L4,QAA cAgent
+    class L3,KPIA,NER,SUM,RT,GEN,CHN,SL,JD cLLM
+    class L4 cAgent
     class L5,HR cHuman
     class L6,DB,VDB,GT cStore
 
