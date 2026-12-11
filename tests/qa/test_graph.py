@@ -138,3 +138,10 @@ def test_a_change_runs_from_the_earlier_year_whatever_the_order_asked(db: Path) 
     route = COMPARE | {"intent": "trend", "years": [2025, 2024], "companies": ["nvidia"]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
     assert "NVIDIA FY2024 to FY2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
+
+
+def test_a_report_period_in_the_answer_counts_as_read(db: Path) -> None:
+    said = {"answer": "NVIDIA's FY2025 runs from 2024-01-29 to 2025-01-26: 12,952 MT CO2e.",
+            "found": True, "citations": ["F2"]}  # fmt: skip
+    out = graph.answer_question("When?", DOCS, CHUNKS, Retriever(), db, ask=Model(COMPARE, [said]))
+    assert out.verified and out.attempts == 1

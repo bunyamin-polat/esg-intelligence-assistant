@@ -368,11 +368,10 @@ def build_graph(
             problems.append(f"Cite only ids from the facts and passages, not {', '.join(unknown)}.")
         if draft.found and not cited:
             problems.append("Cite the facts and passages the answer uses.")
-        missing = (
-            unsupported(draft.answer, state["context_text"], state["question"])
-            if draft.found
-            else []
-        )
+        missing = []
+        if draft.found:  # the model also read the reports' periods
+            source = report_lines(state["doc_ids"]) + "\n" + state["context_text"]
+            missing = unsupported(draft.answer, source, state["question"])
         if missing:
             problems.append("These numbers are in neither the facts nor the passages: "
                             f"{', '.join(missing)}. Write numbers exactly as the facts write"
@@ -423,7 +422,8 @@ def answer_question(
                            attempts=state.get("attempts", 0), sources=sources)  # fmt: skip
     labels = state["labels"]
     cited = [labels.get(c.strip().strip("[]")) for c in draft.citations]
-    missing = unsupported(draft.answer, state["context_text"], question) if draft.found else []
+    source = report_lines(docs) + "\n" + state["context_text"]
+    missing = unsupported(draft.answer, source, question) if draft.found else []
     return GraphAnswer(
         question=question,
         answer=draft.answer,
