@@ -1,14 +1,16 @@
 """Answer a question over one report or several with a LangGraph query graph (Phase 6, E17).
 
-    route → gather → answer → verify → (one retry: answer → verify) → end
+    route → facts ─┐
+    retrieve ──────┴→ answer → verify → (one retry: answer → verify) → end
 
 - route: the model reads the question and names what it needs from the KPI tables: an intent
   (metric · trend · compare · text), KPI keys, companies and fiscal years. The keys are
   constrained to the schema's, the companies to those in scope.
-- gather: retrieval always runs over the reports in scope, as in the Phase 4 chain. For a KPI
-  question, code adds facts from SQLite (esg.storage.queries.metric_series): each value as the
-  report writes it, with its page and table cell, and the changes, conversions to a common unit,
-  rankings and sums computed from them. A year or company with no value is stated as missing.
+- retrieve: runs beside route, over the reports in scope, as in the Phase 4 chain.
+- facts: for a KPI question, code adds facts from SQLite (esg.storage.queries.metric_series):
+  each value as the report writes it, with its page and table cell, and the changes, conversions
+  to a common unit, rankings and sums computed from them. A year or company with no value is
+  stated as missing.
   Router mistakes cost little: the passages are there either way.
 - answer: the model answers from the facts and passages, citing them, and is told not to
   calculate. Numbers come from SQLite and code; the model phrases them.
@@ -329,11 +331,14 @@ def build_graph(
                           "companies": decided.get("companies", []),
                           "years": decided.get("years", [])}}  # fmt: skip
 
-    def gather(state: State) -> State:
-        facts = gather_facts(state["route"], state["doc_ids"], db_path)
+    def retrieve(state: State) -> State:
         context = build_context(state["question"], chunks, retriever, "retrieved",
                                 settings["budget_words"])  # fmt: skip
-        return {"facts": facts, "context": context, "attempts": 0, "problems": []}
+        return {"context": context}
+
+    def facts(state: State) -> State:
+        found = gather_facts(state["route"], state["doc_ids"], db_path)
+        return {"facts": found, "attempts": 0, "problems": []}
 
     def answer(state: State) -> State:
         names = {d: report_name(d) for d in state["doc_ids"]}
@@ -379,12 +384,14 @@ def build_graph(
 
     graph = StateGraph(State)
     graph.add_node("route", route)
-    graph.add_node("gather", gather)
+    graph.add_node("retrieve", retrieve)
+    graph.add_node("facts", facts)
     graph.add_node("answer", answer)
     graph.add_node("verify", verify)
     graph.add_edge(START, "route")
-    graph.add_edge("route", "gather")
-    graph.add_edge("gather", "answer")
+    graph.add_edge(START, "retrieve")  # the search does not wait for the route
+    graph.add_edge("route", "facts")
+    graph.add_edge(["facts", "retrieve"], "answer")  # once both are done
     graph.add_edge("answer", "verify")
     graph.add_conditional_edges("verify", next_step, {"answer": "answer", END: END})
     return graph.compile()
