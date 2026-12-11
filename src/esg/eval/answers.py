@@ -34,7 +34,7 @@ from typing import Any
 
 from esg import paths
 from esg.eval.gate import failures, limits
-from esg.eval.qa import GOLD_DIR, Question, load_gold
+from esg.eval.qa import GOLD_DIR, ORIGINS, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
 from esg.extraction import llm
 from esg.extraction.llm import model_config
@@ -43,6 +43,7 @@ from esg.qa.answer import CONTEXTS, Answer, answer_question
 
 EXPERIMENT = "qa"
 TOLERANCE = 0.005
+CHANGE_TOLERANCE = 0.5  # trend questions: percentage points between the stated and the gold change
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 NUMERIC = ("numeric_metric", "numeric_table")
 COLUMNS = (
@@ -91,7 +92,14 @@ def score(q: Question, a: Answer, chunks: Mapping[str, Chunk]) -> dict[str, Any]
     if not a.found:
         row["correctness"] = 0.0
         return row
-    if q.type in NUMERIC:
+    if q.type == "trend":  # the start and end values, and the change in % (sign in the words)
+        stated = [float(n.replace(",", "")) for n in numbers_in(a.answer)]
+        stated += [a.value] if a.value is not None else []
+        change = q.value is not None and any(
+            abs(abs(x) - abs(q.value)) <= CHANGE_TOLERANCE for x in stated
+        )
+        row["correctness"] = 1.0 if change and facts == 1.0 else 0.0
+    elif q.type in NUMERIC:
         close = a.value is not None and q.value is not None
         close = close and abs(a.value - q.value) <= TOLERANCE * max(abs(q.value), 1e-9)
         row["correctness"] = 1.0 if close or facts == 1.0 else 0.0
@@ -168,6 +176,10 @@ def main(argv: list[str] | None = None) -> int:
         "--check", action="store_true", help="fail below configs/eval_thresholds.yaml"
     )
     parser.add_argument(
+        "--origin", nargs="+", choices=ORIGINS, default=list(ORIGINS),
+        help="only questions of these origins (hand · kpi_gold · jury); the gate uses hand",
+    )  # fmt: skip
+    parser.add_argument(
         "--model", help="an Ollama model, or openrouter:<id> for an API model (E12)"
     )
     parser.add_argument(
@@ -186,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
-        gold = load_gold(doc_id)
+        gold = load_gold(doc_id, origins=tuple(args.origin))
         chunks = load_chunks([doc_id])
         if not chunks:
             print(f"{doc_id}: no index; run the index stage first", file=sys.stderr)
@@ -222,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
                         "embedding_model": args.embedding_model or "index",
                         "bm25_weight": args.bm25_weight,
                         "n_questions": len(rows),
+                        "origins": ",".join(args.origin),
                     }
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
                     metrics |= llm.usage_metrics()

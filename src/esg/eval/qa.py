@@ -8,6 +8,12 @@ test retrieval on how users ask rather than on words copied from the answer.
 Evidence is a list of groups, written "page element_id" as in the clean output. Every group is
 needed to answer; any location within a group is enough, because reports often state a fact
 twice (a highlights page and a section).
+
+Each question records where it comes from (`origin`):
+- hand: drafted from the report and checked by hand against the PDF;
+- kpi_gold: a value or change computed by code from the hand-checked KPI gold set (eval/kpi);
+- jury: drafted from the report by a model and accepted by two of three reviewing models from
+  other families (python -m esg.eval.review); nobody checked it by hand.
 """
 
 from __future__ import annotations
@@ -22,8 +28,13 @@ from esg import paths
 
 GOLD_DIR = paths.EVAL / "qa"
 
-QuestionType = Literal["numeric_metric", "numeric_table", "narrative", "multi_hop", "unanswerable"]
-NUMERIC = ("numeric_metric", "numeric_table")
+QuestionType = Literal[
+    "numeric_metric", "numeric_table", "trend", "target", "entity", "narrative", "multi_hop",
+    "unanswerable",
+]  # fmt: skip
+NUMERIC = ("numeric_metric", "numeric_table", "trend")  # trend: the change in %, signed
+Origin = Literal["hand", "kpi_gold", "jury"]
+ORIGINS: tuple[str, ...] = ("hand", "kpi_gold", "jury")
 
 
 class Location(BaseModel):
@@ -38,6 +49,7 @@ class Question(BaseModel):
 
     id: str
     type: QuestionType
+    origin: Origin = "hand"
     question: str
     paraphrase: str | None = None  # the same question in a user's words, not the report's
     answer: str | None
@@ -88,6 +100,9 @@ class QAGold(BaseModel):
         return self
 
 
-def load_gold(doc_id: str, gold_dir: Path = GOLD_DIR) -> QAGold:
+def load_gold(doc_id: str, gold_dir: Path = GOLD_DIR, origins: tuple[str, ...] = ORIGINS) -> QAGold:
+    """A report's gold questions, only those of the given origins."""
     raw = yaml.safe_load((gold_dir / f"{doc_id}.yaml").read_text(encoding="utf-8"))
-    return QAGold.model_validate(raw)
+    gold = QAGold.model_validate(raw)
+    kept = tuple(q for q in gold.questions if q.origin in origins)
+    return gold.model_copy(update={"questions": kept})
