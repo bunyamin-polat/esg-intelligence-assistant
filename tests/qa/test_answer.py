@@ -93,3 +93,44 @@ def test_an_answer_that_does_not_parse_is_marked_invalid(monkeypatch) -> None:
 def test_an_unknown_context_mode_is_an_error() -> None:
     with pytest.raises(ValueError):
         qa.build_context("q", CHUNKS, FakeRetriever([]), "everything", budget=10)
+
+
+def test_passages_from_several_reports_name_their_report() -> None:
+    from esg.qa.answer import build_prompt, passages
+
+    two = [
+        Chunk("nvidia_fy2025_sr:section:0", "nvidia_fy2025_sr", "section", "Scope 1: 12,952",
+              (29,), ("#/tables/11",), ()),
+        Chunk("amazon_fy2025_sr:section:0", "amazon_fy2025_sr", "section", "Scope 1: 15.37",
+              (46,), ("#/tables/11",), ()),
+    ]  # fmt: skip
+    names = {"nvidia_fy2025_sr": "NVIDIA, FY25 Sustainability Report"}
+    text, labels = passages(two, names)
+    assert text.startswith("[C1] (NVIDIA, FY25 Sustainability Report, p. 29) Scope 1: 12,952")
+    assert "[C2] (amazon_fy2025_sr, p. 46)" in text and labels["C2"] == two[1].chunk_id
+    assert passages(two)[0].startswith("[C1] (p. 29)")  # one report: as before
+    prompt = build_prompt("qa_answer_corpus_v1.md", ["nvidia_fy2025_sr", "amazon_fy2025_sr"],
+                          text, "Who emits more?")  # fmt: skip
+    assert "- NVIDIA, FY25 Sustainability Report: FY2025, 2024-01-29 to 2025-01-26" in prompt
+    assert "- Amazon, 2025 Sustainability Report: FY2025, 2025-01-01 to 2025-12-31" in prompt
+
+
+def test_a_question_over_several_reports_uses_the_corpus_prompt(monkeypatch) -> None:
+    from esg.qa import answer as qa
+
+    prompts = []
+
+    def ask(prompt, output, config):
+        prompts.append(prompt)
+        return output(answer="a", found=True, citations=["C1"])
+
+    monkeypatch.setattr(qa.llm, "ask", ask)
+    chunks = [Chunk("amazon_fy2025_sr:s:0", "amazon_fy2025_sr", "section", "x", (46,), ("e",), ())]
+    retriever = type("R", (), {"search": lambda self, q, k: [chunks[0].chunk_id]})()
+    config = qa.llm.model_config("qa_answer")
+    qa.answer_question("q", ["nvidia_fy2025_sr", "amazon_fy2025_sr"], chunks, retriever,
+                       config=config)  # fmt: skip
+    qa.answer_question("q", "amazon_fy2025_sr", chunks, retriever, config=config)
+    assert "several corporate sustainability reports" in prompts[0]
+    assert "(Amazon, 2025 Sustainability Report, p. 46)" in prompts[0]
+    assert "one corporate sustainability report" in prompts[1] and "[C1] (p. 46)" in prompts[1]

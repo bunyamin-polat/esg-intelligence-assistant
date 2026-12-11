@@ -1,4 +1,5 @@
-"""Answer a question about one report from its indexed chunks (the Phase 4 baseline).
+"""Answer a question about one report, or several, from their indexed chunks (the Phase 4
+baseline).
 
 The answer comes from passages of the report, never from the model's memory:
 
@@ -10,6 +11,10 @@ The answer comes from passages of the report, never from the model's memory:
 2. The prompt (configs/models.yaml `qa_answer`) gives the passages as "[C1] (p. 29) ...".
 3. The model returns a JSON object (answer, found, value, unit, citations). The citations are
    mapped back to chunk ids, so every answer points at pages, elements and cell boxes.
+
+Over several reports, each passage also names its report ("[C3] (Amazon, 2025 Sustainability
+Report, p. 46)"), the prompt lists every report with its period, and the prompt is
+`qa_answer.corpus_prompt`.
 """
 
 from __future__ import annotations
@@ -80,15 +85,43 @@ def build_context(
     return within_budget(ranked, budget)
 
 
-def passages(context: Sequence[Chunk]) -> tuple[str, dict[str, str]]:
-    """The context as labelled passages, and each label's chunk id."""
+def passages(
+    context: Sequence[Chunk], names: dict[str, str] | None = None
+) -> tuple[str, dict[str, str]]:
+    """The context as labelled passages, and each label's chunk id. With `names` (doc_id ->
+    report name), each passage also names its report."""
     labels, parts = {}, []
     for n, c in enumerate(context, start=1):
         label = f"C{n}"
         labels[label] = c.chunk_id
         pages = ", ".join(str(p) for p in c.pages)
-        parts.append(f"[{label}] ({'p.' if len(c.pages) == 1 else 'pp.'} {pages}) {c.text}")
+        where = f"{'p.' if len(c.pages) == 1 else 'pp.'} {pages}"
+        if names:
+            where = f"{names.get(c.doc_id, c.doc_id)}, {where}"
+        parts.append(f"[{label}] ({where}) {c.text}")
     return "\n\n".join(parts), labels
+
+
+def report_name(doc_id: str) -> str:
+    """A report's company and title, such as "Amazon, 2025 Sustainability Report"."""
+    from esg.ingestion.manifest import load_manifest
+    from esg.ner.extractors import company_name
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    if report is None:
+        return doc_id
+    company = "Alphabet" if report.company == "alphabet" else company_name(doc_id)
+    return f"{company}, {report.report_title}"
+
+
+def report_period(doc_id: str) -> str:
+    """The fiscal year a report covers and its dates, such as "FY2025, 2024-01-29 to 2025-01-26"."""
+    from esg.ingestion.manifest import load_manifest
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    if report is None:
+        return "period unknown"
+    return f"FY{report.coverage_fiscal_year}, {report.period_start} to {report.period_end}"
 
 
 def report_line(doc_id: str) -> str:
@@ -104,9 +137,16 @@ def report_line(doc_id: str) -> str:
     )
 
 
-def build_prompt(prompt_file: str, doc_id: str, context_text: str, question: str) -> str:
+def build_prompt(
+    prompt_file: str, doc_id: str | Sequence[str], context_text: str, question: str
+) -> str:
     text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
-    fills = {"report": report_line(doc_id), "context": context_text, "question": question}
+    docs = [doc_id] if isinstance(doc_id, str) else list(doc_id)
+    if len(docs) == 1:
+        reports = report_line(docs[0])
+    else:
+        reports = "\n".join(f"- {report_name(d)}: {report_period(d)}" for d in docs)
+    fills = {"report": reports, "context": context_text, "question": question}
     for key, value in fills.items():
         text = text.replace("{{" + key + "}}", value)
     return text
@@ -114,18 +154,22 @@ def build_prompt(prompt_file: str, doc_id: str, context_text: str, question: str
 
 def answer_question(
     question: str,
-    doc_id: str,
+    doc_id: str | Sequence[str],
     chunks: Sequence[Chunk],
     retriever: Any,
     mode: str | None = None,
     config: dict[str, Any] | None = None,
 ) -> Answer:
-    """Answer `question` from the report's chunks with the configured model."""
+    """Answer `question` from the chunks of one report, or of several (`doc_id` a list), with the
+    configured model."""
     config = config or llm.model_config("qa_answer")
     mode = mode or config["context"]
+    docs = [doc_id] if isinstance(doc_id, str) else list(doc_id)
     context = build_context(question, chunks, retriever, mode, config["budget_words"])
-    context_text, labels = passages(context)
-    prompt = build_prompt(config["prompt"], doc_id, context_text, question)
+    names = {d: report_name(d) for d in docs} if len(docs) > 1 else None
+    context_text, labels = passages(context, names)
+    prompt_file = config["corpus_prompt"] if len(docs) > 1 else config["prompt"]
+    prompt = build_prompt(prompt_file, docs, context_text, question)
     run_config = config | {"num_ctx": config["full_num_ctx" if mode == "full" else "num_ctx"]}
     start = time.perf_counter()
     out = llm.ask(prompt, AnswerOutput, run_config)

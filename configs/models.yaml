@@ -32,5 +32,6 @@ qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   num_ctx: 8192  # passages within the word budget and the prompt fit easily
   full_num_ctx: 32768  # the full-report baseline: every chunk of the report, about 23k tokens
   prompt: qa_answer_v1.md
+  corpus_prompt: qa_answer_corpus_v1.md  # questions over several reports (Phase 6)
   context: retrieved  # retrieved · expand_tables (a table row brings its whole table) · full
   budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
