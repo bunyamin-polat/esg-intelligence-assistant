@@ -1,6 +1,6 @@
 [project]
 name = "esg-intelligence-assistant"
-version = "0.5.0"
+version = "0.6.0"
 description = "Source-grounded extraction, Q&A and comparison of corporate ESG reports."
 requires-python = ">=3.12,<3.13"
 dependencies = [
