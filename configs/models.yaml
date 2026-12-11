@@ -32,5 +32,18 @@ qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   num_ctx: 8192  # passages within the word budget and the prompt fit easily
   full_num_ctx: 32768  # the full-report baseline: every chunk of the report, about 23k tokens
   prompt: qa_answer_v1.md
+  corpus_prompt: qa_answer_corpus_v1.md  # questions over several reports (Phase 6)
   context: retrieved  # retrieved · expand_tables (a table row brings its whole table) · full
   budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
+qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
+  model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
+  quantizations: [fp8]
+  temperature: 0
+  seed: 42
+  reasoning: false
+  num_ctx: 16384  # passages within the budget, the facts and the prompt
+  router_prompt: qa_router_v1.md
+  prompt: qa_graph_v2.md  # E17b: values with a change, found false when nothing is given
+  budget_words: 1500  # the passages, as for the chain
+  retries: 1  # answers again once when the check by code finds a problem
+  use_for: several_reports  # E17b: one report -> the chain (as accurate, 2-3x faster) · every_question

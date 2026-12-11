@@ -16,7 +16,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Planned |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Planned |
-| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; numbers come from a structured store, never from free-form LLM output | In progress (pilot report: answers with page citations, evaluated) |
+| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | In progress (three FY2025 reports: answers with page citations, evaluated) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (pilot report, evaluated) |
@@ -181,8 +181,23 @@ Measured on the 20 gold questions, against reading the whole report in one promp
 
 In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings and a light BM25 (E13b) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](docs/evaluation.md).
 
+A question over several reports goes to a query graph (LangGraph, `esg.qa.graph`), because one search cannot bring the right table row of every report.
+- **Facts from the database:** the graph reads the values from the database, with page and table cell. Code puts them in one unit and computes changes, rankings and sums; the model only phrases them.
+- **Number check:** code checks every number of the answer against its sources. On a miss the model answers once more, and a miss that stays is marked.
+
+On 16 questions across the NVIDIA, Alphabet and Amazon reports, with answers computed from their hand-checked KPI tables (E17b, three runs):
+
+| | Correct, as written | Correct, paraphrased | Seconds per question |
+| --- | --- | --- | --- |
+| Retrieval chain over the three reports | 0.61 | 0.36 | 4.3 |
+| **Query graph** | **0.99** | **1.00** | **4.4** |
+
+On one report the chain is as accurate and two to three times faster, so it keeps those questions (`esg.qa.ask`).
+
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
+uv run python -m esg.eval.corpus --runs 3            # chain and graph on questions across reports
+uv run python -m esg.qa.graph "Which of NVIDIA, Alphabet and Amazon emitted the most Scope 1?"
 make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
 ```
 
@@ -260,6 +275,7 @@ Each report records the fiscal year it covers and the year it was published as s
 │   ├── ner/          entity extraction, name cleaning and the entities stage
 │   ├── summarization/ the summarize stage (topics, targets, number check)
 │   ├── storage/      build_db stage (SQLite)
+│   ├── qa/           answer chain, query graph (LangGraph) and the entry point
 │   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes
 ├── tests/            unit tests

@@ -128,3 +128,24 @@ def summary(db_path: Path, doc_id: str) -> dict[str, Any] | None:
             for t in targets
         ],
     }
+
+
+def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str, Any]]:
+    """A metric's value per fiscal year in one report, JSON fields decoded. Where a report gives
+    a year twice, the value on the GHG Protocol boundary without check flags wins, then the
+    earlier page: a flagged repeat ("conflicting_values") is a parse slip more often than not."""
+    with closing(connect(db_path)) as con:
+        rows = con.execute(
+            "SELECT * FROM metric_observations WHERE doc_id = ? AND metric = ?",
+            (doc_id, metric),
+        ).fetchall()
+    best: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        record = dict(row)
+        for name in ("bbox", "flags", "combined_with"):
+            record[name] = json.loads(record[name]) if record[name] else []
+        rank = (record["boundary"] != "ghg_protocol", bool(record["flags"]), record["page"])
+        year = record["fiscal_year"]
+        if year not in best or rank < best[year]["_rank"]:
+            best[year] = record | {"_rank": rank}
+    return {y: {k: v for k, v in r.items() if k != "_rank"} for y, r in sorted(best.items())}
