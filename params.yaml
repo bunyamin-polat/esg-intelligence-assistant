@@ -1,4 +1,8 @@
 # Documents the pipeline processes.
-# Pilot phase: one document. Scale-up (ROADMAP Phase 8): every doc_id in data/manifest.csv.
+# Phase 6: the pilot plus the two FY2025 reports whose KPI tables have hand-checked gold sets
+# (eval/kpi), so questions across reports can be scored. Scale-up (ROADMAP Phase 8): every doc_id
+# in data/manifest.csv.
 active_docs:
   - nvidia_fy2025_sr
+  - alphabet_fy2025_er
+  - amazon_fy2025_sr
