@@ -1,0 +1,134 @@
+"""The query graph: facts from SQLite, the number check and one retry, with a stubbed model and
+a small database; no network."""
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+
+from esg.extraction.records import Observation
+from esg.indexing.chunks import Chunk
+from esg.qa import graph
+from esg.storage.build_db import build
+from esg.storage.queries import metric_series
+
+DOCS = ["nvidia_fy2025_sr", "amazon_fy2025_sr"]
+
+
+def kpi(doc_id, year, value, unit, value_std, cell, page=29, flags=(), footnote=None):
+    return Observation(doc_id=doc_id, metric="scope1", fiscal_year=year, value=value, unit=unit,
+                       value_std=value_std, page=page, element_id="#/tables/11", row=3,
+                       col=2026 - year, bbox=None, cell_text=cell, label="Scope 1",
+                       method="llm_mapper", flags=flags, footnote=footnote)  # fmt: skip
+
+
+@pytest.fixture
+def db(tmp_path: Path) -> Path:
+    records = [
+        kpi("nvidia_fy2025_sr", 2024, 11896, "MT CO2e", 11896, "11,896"),
+        kpi("nvidia_fy2025_sr", 2025, 12952, "MT CO2e", 12952, "12,952 1", footnote="1"),
+        kpi("amazon_fy2025_sr", 2024, 15.13, "MMT CO2e", 15130000, "15.13", page=46),
+        kpi("amazon_fy2025_sr", 2025, 15.37, "MMT CO2e", 15370000, "15.37", page=46),
+        kpi(
+            "amazon_fy2025_sr",
+            2025,
+            99,
+            "MMT CO2e",
+            99000000,
+            "99",
+            page=91,
+            flags=("conflicting_values",),
+        ),  # fmt: skip
+    ]
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    for doc in DOCS:
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in records if r.doc_id == doc)
+        (kpi_dir / f"{doc}.jsonl").write_text(lines)
+    path = tmp_path / "esg.db"
+    build(path, kpi_dir, tmp_path / "entities", tmp_path / "summaries")
+    return path
+
+
+COMPARE = {"intent": "compare", "metrics": ["scope1"], "companies": [], "years": []}
+
+
+def test_a_flagged_repeat_of_a_year_gives_way_to_the_clean_value(db: Path) -> None:
+    series = metric_series(db, "amazon_fy2025_sr", "scope1")
+    assert series[2025]["value"] == 15.37 and series[2025]["page"] == 46
+
+
+def test_a_comparison_gets_values_changes_a_ranking_and_a_sum(db: Path) -> None:
+    texts = [f.text for f in graph.gather_facts(COMPARE, DOCS, db)]
+    assert texts[1].startswith("[F2] Scope 1 emissions, NVIDIA FY2025: 12,952 MT CO2e")
+    assert "(= 15,370,000 tCO2e) · Amazon, 2025 Sustainability Report, p. 46" in texts[4]
+    assert "NVIDIA FY2024 to FY2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
+    assert "Amazon 15,370,000 tCO2e (2025) > NVIDIA 12,952 tCO2e (FY2025)" in texts[6]
+    assert "15,382,952 tCO2e (15.38 million)" in texts[7]
+    assert "Amazon +1.6% (2024 to 2025)" in texts[8]
+
+
+def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
+    route = COMPARE | {"intent": "metric", "years": [2018]}
+    texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
+    assert texts == [
+        "[F1] Scope 1 emissions, NVIDIA FY2018: not given; its report's tables cover FY2024 to"
+        " FY2025.",
+        "[F2] Scope 1 emissions, Amazon 2018: not given; its report's tables cover 2024 to 2025.",
+    ]
+
+
+def test_a_text_question_gets_no_facts(db: Path) -> None:
+    assert graph.gather_facts(COMPARE | {"intent": "text"}, DOCS, db) == []
+
+
+def test_numbers_are_checked_against_the_sources_and_the_question() -> None:
+    source = "[F1] 12,952 MT CO2e · change +8.9% · p. 29"
+    assert graph.unsupported("It was 12,952 MT, up 8.9%, on p. 29.", source, "In FY25?") == []
+    assert graph.unsupported("Up 8.90% in 2025.", source, "What changed in 2025?") == []
+    assert graph.unsupported("Up 9% to 13,000 MT.", source, "?") == ["9", "13000"]
+
+
+CHUNKS = [Chunk("nvidia_fy2025_sr:section:0", "nvidia_fy2025_sr", "section",
+                "We cut emissions.", (11,), ("#/texts/1",), ())]  # fmt: skip
+
+
+class Retriever:
+    def search(self, question, k):
+        return [CHUNKS[0].chunk_id]
+
+
+class Model:
+    """Routes as told and answers in turn from `answers`, recording the answer prompts."""
+
+    def __init__(self, route: dict, answers: list[dict]) -> None:
+        self.route, self.answers, self.prompts = route, answers, []
+
+    def __call__(self, prompt, output, config):
+        if output.__name__ == "Route":
+            return output.model_validate(self.route)
+        self.prompts.append(prompt)
+        return output.model_validate(self.answers.pop(0))
+
+
+def test_an_unverified_number_gets_one_retry(db: Path) -> None:
+    model = Model(COMPARE, [
+        {"answer": "Amazon emits most: about 16,000,000 t.", "found": True, "citations": ["F7"]},
+        {"answer": "Amazon: 15.37 MMT CO2e (F5), NVIDIA 12,952 MT CO2e.", "found": True,
+         "citations": ["F5", "F2", "C1"]},
+    ])  # fmt: skip
+    out = graph.answer_question("Who emits most?", DOCS, CHUNKS, Retriever(), db, ask=model)
+    assert out.attempts == 2 and out.verified and out.unverified == ()
+    assert "16000000" in model.prompts[1] and "## Your last answer" in model.prompts[1]
+    assert out.citations == ("fact:amazon_fy2025_sr:scope1:2025",
+                             "fact:nvidia_fy2025_sr:scope1:2025", CHUNKS[0].chunk_id)  # fmt: skip
+    assert out.route["intent"] == "compare" and "[C1] (NVIDIA, FY25" in model.prompts[0]
+
+
+def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
+    wrong = {"answer": "About 16,000,000 t.", "found": True, "citations": ["F7"]}
+    out = graph.answer_question("Who?", DOCS, CHUNKS, Retriever(), db,
+                                ask=Model(COMPARE, [wrong, dict(wrong)]))  # fmt: skip
+    assert out.attempts == 2 and not out.verified and out.unverified == ("16000000",)
+    assert out.found and out.answer == "About 16,000,000 t."

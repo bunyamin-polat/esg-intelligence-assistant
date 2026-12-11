@@ -1,0 +1,462 @@
+"""Answer a question over one report or several with a LangGraph query graph (Phase 6, E17).
+
+    route → gather → answer → verify → (one retry: answer → verify) → end
+
+- route: the model reads the question and names what it needs from the KPI tables: an intent
+  (metric · trend · compare · text), KPI keys, companies and fiscal years. The keys are
+  constrained to the schema's, the companies to those in scope.
+- gather: retrieval always runs over the reports in scope, as in the Phase 4 chain. For a KPI
+  question, code adds facts from SQLite (esg.storage.queries.metric_series): each value as the
+  report writes it, with its page and table cell, and the changes, conversions to a common unit,
+  rankings and sums computed from them. A year or company with no value is stated as missing.
+  Router mistakes cost little: the passages are there either way.
+- answer: the model answers from the facts and passages, citing them, and is told not to
+  calculate. Numbers come from SQLite and code; the model phrases them.
+- verify: code checks every number in the answer against the facts and passages, and that the
+  citations exist. On a problem the model answers once more, told what was wrong; if the problem
+  stays, the answer is kept and marked unverified, with the numbers not found.
+
+`python -m esg.qa.graph "question" --docs <doc_id> ...` asks one question from the shell.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, TypedDict
+
+import yaml
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, create_model
+
+from esg import paths
+from esg.extraction import llm
+from esg.extraction.schema import load_schema
+from esg.indexing.chunks import Chunk
+from esg.qa.answer import AnswerOutput, build_context, passages, report_name, report_period
+from esg.storage.queries import metric_series
+
+INTENTS = ("metric", "trend", "compare", "text")
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+COMPANY_LABEL = {"nvidia": "NVIDIA", "alphabet": "Alphabet", "amazon": "Amazon",
+                 "microsoft": "Microsoft", "apple": "Apple"}  # fmt: skip
+
+Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
+
+
+@dataclass(frozen=True)
+class Fact:
+    """A value from a KPI table, or one computed from such values, as the model reads it."""
+
+    fact_id: str
+    text: str
+    doc_id: str = ""  # empty for a fact computed across reports
+    element_ids: tuple[str, ...] = ()
+    pages: tuple[int, ...] = ()
+    row: int | None = None
+
+
+@dataclass
+class GraphAnswer:
+    question: str
+    answer: str
+    found: bool
+    value: float | None
+    unit: str | None
+    citations: tuple[str, ...]  # chunk ids and fact ids
+    context: tuple[str, ...]  # every chunk and fact id the model read
+    context_text: str
+    seconds: float
+    valid: bool = True
+    route: dict[str, Any] = field(default_factory=dict)
+    verified: bool = True
+    unverified: tuple[str, ...] = ()
+    attempts: int = 1
+    sources: dict[str, Any] = field(default_factory=dict)  # id -> Chunk or Fact
+
+
+class State(TypedDict, total=False):
+    question: str
+    doc_ids: list[str]
+    route: dict[str, Any]
+    facts: list[Fact]
+    context: list[Chunk]
+    draft: Any
+    labels: dict[str, str]
+    context_text: str
+    problems: list[str]
+    attempts: int
+
+
+def config() -> dict[str, Any]:
+    return llm.model_config("qa_graph")
+
+
+def company(doc_id: str) -> str:
+    return doc_id.split("_")[0]
+
+
+def label(doc_id: str) -> str:
+    return COMPANY_LABEL.get(company(doc_id), company(doc_id).title())
+
+
+def calendar_year(doc_id: str) -> bool:
+    companies = yaml.safe_load(paths.COMPANIES.read_text(encoding="utf-8"))["companies"]
+    return companies.get(company(doc_id), {}).get("fiscal_year_end") == "December 31"
+
+
+def year_label(doc_id: str, year: int) -> str:
+    return str(year) if calendar_year(doc_id) else f"FY{year}"
+
+
+def coverage_year(doc_id: str) -> int | None:
+    from esg.ingestion.manifest import load_manifest
+
+    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    return report.coverage_fiscal_year if report else None
+
+
+def number(value: float) -> str:
+    """A computed value for the model: separators, at most two decimals."""
+    return f"{value:,.0f}" if abs(value) >= 100 or float(value).is_integer() else f"{value:,.2f}"
+
+
+# --- route ------------------------------------------------------------------------------------
+
+
+def route_model(doc_ids: Sequence[str]) -> type[BaseModel]:
+    keys = tuple(load_schema().metrics)
+    companies = tuple(dict.fromkeys(company(d) for d in doc_ids))
+    return create_model(
+        "Route",
+        intent=(Literal[INTENTS], ...),  # type: ignore[valid-type]
+        metrics=(list[Literal[keys]], ...),  # type: ignore[valid-type]
+        companies=(list[Literal[companies]], ...),  # type: ignore[valid-type]
+        years=(list[int], ...),
+    )
+
+
+def metric_lines() -> str:
+    schema = load_schema()
+    return "\n".join(f"- {key}: {m.name}" for key, m in schema.metrics.items() if m.role == "kpi")
+
+
+def report_lines(doc_ids: Sequence[str]) -> str:
+    return "\n".join(
+        f"- {label(d)} ({company(d)}): {report_name(d).split(', ', 1)[-1]}, {report_period(d)}"
+        for d in doc_ids
+    )
+
+
+def fill(prompt_file: str, **fills: str) -> str:
+    text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
+    for key, value in fills.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+# --- gather -----------------------------------------------------------------------------------
+
+
+def written(row: dict[str, Any]) -> str:
+    """The value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
+    text = " ".join(row["cell_text"].split())
+    marker = row.get("footnote")
+    if marker and text.endswith(" " + marker):
+        text = text[: -len(marker) - 1]
+    return text
+
+
+def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact:
+    name = load_schema().metrics[metric].name
+    unit = " ".join((row["unit"] or "").split())
+    same_unit = unit.replace(" ", "") == (row["unit_std"] or "").replace(" ", "")
+    if same_unit:
+        unit = row["unit_std"]
+    text = f"{name}, {label(doc_id)} {year_label(doc_id, year)}: {written(row)} {unit}".strip()
+    if row["value_std"] is not None and not same_unit:
+        text += f" (= {number(row['value_std'])} {row['unit_std']})"
+    text += f" · {report_name(doc_id)}, p. {row['page']}"
+    if row["boundary"] != "ghg_protocol":
+        text += " · on the company's own boundary"
+    return Fact(f"fact:{doc_id}:{metric}:{year}", text, doc_id, (row["element_id"],),
+                (row["page"],), row["row"])  # fmt: skip
+
+
+def change(series: dict[int, dict], a: int, b: int) -> float | None:
+    start, end = series[a]["value_std"], series[b]["value_std"]
+    if start in (None, 0) or end is None:
+        return None
+    return (end - start) / abs(start) * 100
+
+
+def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
+    """Facts for a KPI question: values per company and year, their changes, and across
+    reports their ranking and sum in a common unit. A requested year or company with no value is
+    a fact too, so the model can say what is missing."""
+    if route["intent"] == "text" or not route["metrics"]:
+        return []
+    docs = [d for d in doc_ids if company(d) in route["companies"]] or list(doc_ids)
+    schema = load_schema()
+    facts: list[Fact] = []
+    for metric in route["metrics"]:
+        name = schema.metrics[metric].name
+        focus: dict[str, tuple[int, dict]] = {}  # doc -> (year, row) compared across reports
+        changes: dict[str, tuple[int, int, float]] = {}
+        for d in docs:
+            series = metric_series(db_path, d, metric)
+            asked = list(route["years"])
+            if not series:
+                note = f"{name}, {label(d)}: no value in its report's KPI tables."
+                facts.append(Fact(f"missing:{d}:{metric}", note))
+                continue
+            have = sorted(series)
+            span = f"{year_label(d, have[0])} to {year_label(d, have[-1])}"
+            for y in asked:
+                if y not in series:
+                    facts.append(Fact(f"missing:{d}:{metric}:{y}",
+                                      f"{name}, {label(d)} {year_label(d, y)}: not given; its"
+                                      f" report's tables cover {span}."))  # fmt: skip
+            years = [y for y in asked if y in series]
+            if not years:
+                if asked:
+                    continue
+                latest = coverage_year(d)
+                years = [latest if latest in series else have[-1]]
+            if (
+                route["intent"] in ("trend", "compare")
+                and len(years) == 1
+                and years[0] - 1 in series
+            ):
+                years = [years[0] - 1, years[0]]
+            facts += [value_fact(d, metric, y, series[y]) for y in years]
+            focus[d] = (years[-1], series[years[-1]])
+            if len(years) >= 2 and route["intent"] in ("trend", "compare"):
+                pct = change(series, years[0], years[-1])
+                if pct is not None:
+                    changes[d] = (years[0], years[-1], pct)
+                    a, b = series[years[0]], series[years[-1]]
+                    values = f"{written(a)} to {written(b)} {b['unit_std'] or ''}".strip()
+                    own = (b["unit"] or "").replace(" ", "")
+                    if a["unit"] == b["unit"] and own and own != b["unit_std"]:
+                        values = f"{written(a)} to {written(b)} {b['unit']}"
+                    text = (f"Change in {name}, {label(d)} {year_label(d, years[0])} to"
+                            f" {year_label(d, years[-1])}: {pct:+.1f}% ({values})"
+                            " · computed by code")  # fmt: skip
+                    facts.append(Fact(f"change:{d}:{metric}:{years[0]}:{years[-1]}", text))
+        facts += across_reports(name, metric, focus, changes)
+    return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row)
+            for n, f in enumerate(facts, start=1)]  # fmt: skip
+
+
+def across_reports(
+    name: str,
+    metric: str,
+    focus: dict[str, tuple[int, dict]],
+    changes: dict[str, tuple[int, int, float]],
+) -> list[Fact]:
+    """Ranking and sum of the companies' values in one unit, and the ranking of their changes."""
+    out: list[Fact] = []
+    units = {row["unit_std"] for _, row in focus.values()}
+    if (
+        len(focus) > 1
+        and len(units) == 1
+        and all(r["value_std"] is not None for _, r in focus.values())
+    ):
+        unit = units.pop()
+        ranked = sorted(focus.items(), key=lambda kv: -kv[1][1]["value_std"])
+        order = " > ".join(f"{label(d)} {number(r['value_std'])} {unit} ({year_label(d, y)})"
+                           for d, (y, r) in ranked)  # fmt: skip
+        out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
+                        f" asked, in {unit}: {order} · computed by code"))  # fmt: skip
+        total = sum(r["value_std"] for _, r in focus.values())
+        who = ", ".join(label(d) for d in focus)
+        millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""
+        out.append(Fact(f"sum:{metric}", f"Sum of {name} over {who}: {number(total)} {unit}"
+                        f"{millions} · computed by code"))  # fmt: skip
+    if len(changes) > 1:
+        ranked = sorted(changes.items(), key=lambda kv: -kv[1][2])
+        order = " > ".join(f"{label(d)} {pct:+.1f}% ({year_label(d, a)} to {year_label(d, b)})"
+                           for d, (a, b, pct) in ranked)  # fmt: skip
+        out.append(Fact(f"change_ranking:{metric}",
+                        f"Ranking by change in {name}: {order} · computed by code"))  # fmt: skip
+    return out
+
+
+# --- verify -----------------------------------------------------------------------------------
+
+
+def plain_numbers(text: str) -> list[str]:
+    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(text)]
+
+
+def unsupported(answer: str, source: str, question: str) -> list[str]:
+    """The numbers of the answer that neither the facts and passages nor the question write."""
+    known = set(plain_numbers(source)) | set(plain_numbers(question))
+    known |= {n.rstrip("0").rstrip(".") for n in known if "." in n}
+    out = []
+    for n in plain_numbers(answer):
+        bare = n.rstrip("0").rstrip(".") if "." in n else n
+        if n not in known and bare not in known:
+            out.append(n)
+    return list(dict.fromkeys(out))
+
+
+# --- the graph --------------------------------------------------------------------------------
+
+
+def build_graph(
+    chunks: Sequence[Chunk],
+    retriever: Any,
+    db_path: Path = paths.DB,
+    settings: dict[str, Any] | None = None,
+    ask: Ask | None = None,
+) -> Any:
+    settings = settings or config()
+    ask_model = ask or llm.ask
+
+    def route(state: State) -> State:
+        prompt = fill(settings["router_prompt"], reports=report_lines(state["doc_ids"]),
+                      metrics=metric_lines(), question=state["question"])  # fmt: skip
+        out = ask_model(prompt, route_model(state["doc_ids"]), settings)
+        decided = out.model_dump() if out is not None else {}
+        return {"route": {"intent": decided.get("intent", "text"),
+                          "metrics": decided.get("metrics", []),
+                          "companies": decided.get("companies", []),
+                          "years": decided.get("years", [])}}  # fmt: skip
+
+    def gather(state: State) -> State:
+        facts = gather_facts(state["route"], state["doc_ids"], db_path)
+        context = build_context(state["question"], chunks, retriever, "retrieved",
+                                settings["budget_words"])  # fmt: skip
+        return {"facts": facts, "context": context, "attempts": 0, "problems": []}
+
+    def answer(state: State) -> State:
+        names = {d: report_name(d) for d in state["doc_ids"]}
+        context_text, labels = passages(state["context"], names)
+        facts_text = "\n".join(f.text for f in state["facts"]) or "(none)"
+        labels |= {f"F{n}": f.fact_id for n, f in enumerate(state["facts"], start=1)}
+        feedback = ""
+        if state["problems"]:
+            last = state["draft"].answer if state.get("draft") is not None else "(none)"
+            feedback = ("\n## Your last answer\n\n" + last + "\n\nFix this: "
+                        + " ".join(state["problems"]) + "\n")  # fmt: skip
+        prompt = fill(settings["prompt"], reports=report_lines(state["doc_ids"]),
+                      facts=facts_text, context=context_text or "(none)",
+                      question=state["question"], feedback=feedback)  # fmt: skip
+        draft = ask_model(prompt, AnswerOutput, settings)
+        return {"draft": draft, "labels": labels, "attempts": state["attempts"] + 1,
+                "context_text": facts_text + "\n\n" + context_text}  # fmt: skip
+
+    def verify(state: State) -> State:
+        draft = state["draft"]
+        if draft is None:
+            return {"problems": ["The answer did not parse as the required JSON object."]}
+        problems = []
+        cited = [c.strip().strip("[]") for c in draft.citations]
+        unknown = [c for c in cited if c not in state["labels"]]
+        if unknown:
+            problems.append(f"Cite only ids from the facts and passages, not {', '.join(unknown)}.")
+        if draft.found and not cited:
+            problems.append("Cite the facts and passages the answer uses.")
+        missing = (
+            unsupported(draft.answer, state["context_text"], state["question"])
+            if draft.found
+            else []
+        )
+        if missing:
+            problems.append("These numbers are in neither the facts nor the passages: "
+                            f"{', '.join(missing)}. Write numbers exactly as the facts write"
+                            " them and do not calculate.")  # fmt: skip
+        return {"problems": problems}
+
+    def next_step(state: State) -> str:
+        return "answer" if state["problems"] and state["attempts"] <= settings["retries"] else END
+
+    graph = StateGraph(State)
+    graph.add_node("route", route)
+    graph.add_node("gather", gather)
+    graph.add_node("answer", answer)
+    graph.add_node("verify", verify)
+    graph.add_edge(START, "route")
+    graph.add_edge("route", "gather")
+    graph.add_edge("gather", "answer")
+    graph.add_edge("answer", "verify")
+    graph.add_conditional_edges("verify", next_step, {"answer": "answer", END: END})
+    return graph.compile()
+
+
+def answer_question(
+    question: str,
+    doc_ids: str | Sequence[str],
+    chunks: Sequence[Chunk],
+    retriever: Any,
+    db_path: Path = paths.DB,
+    settings: dict[str, Any] | None = None,
+    ask: Ask | None = None,
+    mode: str | None = None,  # noqa: ARG001 - the chain's signature, so evals can swap them
+) -> GraphAnswer:
+    """Run the query graph on one question over the reports in `doc_ids`."""
+    docs = [doc_ids] if isinstance(doc_ids, str) else list(doc_ids)
+    start = time.perf_counter()
+    graph = build_graph(chunks, retriever, db_path, settings, ask)
+    state = graph.invoke({"question": question, "doc_ids": docs})
+    seconds = round(time.perf_counter() - start, 1)
+    sources: dict[str, Any] = {c.chunk_id: c for c in state["context"]}
+    sources |= {f.fact_id: f for f in state["facts"]}
+    draft = state.get("draft")
+    ids = tuple(sources)
+    if draft is None:
+        return GraphAnswer(question, "", False, None, None, (), ids, state.get("context_text", ""),
+                           seconds, valid=False, route=state["route"],
+                           attempts=state.get("attempts", 0), sources=sources)  # fmt: skip
+    labels = state["labels"]
+    cited = [labels.get(c.strip().strip("[]")) for c in draft.citations]
+    missing = unsupported(draft.answer, state["context_text"], question) if draft.found else []
+    return GraphAnswer(
+        question=question,
+        answer=draft.answer,
+        found=draft.found,
+        value=draft.value,
+        unit=draft.unit,
+        citations=tuple(dict.fromkeys(c for c in cited if c)),
+        context=ids,
+        context_text=state["context_text"],
+        seconds=seconds,
+        route=state["route"],
+        verified=not state["problems"],
+        unverified=tuple(missing),
+        attempts=state["attempts"],
+        sources=sources,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    from esg.indexing.index import load_chunks, load_retriever
+    from esg.parsing.parse import active_docs
+
+    parser = argparse.ArgumentParser(description="Ask the query graph one question.")
+    parser.add_argument("question")
+    parser.add_argument("--docs", nargs="+", help="default: params.yaml active_docs")
+    args = parser.parse_args(argv)
+    docs = args.docs or active_docs()
+    chunks = load_chunks(docs)
+    out = answer_question(args.question, docs, chunks, load_retriever(docs))
+    print(out.answer)
+    print(f"\nroute: {out.route}")
+    for c in out.citations:
+        source = out.sources[c]
+        where = (f"{source.doc_id} p. {', '.join(map(str, source.pages))}"
+                 if isinstance(source, Chunk) else source.text)  # fmt: skip
+        print(f"- {c}: {where}")
+    if not out.verified:
+        print(f"⚠ not verified: {', '.join(out.unverified) or 'see the citations'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
