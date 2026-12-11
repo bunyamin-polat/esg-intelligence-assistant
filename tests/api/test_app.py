@@ -1,0 +1,115 @@
+"""The web UI's backend over a small database: reports, compare, pages and ask; no network."""
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from esg.api import app as api
+from esg.extraction.records import Observation
+from esg.indexing.chunks import Chunk
+from esg.qa.graph import Fact, GraphAnswer
+from esg.storage.build_db import build
+
+NVIDIA, AMAZON = "nvidia_fy2025_sr", "amazon_fy2025_sr"
+
+
+def kpi(doc_id, year, value, unit, value_std, cell, page, flags=()):
+    return Observation(doc_id=doc_id, metric="scope1", fiscal_year=year, value=value, unit=unit,
+                       value_std=value_std, page=page, element_id="#/tables/11", row=3,
+                       col=2026 - year, bbox=(300.0, 120.0, 340.0, 130.0), cell_text=cell,
+                       label="Scope 1", method="llm_mapper", flags=flags)  # fmt: skip
+
+
+class Settings(api.Settings):
+    def __init__(self, tmp: Path, pdf: Path) -> None:
+        super().__init__(tmp / "esg.db", tmp / "chunks")
+        self.pdf = pdf
+
+    def pdf_of(self, doc_id: str) -> Path | None:
+        return self.pdf
+
+
+@pytest.fixture
+def client(tmp_path: Path, make_pdf) -> TestClient:
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    records = {
+        NVIDIA: [kpi(NVIDIA, 2024, 11896, "MT CO2e", 11896, "11,896", 29),
+                 kpi(NVIDIA, 2025, 12952, "MT CO2e", 12952, "12,952", 29)],
+        AMAZON: [kpi(AMAZON, 2024, 15.13, "MMT CO2e", 15130000, "15.13", 46),
+                 kpi(AMAZON, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
+                 kpi(AMAZON, 2025, 99, "MMT CO2e", 99000000, "99", 91,
+                     flags=("conflicting_values",))],
+    }  # fmt: skip
+    for doc_id, rows in records.items():
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
+        (kpi_dir / f"{doc_id}.jsonl").write_text(lines)
+    build(tmp_path / "esg.db", kpi_dir, tmp_path / "entities", tmp_path / "summaries")
+    chunks = tmp_path / "chunks"
+    chunks.mkdir()
+    (chunks / f"{NVIDIA}.jsonl").write_text("{}\n")
+    pdf = make_pdf("report.pdf", ["Scope 1: 12,952", "page two"])
+    return TestClient(api.create_app(Settings(tmp_path, pdf)))
+
+
+def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None:
+    reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
+    assert len(reports) == 25
+    assert reports[NVIDIA]["kpis"] == 2 and reports[NVIDIA]["indexed"]
+    assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
+    assert reports["apple_fy2025_epr"]["kpis"] == 0 and not reports["apple_fy2025_epr"]["indexed"]
+    assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
+
+
+def test_a_report_gives_its_kpis_with_the_year_before(client) -> None:
+    report = client.get(f"/api/reports/{NVIDIA}").json()
+    (scope1,) = report["kpis_latest"]
+    assert (scope1["value"], scope1["previous"], scope1["page"]) == (12952, 11896, 29)
+    assert round(scope1["change_pct"], 1) == 8.9 and scope1["written"] == "12,952"
+    assert report["summary"] is None and report["standards"] == []
+    assert client.get("/api/reports/nobody_fy2025_sr").status_code == 404
+
+
+def test_compare_gives_each_report_its_series_in_the_standard_unit(client) -> None:
+    out = client.get("/api/compare", params={"metric": "scope1", "docs": [NVIDIA, AMAZON]}).json()
+    assert out["unit"] == "tCO2e"
+    nvidia, amazon = out["series"]
+    assert [v["year"] for v in nvidia["values"]] == [2024, 2025]
+    assert amazon["values"][-1]["value_std"] == 15370000  # the flagged repeat gives way
+    assert amazon["calendar_year"] and not nvidia["calendar_year"]
+    bad = client.get("/api/compare", params={"metric": "nope", "docs": [NVIDIA]})
+    assert bad.status_code == 404
+
+
+def test_a_page_comes_back_as_png_with_its_boxes(client) -> None:
+    page = client.get(f"/api/reports/{NVIDIA}/pages/1", params={"box": ["10,10,60,30"]})
+    assert page.status_code == 200 and page.headers["content-type"] == "image/png"
+    assert page.content.startswith(b"\x89PNG")
+    assert client.get(f"/api/reports/{NVIDIA}/pages/1", params={"box": ["1,2"]}).status_code == 422
+    assert client.get(f"/api/reports/{NVIDIA}/pages/0").status_code == 404
+
+
+def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monkeypatch) -> None:
+    fact = Fact("fact:x", "[F1] Scope 1, NVIDIA FY2025: 12,952 MT CO2e", NVIDIA, ("#/tables/11",),
+                (29,), 3, ((29, (300.0, 120.0, 340.0, 130.0)),))  # fmt: skip
+    chunk = Chunk("c1", NVIDIA, "section", "Scope 1: 12,952", (29,), ("#/tables/11",),
+                  ((29, (1.0, 2.0, 3.0, 4.0)),))  # fmt: skip
+    answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("fact:x", "c1"),
+                         ("fact:x", "c1"), "ctx", 2.5, route={"intent": "metric"},
+                         sources={"fact:x": fact, "c1": chunk})  # fmt: skip
+    from esg.qa import ask
+
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], None))
+    monkeypatch.setattr(ask, "answer", lambda q, docs, chunks, retriever: answer)
+    out = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [NVIDIA]}).json()
+    assert out["system"] == "graph" and out["verified"]
+    fact_out, passage = out["citations"]
+    assert fact_out["kind"] == "fact" and fact_out["text"].startswith("Scope 1, NVIDIA")
+    assert fact_out["boxes"] == [{"page": 29, "bbox": [300.0, 120.0, 340.0, 130.0]}]
+    assert passage["kind"] == "passage" and passage["pages"] == [29]
+    refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
+    assert refused.status_code == 409
+    assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
