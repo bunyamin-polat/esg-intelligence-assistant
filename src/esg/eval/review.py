@@ -137,7 +137,8 @@ def kpi_items() -> Iterator[Item]:
         yield Item("kpi", raw["doc_id"], path.name, prompt)
 
 
-def qa_items() -> Iterator[Item]:
+def qa_items(origins: tuple[str, ...] | None = None) -> Iterator[Item]:
+    """Each QA question with its answer and evidence; only those of `origins` when given."""
     from esg import viewer
     from esg.ner.extractors import company_name
 
@@ -145,6 +146,8 @@ def qa_items() -> Iterator[Item]:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         text_of = {e["element_id"]: e for e in viewer.read_clean(raw["doc_id"])[0]}
         for q in raw["questions"]:
+            if origins and q.get("origin", "hand") not in origins:
+                continue
             cited = [
                 f"(p. {where.split()[0]}) {text_of[where.split()[1]]['text']}"
                 for group in q.get("evidence") or []
@@ -193,10 +196,11 @@ def report(findings: list[dict[str, Any]], reviewers: tuple[str, ...]) -> str:
             by_key.setdefault(key(f), []).append(f)
     both = [fs for fs in by_key.values() if len({f["reviewer"] for f in fs}) > 1]
     one = [fs for fs in by_key.values() if len({f["reviewer"] for f in fs}) == 1]
+    several = "both reviewers" if len(reviewers) == 2 else "two or more reviewers"
     lines = [f"# Gold review, {date.today().isoformat()}", "",
              "Reviewers: " + ", ".join(r.removeprefix(llm.OPENROUTER) for r in reviewers) + ".",
              "Nothing was changed: each point needs a person's decision.", ""]  # fmt: skip
-    for title, groups in (("Raised by both reviewers", both), ("Raised by one reviewer", one)):
+    for title, groups in ((f"Raised by {several}", both), ("Raised by one reviewer", one)):
         lines += [f"## {title} ({len(groups)})", ""]
         for fs in sorted(groups, key=lambda fs: key(fs[0])):
             f = fs[0]
@@ -220,8 +224,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reviewers", nargs="+", default=list(REVIEWERS))
     parser.add_argument("--out", type=Path, required=True, help="the Markdown report to write")
     parser.add_argument("--no-mlflow", action="store_true", help="write the report only")
+    parser.add_argument(
+        "--origin", nargs="+", help="QA: only questions of these origins (hand · kpi_gold · jury)"
+    )
     args = parser.parse_args(argv)
-    items = [item for s in args.sets for item in SETS[s]()]
+    origins = tuple(args.origin) if args.origin else None
+    items = [item for s in args.sets for item in (qa_items(origins) if s == "qa" else SETS[s]())]
     findings, usage = [], {}
     for reviewer in args.reviewers:
         llm.USAGE.clear()

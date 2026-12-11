@@ -40,7 +40,7 @@ from typing import Any
 
 from esg import paths, viewer
 from esg.eval.gate import failures, limits
-from esg.eval.qa import GOLD_DIR, QAGold, Question, load_gold
+from esg.eval.qa import GOLD_DIR, ORIGINS, QAGold, Question, load_gold
 from esg.extraction.llm import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
 from esg.indexing.retrieval import (
@@ -237,13 +237,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="fail below configs/eval_thresholds.yaml"
     )
+    parser.add_argument(
+        "--origin", nargs="+", choices=ORIGINS, default=list(ORIGINS),
+        help="only questions of these origins (hand · kpi_gold · jury); the gate uses hand",
+    )  # fmt: skip
     args = parser.parse_args(argv)
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     print(f"{'doc':18} {'chunking':8} {'tables':9} {'retriever':9} {'embedding model':19}"
           + "".join(f"{LABELS[c]:>12}" for c in COLUMNS) + "   build s")  # fmt: skip
     for doc_id in docs:
-        gold = load_gold(doc_id)
+        gold = load_gold(doc_id, origins=tuple(args.origin))
         elements, _ = viewer.read_clean(doc_id)
         if not elements:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
@@ -280,6 +284,7 @@ def main(argv: list[str] | None = None) -> int:
                         "query_prompt": prompts_of(model)[0] if model else "-",
                         "n_chunks": len(chunks),
                         "n_questions": len(rows),
+                        "origins": ",".join(args.origin),
                     }
                     log_to_mlflow(params, means | {"build_seconds": seconds}, rows)
     if problems:

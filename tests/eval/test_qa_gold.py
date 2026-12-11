@@ -50,7 +50,30 @@ def test_inconsistent_questions_are_rejected(fields: dict) -> None:
         Question(id="q1", question="?", **fields)
 
 
-def test_every_answerable_pilot_question_has_a_paraphrase() -> None:
-    gold = load_gold("nvidia_fy2025_sr")
+def test_every_answerable_hand_checked_question_has_a_paraphrase() -> None:
+    gold = load_gold("nvidia_fy2025_sr", origins=("hand",))
     answerable = [q for q in gold.questions if q.type != "unanswerable"]
+    assert len(gold.questions) == 20
     assert all(q.paraphrase and q.paraphrase != q.question for q in answerable)
+
+
+def test_the_harder_questions_are_marked_by_where_they_come_from() -> None:
+    gold = load_gold("nvidia_fy2025_sr", origins=("kpi_gold", "jury"))
+    assert {q.origin for q in gold.questions} == {"kpi_gold", "jury"}
+    assert {q.type for q in gold.questions if q.origin == "kpi_gold"} == {
+        "numeric_metric",
+        "trend",
+    }  # values from the hand-checked KPI gold set, changes computed by code
+    assert all(q.paraphrase != q.question for q in gold.questions)
+
+
+def test_a_trend_question_needs_its_change() -> None:
+    with pytest.raises(ValueError, match="needs a value"):
+        Question(id="q1", type="trend", question="?", answer="x", evidence=[["29 #/tables/11"]])
+
+
+def test_the_loader_keeps_only_the_origins_asked_for() -> None:
+    every = load_gold("nvidia_fy2025_sr")
+    hand = load_gold("nvidia_fy2025_sr", origins=("hand",))
+    assert len(hand.questions) < len(every.questions)
+    assert {q.origin for q in hand.questions} == {"hand"}

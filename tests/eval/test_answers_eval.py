@@ -89,3 +89,16 @@ def test_a_reported_value_is_kept_as_text_and_not_averaged() -> None:
     assert rows[0]["value"] == "12952.0" and rows[0]["value_filled"] == 1.0
     means = aggregate(rows)
     assert "value" not in means and means["value_filled"] == 1.0
+
+
+TREND = Question(id="q4", type="trend", question="Change in Scope 1, FY23 to FY25?",
+                 answer="It rose from 9,672 to 12,952, +33.9%.", value=33.9, unit="%",
+                 key_facts=["9,672", "12,952"], evidence=[["29 #/tables/11"]])  # fmt: skip
+
+
+def test_a_trend_needs_both_values_and_the_change_within_half_a_point() -> None:
+    assert score(TREND, answer("From 9,672 to 12,952 MT, up 34%."), CHUNKS)["correctness"] == 1.0
+    assert score(TREND, answer("From 9,672 to 12,952 MT, up 30%."), CHUNKS)["correctness"] == 0.0
+    assert score(TREND, answer("Up 33.9%, to 12,952 MT."), CHUNKS)["correctness"] == 0.0
+    filled = answer("From 9,672 to 12,952 MT, a large rise.", value=33.9)
+    assert score(TREND, filled, CHUNKS)["correctness"] == 1.0

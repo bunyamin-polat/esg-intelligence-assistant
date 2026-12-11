@@ -284,6 +284,32 @@ No output failed to parse (0 of 120).
 
 `make eval` scores the chosen setup, retrieval and answers in both wordings, against the limits in `configs/eval_thresholds.yaml`. The limits sit about one question below this baseline, and the command exits with an error when a change falls under them.
 
+### Harder questions (Phase 6)
+
+To measure a query graph against this chain, 30 harder questions were added to the pilot's set (q21–q50, `origin` in `eval/qa/nvidia_fy2025_sr.yaml`):
+
+| Kind | Questions | Answers from |
+| --- | --- | --- |
+| A KPI value in another year or scope | 8 | the hand-checked KPI gold set |
+| A KPI's change between two years, in % | 6 | the KPI gold set, the change computed by code |
+| A target and its status | 5 | the report, drafted by a model |
+| Standards, codes, principles and sites the report names | 6 | the report, drafted by a model |
+| Running text, two places, not in the report | 1 · 1 · 3 | the report, drafted by a model |
+
+No person checked them. A jury of three models from other families (GPT-6.2 Sol, Gemini 4 Hydrogen, Claude Sonnet 5.5) reviewed them in three rounds, and every point two of them raised was fixed. The rounds are recorded in `eval/qa/nvidia_fy2025_sr.jury.md`; they cost $1.43. The gate (`make eval`) still scores only the 20 hand-checked questions (`--origin hand`).
+
+The Phase 4 chain on the 30 questions (three runs; `esg.eval.answers --origin kpi_gold jury`):
+
+| Wording | Correctness | False abstention | Citation precision | Numeric faithfulness | Context recall | Seconds per question |
+| --- | --- | --- | --- | --- | --- | --- |
+| as written | 1.000 · 1.000 · 1.000 | 0.000 | 0.944 | 0.951–0.959 | 1.000 | 1.7–2.1 |
+| paraphrased | 0.992 · 0.992 · 0.992 | 0.000 | 0.926–0.944 | 0.907–0.909 | 1.000 | 2.0–2.4 |
+
+- **The chain answers the harder questions too.** It found every KPI value and filled the value field each time. It computed every change in % within half a point, and it abstained on all three unanswerable questions.
+- **The only miss** is q47 paraphrased: the answer gives FY23 and FY25 but not FY24's 76 %.
+- **Numeric faithfulness below 1 is the computed changes,** which no passage writes, and "fiscal 2023" written as "2023". It is not a wrong number.
+- **One report is no longer a test for a query graph.** A router, SQL facts and checks by code cannot raise correctness above 0.99 here. Where a graph should matter is questions over several reports: comparing companies, or one company across years. There, the passages one retrieval call returns cannot hold every value the answer needs.
+
 ### Limitations
 
 - **The set is small:** 20 questions on one report.
