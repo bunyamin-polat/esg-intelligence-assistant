@@ -43,13 +43,25 @@ ALPHABET_LIKE = table(
 
 @pytest.mark.parametrize(
     ("text", "year"),
-    [("FY25", 2025), ("FY2025", 2025), ("FY 24", 2024), ("2025", 2025), ("fy23", 2023)],
+    [
+        ("FY25", 2025),
+        ("FY2025", 2025),
+        ("FY 24", 2024),
+        ("2025", 2025),
+        ("fy23", 2023),
+        ("CY22", 2022),
+        ("FY244", 2024),
+        ("FY25 4,5", 2025),
+        ("CY22 3", 2022),
+        ("FY25⁵", 2025),
+        ("FY2024 3", 2024),
+    ],  # Micron: calendar years, and footnote marks glued or apart
 )
 def test_reads_fiscal_years_from_headers(text: str, year: int) -> None:
     assert year_of(text) == year
 
 
-@pytest.mark.parametrize("text", ["Metric", "25", "1999", "2025 1", "Unit"])
+@pytest.mark.parametrize("text", ["Metric", "25", "1999", "2025 1", "Unit", "CY30 target", "FY25,"])
 def test_other_header_cells_are_no_years(text: str) -> None:
     assert year_of(text) is None
 
@@ -95,3 +107,29 @@ def test_rules_read_a_unit_column_but_miss_rows_named_by_their_group() -> None:
         ("scope1", 2024, 71700),
         ("scope1", 2025, 86100),
     ]  # "GHGP-aligned" under "Category 1: ..." is Scope 3 category 1, which rules cannot see
+
+
+def test_a_micron_header_with_calendar_years_and_notes_has_its_year_and_unit_columns() -> None:
+    micron = layout(Grid.from_table(table([
+        ["", "Unit2", "CY22 3", "CY23 4", "FY24 4,5", "FY25 4,5"],
+        ["Scope 1 (operations)", "MTCO2e", "2,576,151", "2,505,069", "2,574,449", "2,280,963"],
+    ])))  # fmt: skip
+    assert micron is not None
+    assert (micron.years, micron.unit_col) == ({2: 2022, 3: 2023, 4: 2024, 5: 2025}, 1)
+
+
+def test_years_out_of_order_are_a_sentence_not_a_header() -> None:
+    prose = table([
+        ["by", "CY30", "from the", "CY20", "baseline", "CY50"],
+        ["Scope 1", "", "", "42%", "", ""],
+    ])  # fmt: skip
+    assert layout(Grid.from_table(prose)) is None
+    falling = layout(Grid.from_table(table([["Metric", "FY25", "FY24", "FY23"]])))
+    assert falling is not None and falling.years == {1: 2025, 2: 2024, 3: 2023}
+
+
+def test_micron_unit_columns_name_known_water_and_waste_units() -> None:
+    dims = load_schema().dimensions
+    assert find_unit(dims["water"], "Thousand m 3", "Total water consumption", []) == "Thousand m 3"
+    assert dims["water"].factor("Thousand m 3") == 1000
+    assert find_unit(dims["mass"], "Metric ton", "Total waste", []) == "Metric ton"
