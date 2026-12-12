@@ -11,6 +11,10 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
   const compared = useApi(() => api.compare(metric, [r.doc_id]), `${metric}|${r.doc_id}`)
   const kpis = detail.state === 'ready' ? keyKpis(detail.data.kpis_latest, 4) : []
   const series = compared.state === 'ready' ? compared.data.series[0] : undefined
+  const standards =
+    detail.state === 'ready'
+      ? [...detail.data.standards].sort((a, b) => b.mentions - a.mentions).slice(0, 5).map((e) => e.name)
+      : []
   return (
     <aside className="context" aria-label="The report in scope">
       <section className="ctxcard">
@@ -30,7 +34,13 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
           ))}
           {r.pages && <span className="muted">{r.pages} pages</span>}
         </p>
-        <Link to={`/reports/${r.doc_id}`}>Open the report overview →</Link>
+        {standards.length > 0 && (
+          <p className="ctxstandards">
+            <span className="muted">Standards named: </span>
+            {standards.join(', ')}
+          </p>
+        )}
+        <Link to={`/reports/${r.doc_id}`}>Open the report →</Link>
       </section>
       {kpis.length > 0 && (
         <section className="ctxkpis" aria-label="Key figures">
