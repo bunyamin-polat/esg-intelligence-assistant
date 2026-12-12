@@ -28,12 +28,18 @@ def test_the_first_error_is_raised() -> None:
         llm.in_parallel(call, [1, 2, 3], workers=2)
 
 
-def test_the_number_comes_from_the_environment_then_params(monkeypatch, tmp_path: Path) -> None:
+def test_each_stage_has_its_own_calls_and_timeout(monkeypatch, tmp_path: Path) -> None:
     params = tmp_path / "params.yaml"
     monkeypatch.setattr(llm.paths, "PARAMS", params)
     monkeypatch.delenv("ESG_LLM_PARALLEL_CALLS", raising=False)
-    assert llm.parallel_calls() == 1  # no params file
-    params.write_text("active_docs: []\nllm_parallel_calls: 4\n", encoding="utf-8")
-    assert llm.parallel_calls() == 4
-    monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", "2")
-    assert llm.parallel_calls() == 2
+    assert llm.parallel_calls("kpi") == 1  # no params file
+    params.write_text(
+        "llm_calls:\n  kpi: {parallel: 4, timeout_s: 120}\n  summarize: {timeout_s: 180}\n",
+        encoding="utf-8",
+    )
+    assert (llm.parallel_calls("kpi"), llm.parallel_calls("summarize")) == (4, 1)
+    monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", "2")  # an experiment's override, any stage
+    assert llm.parallel_calls("summarize") == 2
+    assert llm.with_call_settings({"model": "m"}, "kpi") == {"model": "m", "timeout": 120}
+    assert llm.with_call_settings({"timeout": 30}, "kpi") == {"timeout": 30}  # the role's own
+    assert llm.with_call_settings({}, "entities") == {}  # no setting for the stage

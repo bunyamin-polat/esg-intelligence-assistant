@@ -275,7 +275,7 @@ def run_config(settings: dict[str, Any], whole: bool = False) -> dict[str, Any]:
         "reasoning": False,
         "num_ctx": model["whole_num_ctx"] if whole else model["num_ctx"],
         "num_predict": model["num_predict"],
-    }
+    } | llm.with_call_settings({}, "summarize")
 
 
 def summarize(
@@ -366,7 +366,8 @@ def summarize_map_reduce(
         prompt = fill(settings["prompts"]["map"], **fills, pages=render(pages, batch))
         return ask(prompt, map_model(keys), run_config(settings))
 
-    for batch, answer in zip(groups, llm.in_parallel(read, groups), strict=True):
+    workers = llm.parallel_calls("summarize")
+    for batch, answer in zip(groups, llm.in_parallel(read, groups, workers), strict=True):
         stats["calls"] += 1
         if answer is None:
             stats["invalid_output"] += 1
@@ -396,7 +397,7 @@ def summarize_map_reduce(
         return reduce_topic(doc_id, key, on_topic, goals, pages, settings, ask, own), own
 
     topics = []
-    for s, own in llm.in_parallel(write, chosen):
+    for s, own in llm.in_parallel(write, chosen, workers):
         stats.update(own)
         if s and has_bullets(s):
             topics.append(s)

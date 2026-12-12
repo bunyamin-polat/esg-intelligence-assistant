@@ -175,15 +175,20 @@ class LLMExtractor:
             else ""
         )
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
-        self.run_config = {
-            "model": model or settings["name"],  # `openrouter:<id>` runs through the API (E12)
-            "temperature": 0,
-            "seed": 42,
-            "reasoning": False,
-            "num_ctx": settings["num_ctx"],
-            "num_predict": settings["num_predict"],
-            "quantizations": settings.get("quantizations"),  # API models: which precisions
-        }
+        from esg.extraction.llm import with_call_settings  # imported here: LLM runs only
+
+        self.run_config = with_call_settings(
+            {
+                "model": model or settings["name"],  # `openrouter:<id>` runs through the API (E12)
+                "temperature": 0,
+                "seed": 42,
+                "reasoning": False,
+                "num_ctx": settings["num_ctx"],
+                "num_predict": settings["num_predict"],
+                "quantizations": settings.get("quantizations"),  # API models: which precisions
+            },
+            "entities",
+        )
 
     def build_prompt(self, doc_id: str, text: str) -> str:
         labels = "\n".join(f"- {name}: {desc}" for name, desc in config()["labels"].items())
@@ -210,10 +215,12 @@ class LLMExtractor:
     def extract(self, doc_id: str, elements: Sequence[dict]) -> Result:
         """The pages (or elements) are read in parallel (`llm.in_parallel`) and their results
         joined in reading order, so the first page that describes an entity still wins."""
-        from esg.extraction.llm import in_parallel
+        from esg.extraction.llm import in_parallel, parallel_calls
 
         result = Result()
-        for part in in_parallel(lambda group: self.read(doc_id, group), self.units(elements)):
+        groups = self.units(elements)
+        workers = parallel_calls("entities")
+        for part in in_parallel(lambda group: self.read(doc_id, group), groups, workers):
             result.mentions += part.mentions
             result.stats.update(part.stats)
             for key, words in part.contexts.items():
