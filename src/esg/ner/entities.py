@@ -130,6 +130,7 @@ def extract_report(
 ) -> tuple[list[Entity], dict[str, Any]]:
     """The entities of one report, and the run's metadata."""
     start = time.perf_counter()
+    llm.USAGE.clear()
     elements = in_scope(read_elements(doc_id, clean_dir))
     extractor = extractor or LLMExtractor()
     result = extractor.extract(doc_id, elements)
@@ -146,6 +147,7 @@ def extract_report(
         "n_with_context": sum(bool(e.context) for e in found),
         "stats": dict(result.stats),
         "seconds": round(time.perf_counter() - start, 1),
+        "usage": llm.usage_metrics(),
     }
     return found, meta
 

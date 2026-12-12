@@ -42,6 +42,7 @@ def test_writes_checked_observations_and_skips_an_unchanged_report(dirs, capsys)
     meta = json.loads((out / f"{DOC}.meta.json").read_text())
     assert meta["n_observations"] == 2 and meta["flags"] == {"unit_unknown": 1}
     assert set(meta["inputs"]) == {"clean", "schema", "prompt", "models"}
+    assert isinstance(meta["usage"], dict)  # the calls' tokens, cost, seconds and retries
 
     kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean)
     assert "up to date, skipped" in capsys.readouterr().out
