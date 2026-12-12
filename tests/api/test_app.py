@@ -63,7 +63,7 @@ def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None
     assert len(reports) == 26
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
     assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
-    assert reports["intel_fy2025_crr"]["kpis"] == 0 and not reports["intel_fy2025_crr"]["indexed"]
+    assert reports["micron_fy2025_sr"]["kpis"] == 0 and not reports["micron_fy2025_sr"]["indexed"]
     assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
 
 
