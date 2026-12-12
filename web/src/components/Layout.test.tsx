@@ -4,8 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
-function report(docId: string, name: string, kpis: number) {
-  return { doc_id: docId, company: name.toLowerCase(), source: 'official', company_name: name, report_title: 'R', fiscal_year: 2025,
+function report(docId: string, name: string, kpis: number, year = 2025) {
+  return { doc_id: docId, company: name.toLowerCase(), source: 'official', company_name: name, report_title: 'R', fiscal_year: year,
            period_start: '2025-01-01', period_end: '2025-12-31', publication_year: 2026, calendar_year: true,
            coverage: ['E'], pages: 10, kpis, entities: 0, has_summary: false, indexed: kpis > 0 }
 }
@@ -50,5 +50,17 @@ describe('Layout', () => {
     expect(screen.getByText('1 in scope')).toBeInTheDocument()
     await userEvent.click(nvidia)
     expect(nvidia).toBeChecked()
+  })
+
+  it('starts with each company’s newest report in scope', async () => {
+    const reports = [report('nvidia_fy2025_sr', 'NVIDIA', 40), report('nvidia_fy2024_sr', 'NVIDIA', 41, 2024),
+                     report('amazon_fy2025_sr', 'Amazon', 60)]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reports }))
+    renderLayout()
+    expect(await screen.findByText('2 in scope')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Include NVIDIA 2025/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Include NVIDIA 2024/ })).not.toBeChecked()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Include NVIDIA 2024/ }))
+    expect(screen.getByText('3 in scope')).toBeInTheDocument()
   })
 })

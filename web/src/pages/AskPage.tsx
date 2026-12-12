@@ -32,7 +32,7 @@ export function AskPage() {
           docIds={scope.docIds}
           names={names}
           placeholder={one ? `Ask anything about ${shortName(one)}’s report…` : 'Ask about one company, or compare them…'}
-          examples={examples(inScope.map(shortName))}
+          examples={examples([...new Set(inScope.map(shortName))])}
           autoFocus
           onAnswer={(a) => {
             const asked = a.route?.metrics[0]
