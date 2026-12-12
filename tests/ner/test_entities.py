@@ -57,6 +57,7 @@ def test_a_report_gives_its_entities(tmp_path) -> None:
     assert extractor.read == ["#/texts/1", "#/texts/2"]
     assert (found[0].aliases, found[0].pages) == (["RBA"], [3, 5])
     assert meta["n_entities"] == 2 and meta["n_mentions"] == 5
+    assert isinstance(meta["usage"], dict)  # the calls' tokens, cost, seconds and retries
     out = tmp_path / "entities"
     stage.write_outputs("nvidia_fy2025_sr", found, meta, out)
     assert stage.read_entities("nvidia_fy2025_sr", out)[1]["name"] == "GRI"

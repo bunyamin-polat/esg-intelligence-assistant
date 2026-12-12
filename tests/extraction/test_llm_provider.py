@@ -136,3 +136,62 @@ def test_gpt_and_claude_are_sent_no_temperature_or_seed(monkeypatch) -> None:
     for name in ("openrouter:openai/gpt-6.2-sol", "openrouter:anthropic/claude-sonnet-5.5"):
         model = llm.chat_model(CONFIG | {"model": name})
         assert (model.temperature, model.seed) == (None, None)
+
+
+class Flaky:
+    """A model whose first calls fail with the given errors, then answers."""
+
+    def __init__(self, *errors: type[Exception]) -> None:
+        self.errors = list(errors)
+        self.calls = 0
+
+    def with_structured_output(self, *args, **kwargs):
+        return self
+
+    def invoke(self, prompt):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)("failed")
+        return {"raw": None, "parsed": "answer"}
+
+
+def error(name: str) -> type[Exception]:
+    return type(name, (Exception,), {})  # named like the OpenAI client's errors
+
+
+def test_a_timed_out_attempt_is_tried_again_and_counted(monkeypatch, capsys) -> None:
+    model = Flaky(error("APITimeoutError"), error("RateLimitError"))
+    monkeypatch.setattr(llm, "chat_model", lambda config: model)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    llm.USAGE.clear()
+    assert llm.ask("p", object, {"model": "m"}) == "answer"
+    assert model.calls == 3
+    usage = llm.usage_metrics()
+    assert (usage["usage_retries"], usage["usage_timeouts"], usage["usage_calls"]) == (2, 1, 1)
+    assert "attempt 1 failed" in capsys.readouterr().err
+
+
+def test_a_call_that_keeps_failing_raises_after_the_role_s_retries(monkeypatch) -> None:
+    timeout = error("APIConnectionError")
+    model = Flaky(timeout, timeout, timeout, timeout)
+    monkeypatch.setattr(llm, "chat_model", lambda config: model)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    with pytest.raises(Exception, match="failed"):
+        llm.ask("p", object, {"retries": 2})
+    assert model.calls == 3
+
+
+def test_any_other_error_is_raised_at_once(monkeypatch) -> None:
+    model = Flaky(RuntimeError)
+    monkeypatch.setattr(llm, "chat_model", lambda config: model)
+    with pytest.raises(RuntimeError):
+        llm.ask("p", object, {})
+    assert model.calls == 1
+
+
+def test_a_role_sets_its_timeout_and_the_client_retries_nothing(monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    model = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b", "timeout": 90})
+    assert (model.request_timeout, model.max_retries) == (90, 0)
+    default = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b"})
+    assert default.request_timeout == llm.TIMEOUT_S
