@@ -344,7 +344,8 @@ def documents(settings: Settings) -> list[dict[str, Any]]:
 
 
 def latest_kpis(db_path: Path, doc_id: str, year: int) -> list[dict[str, Any]]:
-    """The report's KPIs of its own fiscal year in schema order, each with the year before."""
+    """The report's KPIs of its own fiscal year in schema order, each with the year before and
+    the change since then: in % of the value, or in percentage points for a share."""
     schema = load_schema()
     out = []
     for key, m in schema.metrics.items():
@@ -354,15 +355,18 @@ def latest_kpis(db_path: Path, doc_id: str, year: int) -> list[dict[str, Any]]:
         if year not in rows:
             continue
         now, before = rows[year], rows.get(year - 1)
-        change = None
-        if before and before["value_std"] not in (None, 0) and now["value_std"] is not None:
-            change = (now["value_std"] - before["value_std"]) / abs(before["value_std"]) * 100
+        change = points = None
+        if before and before["value_std"] is not None and now["value_std"] is not None:
+            if now["unit_std"] == "%":
+                points = now["value_std"] - before["value_std"]
+            elif before["value_std"] != 0:
+                change = (now["value_std"] - before["value_std"]) / abs(before["value_std"]) * 100
         out.append({"metric": key, "name": m.name, "topic": m.topic, "year": year,
                     "value": now["value"], "unit": now["unit"], "written": queries.written(now),
                     "value_std": now["value_std"], "unit_std": now["unit_std"],
                     "page": now["page"], "bbox": now["bbox"],
                     "previous": before["value"] if before else None,
-                    "change_pct": change})  # fmt: skip
+                    "change_pct": change, "change_pp": points})  # fmt: skip
     return out
 
 

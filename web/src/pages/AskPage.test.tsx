@@ -21,7 +21,7 @@ const NVIDIA = {
   ...REPORTS[0], summary: null, standards: [],
   kpis_latest: [
     { metric: 'scope1', name: 'Scope 1 emissions', topic: 'climate', year: 2025, value: 12952, unit: 'MT CO2e',
-      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9 },
+      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9, change_pp: null },
   ],
 }
 

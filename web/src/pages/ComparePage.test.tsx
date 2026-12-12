@@ -109,4 +109,22 @@ describe('ComparePage', () => {
     expect(fetch).toHaveBeenCalledWith('/api/compare?metric=scope3&docs=nvidia_fy2025_sr')
     expect(fetch).toHaveBeenCalledWith('/api/metrics?docs=nvidia_fy2025_sr')
   })
+
+  it('tells two reports of one company apart', async () => {
+    const older = { ...COMPARISON.series[0], doc_id: 'nvidia_fy2024_sr', fiscal_year: 2024,
+      values: [value(2023, 12346, '12,346', 'MT CO2e', 29), value(2024, 14390, '14,390', 'MT CO2e', 29)] }
+    const both = { ...COMPARISON, series: [COMPARISON.series[0], older] }
+    const reports = [...REPORTS, { ...REPORTS[0], doc_id: 'nvidia_fy2024_sr', fiscal_year: 2024 }]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (url.startsWith('/api/compare') ? both : url.startsWith('/api/metrics') ? METRICS : reports),
+    })))
+    renderAt('/compare')
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Include NVIDIA FY24/ }))
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('link', { name: 'NVIDIA · FY24 report' })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'NVIDIA · FY25 report' })).toBeInTheDocument()
+    expect(screen.getByText('Two reports of NVIDIA')).toBeInTheDocument()
+    expect(screen.getByText('14,390 (FY24)')).toBeInTheDocument() // its last year is before the chart's
+  })
 })

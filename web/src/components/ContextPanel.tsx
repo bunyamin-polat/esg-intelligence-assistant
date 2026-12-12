@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { api, type ReportListItem, type Series } from '../api'
-import { change, day, direction, number, shortName, yearLabel } from '../lib/format'
+import { changeBetween, day, direction, kpiChange, number, shortName, yearLabel } from '../lib/format'
 import { keyKpis } from '../lib/metrics'
 import { useApi } from '../lib/useApi'
 
@@ -46,17 +46,20 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
         <section className="ctxkpis" aria-label="Key figures">
           <span className="label">Key figures · {yearLabel(kpis[0].year, r.calendar_year)}</span>
           <dl>
-            {kpis.map((k) => (
-              <div key={k.metric}>
-                <dt>{k.name}</dt>
-                <dd>
-                  <span className="num">{k.written}</span> <span className="muted">{k.unit}</span>
-                  <span className="num" style={{ color: `var(--${direction(k.metric, k.change_pct) || 'muted'})` }}>
-                    {change(k.change_pct)}
-                  </span>
-                </dd>
-              </div>
-            ))}
+            {kpis.map((k) => {
+              const [text, delta] = kpiChange(k)
+              return (
+                <div key={k.metric}>
+                  <dt>{k.name}</dt>
+                  <dd>
+                    <span className="num">{k.written}</span> <span className="muted">{k.unit}</span>
+                    <span className="num" style={{ color: `var(--${direction(k.metric, delta) || 'muted'})` }}>
+                      {text}
+                    </span>
+                  </dd>
+                </div>
+              )
+            })}
           </dl>
         </section>
       )}
@@ -78,7 +81,7 @@ function Sparkline({ series: s, name, unit, metric }: { series: Series; name: st
   const y = (v: number) => (hi === lo ? H / 2 : 6 + (1 - (v - lo) / (hi - lo)) * (H - 12))
   const first = values[0]
   const last = values[values.length - 1]
-  const pct = first.value_std ? (((last.value_std ?? 0) - first.value_std) / Math.abs(first.value_std)) * 100 : null
+  const [since, delta] = changeBetween(first.value_std, last.value_std, unit)
   return (
     <section className="ctxspark" aria-label={`${name} over the years`}>
       <span className="label">{name}</span>
@@ -99,11 +102,11 @@ function Sparkline({ series: s, name, unit, metric }: { series: Series; name: st
       </span>
       <p>
         <span className="num">{number(last.value_std ?? 0)}</span> {unit} in {last.year}
-        {pct !== null && (
+        {delta !== null && (
           <>
             {', '}
-            <span className="num" style={{ color: `var(--${direction(metric, pct) || 'muted'})` }}>
-              {change(pct)}
+            <span className="num" style={{ color: `var(--${direction(metric, delta) || 'muted'})` }}>
+              {since}
             </span>{' '}
             since {first.year}
           </>
