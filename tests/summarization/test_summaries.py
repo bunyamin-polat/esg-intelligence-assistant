@@ -2,6 +2,7 @@
 methods end to end with a stubbed model."""
 
 import json
+import re
 from collections import Counter
 
 from esg.summarization import summaries as stage
@@ -159,3 +160,23 @@ def test_a_report_is_summarized_once_until_its_inputs_change(tmp_path, monkeypat
     assert stage.is_up_to_date(DOC, out, clean)
     (clean / f"{DOC}.jsonl").write_text(lines + "\n", encoding="utf-8")
     assert not stage.is_up_to_date(DOC, out, clean)
+
+
+def test_batches_and_topics_written_in_parallel_give_the_same_summary(monkeypatch) -> None:
+    def ask(prompt, output, config):  # answers from the prompt, whatever order the calls run in
+        if output.__name__ == "Notes":
+            read = [int(p) for p in re.findall(r"\[p\. (\d+)\]", prompt)]
+            topic = "climate" if 11 in read or 12 in read else "supply_chain"
+            return output(notes=[{"topic": topic, "text": f"Note on page {p}.", "page": p}
+                                 for p in read], targets=[])  # fmt: skip
+        cited = sorted({int(p) for p in re.findall(r"\(p\. (\d+)\)", prompt)})
+        return output(state=[{"text": f"From pages {cited}.", "pages": cited}], targets=[])
+
+    def run(workers: str) -> tuple:
+        monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", workers)
+        summary, stats = stage.summarize(DOC, ELEMENTS, settings("map_reduce"), ask)
+        return summary, stats
+
+    sequential, parallel = run("1"), run("4")
+    assert sequential == parallel
+    assert parallel[0]["topics"] and parallel[1]["calls"] == sequential[1]["calls"] > 1

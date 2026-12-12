@@ -233,3 +233,19 @@ def test_the_model_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) -> Non
     llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA)
     llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, model="qwen3:4b-instruct")
     assert models == [llm.model_config()["model"], "qwen3:4b-instruct"]
+
+
+def test_tables_read_in_parallel_give_the_same_observations(monkeypatch) -> None:
+    answer = ROWS(rows=[{"row": 2, "label": "Scope 1", "metric": "scope1", "unit": "tCO2e",
+                         "boundary": "ghg_protocol"}])  # fmt: skip
+    canned(monkeypatch, answer)
+    tables = [ALPHABET_LIKE | {"page": page} for page in (90, 91, 92)]
+
+    def run(workers: str) -> list:
+        monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", workers)
+        stats: Counter = Counter()
+        found = llm.extract(llm.MAPPER, "r", tables, SCHEMA, stats)
+        assert stats["llm_calls"] == 3
+        return [(o.page, o.fiscal_year, o.value_std) for o in found]
+
+    assert run("1") == run("3") and len(run("1")) == 6
