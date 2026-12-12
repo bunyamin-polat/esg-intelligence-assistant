@@ -73,6 +73,7 @@ def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict]
     schema = load_schema()
     stats: Counter[str] = Counter()
     start = time.perf_counter()
+    llm.USAGE.clear()
     found = llm.extract(llm.MAPPER, doc_id, read_elements(doc_id, clean_dir), schema, stats)
     checked = checks.check(found, schema)
     config = llm.model_config()
@@ -86,6 +87,7 @@ def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict]
         "flags": dict(Counter(f for obs in checked for f in obs.flags)),
         "stats": dict(stats),
         "seconds": round(time.perf_counter() - start, 1),
+        "usage": llm.usage_metrics(),
     }
     return [asdict(obs) for obs in checked], meta
 

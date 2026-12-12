@@ -13,12 +13,17 @@ model call is the one function `ask`, so tests replace it and run without Ollama
 `ask` serves every LLM role of the project. A model named `openrouter:<id>`, such as
 `openrouter:google/gemini-4-hydrogen`, runs through OpenRouter's API (key OPENROUTER_API_KEY in
 .env, experiment E12); any other name is a local Ollama model. Every call adds its tokens and,
-for OpenRouter, its cost in US dollars to `USAGE`, which the evaluations log to MLflow.
+for OpenRouter, its cost in US dollars to `USAGE`, which the evaluations log to MLflow and the
+stages write to their metadata, with the calls' seconds, the slowest call, and the attempts that
+timed out or failed and were tried again. A role's `timeout` (seconds per attempt) and `retries`
+in configs/models.yaml bound how long a call can wait; a retry and a slow call are printed.
 """
 
 from __future__ import annotations
 
 import os
+import sys
+import threading
 import time
 from collections import Counter
 from collections.abc import Collection
@@ -46,7 +51,15 @@ from esg.extraction.values import parse_value
 MAPPER, WRITER = "llm_mapper", "llm_writer"
 OPENROUTER = "openrouter:"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
-USAGE: Counter = Counter()  # calls, input/output/reasoning tokens and cost of the calls so far
+USAGE: Counter = Counter()  # calls, tokens, cost, seconds and retries of the calls so far
+_USAGE_LOCK = threading.Lock()  # calls may run in threads
+TIMEOUT_S = 300  # per attempt, unless the role's config says otherwise
+RETRIES = 3
+SLOW_CALL_S = 60  # a call that takes longer is printed
+BACKOFF_S = 2  # before a second attempt; doubled for each further one
+# Errors worth a second attempt (by the OpenAI client's class names): the call timed out, the
+# connection dropped, the provider was busy or failed. Any other error is raised at once.
+RETRYABLE = ("APITimeoutError", "APIConnectionError", "RateLimitError", "InternalServerError")
 # API models cannot switch thinking off (OpenRouter: "reasoning is mandatory"); at effort "low"
 # most think little, but the answer's token bound has to leave them room for it
 REASONING_HEADROOM = 4096
@@ -182,8 +195,8 @@ def chat_model(config: dict[str, Any]) -> Any:
             max_tokens=config["num_predict"] + REASONING_HEADROOM
             if config.get("num_predict")
             else None,
-            timeout=300,
-            max_retries=3,
+            timeout=config.get("timeout", TIMEOUT_S),
+            max_retries=0,  # `ask` retries, so each attempt is seen
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
             # OpenRouter report each call's cost; `provider` sends the call only to providers
             # that support the parameters asked for (the JSON schema) and, if the config names
@@ -213,6 +226,11 @@ def chat_model(config: dict[str, Any]) -> Any:
 
 def record_usage(message: Any) -> None:
     """Add a reply's token counts, and OpenRouter's cost of it, to `USAGE`."""
+    with _USAGE_LOCK:
+        _record_usage(message)
+
+
+def _record_usage(message: Any) -> None:
     USAGE["calls"] += 1
     if message is not None and hasattr(message, "prompt_tokens"):  # an API usage record
         details = getattr(message, "completion_tokens_details", None)
@@ -229,8 +247,19 @@ def record_usage(message: Any) -> None:
     USAGE["cost_usd"] += float(token_usage.get("cost") or 0.0)
 
 
+def record_time(seconds: float, retried: str | None = None) -> None:
+    """Add an attempt's seconds to `USAGE`; `retried` names the error of an attempt tried again."""
+    with _USAGE_LOCK:
+        USAGE["seconds"] += round(seconds, 1)
+        USAGE["max_seconds"] = max(USAGE["max_seconds"], round(seconds, 1))
+        if retried:
+            USAGE["retries"] += 1
+            USAGE["timeouts"] += retried == "APITimeoutError"
+
+
 def usage_metrics() -> dict[str, float]:
-    return {f"usage_{k}": float(v) for k, v in USAGE.items()}
+    with _USAGE_LOCK:
+        return {f"usage_{k}": float(v) for k, v in USAGE.items()}
 
 
 def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
@@ -239,20 +268,46 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     # instead, for a model whose providers do not take a JSON schema
     method = config.get("structured_method", "json_schema")
     chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
-    try:
-        reply = chain.invoke(prompt)
-    except Exception as e:
-        # an API answer cut at its token bound, or one that ignores the schema (some providers
-        # return Markdown), cannot be parsed: it counts as no answer, like a local one
-        if type(e).__name__ == "LengthFinishReasonError":
-            record_usage(e.completion.usage)  # type: ignore[attr-defined]
-            return None
-        if type(e).__name__ in ("ValidationError", "JSONDecodeError", "OutputParserException"):
-            record_usage(None)
-            return None
-        raise
-    record_usage(reply.get("raw"))
-    return reply["parsed"]
+    attempts = int(config.get("retries", RETRIES)) + 1
+    for attempt in range(1, attempts + 1):
+        start = time.perf_counter()
+        try:
+            reply = chain.invoke(prompt)
+        except Exception as e:
+            seconds = time.perf_counter() - start
+            if type(e).__name__ in RETRYABLE and attempt < attempts:
+                record_time(seconds, retried=type(e).__name__)
+                why = f"attempt {attempt} failed after {seconds:.0f} s ({type(e).__name__})"
+                print(
+                    f"llm: {config.get('model')}: {why}; trying again", file=sys.stderr, flush=True
+                )
+                time.sleep(BACKOFF_S * 2 ** (attempt - 1))
+                continue
+            record_time(seconds)
+            if unparsed(e):
+                return None
+            raise
+        seconds = time.perf_counter() - start
+        record_time(seconds)
+        if seconds > SLOW_CALL_S:
+            slow = f"llm: {config.get('model')}: a call took {seconds:.0f} s"
+            print(slow, file=sys.stderr, flush=True)
+        record_usage(reply.get("raw"))
+        return reply["parsed"]
+    raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def unparsed(e: Exception) -> bool:
+    """Whether an error is an answer that cannot be parsed, which counts as no answer: an API
+    answer cut at its token bound, or one that ignores the schema (some providers return
+    Markdown), like a local one. Its call is recorded."""
+    if type(e).__name__ == "LengthFinishReasonError":
+        record_usage(e.completion.usage)  # type: ignore[attr-defined]
+        return True
+    if type(e).__name__ in ("ValidationError", "JSONDecodeError", "OutputParserException"):
+        record_usage(None)
+        return True
+    return False
 
 
 def checked_rows(
