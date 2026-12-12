@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api, type Comparison, type Metric, type ReportListItem, type Series } from '../api'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
-import { change, day, direction, number, shortName, yearLabel } from '../lib/format'
+import { changeBetween, day, direction, number, shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
@@ -24,11 +24,21 @@ const STYLE: Record<string, { color: string; dash: string }> = {
 
 type View = 'log' | 'index'
 
-/** The change from the year before to the latest year, in %. */
-function lastChange(s: Series): number | null {
+/** The change from the year before to the latest year: in points for a share, else in %. */
+function lastChange(s: Series, unit: string): [string, number | null] {
   const [before, last] = s.values.slice(-2)
-  if (!before || !last || !before.value_std || last.value_std === null) return null
-  return ((last.value_std - before.value_std) / Math.abs(before.value_std)) * 100
+  return changeBetween(before?.value_std ?? null, last?.value_std ?? null, unit)
+}
+
+/** A line's name: the company, and its report's year when another report of it is drawn too. */
+function seriesName(s: Series, all: Series[]): string {
+  const twice = all.some((o) => o.company === s.company && o.doc_id !== s.doc_id)
+  return twice ? `${shortName(s)} · ${yearLabel(s.fiscal_year, s.calendar_year)} report` : shortName(s)
+}
+
+/** An older report of a company also drawn from a newer report: dotted, so the two differ. */
+function older(s: Series, all: Series[]): boolean {
+  return all.some((o) => o.company === s.company && o.fiscal_year > s.fiscal_year)
 }
 
 /** One metric of the reports ticked in the library, on one chart and in a table. */
@@ -161,21 +171,25 @@ function Results({
   const missing = data.series.filter((s) => !withValues.includes(s))
   const allYears = [...new Set(withValues.flatMap((s) => s.values.map((v) => v.year)))].sort()
   const baseYear = Math.max(...withValues.map((s) => s.values[0].year))
+  const twice = [...new Set(withValues.filter((s) => older(s, withValues)).map(shortName))]
   const chart: ChartSeries[] = withValues.map((s) => {
     const points = s.values.map((v) => ({ year: v.year, value: v.value_std ?? 0 }))
     const last = s.values[s.values.length - 1]
+    const style = { ...STYLE[s.company], ...(older(s, withValues) ? { dash: '2 4' } : {}) }
+    const name = seriesName(s, withValues)
     if (view === 'index') {
       const base = points.find((p) => p.year === baseYear)?.value ?? 0
       const indexed = base ? points.map((p) => ({ year: p.year, value: (p.value / base) * 100 })) : []
       const end = indexed[indexed.length - 1]
       return {
-        key: s.doc_id, name: shortName(s), ...STYLE[s.company], points: indexed,
+        key: s.doc_id, name, ...style, points: indexed,
         endLabel: end ? `${Math.round(end.value)} (${yearLabel(end.year, s.calendar_year)})` : '',
       }
     }
     return {
-      key: s.doc_id, name: shortName(s), ...STYLE[s.company], points,
-      endLabel: last.value_std === 0 ? `0 (${yearLabel(last.year, s.calendar_year)})`
+      key: s.doc_id, name, ...style, points,
+      endLabel: last.value_std === 0 || last.year < allYears[allYears.length - 1]
+        ? `${number(last.value_std ?? 0)} (${yearLabel(last.year, s.calendar_year)})`
         : `${number(last.value_std ?? 0)} ${data.unit}`,
     }
   })
@@ -236,11 +250,11 @@ function Results({
           </thead>
           <tbody>
             {withValues.map((s) => {
-              const pct = lastChange(s)
+              const [text, delta] = lastChange(s, data.unit)
               return (
                 <tr key={s.doc_id}>
                   <th scope="row" style={{ fontWeight: 500 }}>
-                    <Link to={`/reports/${s.doc_id}`}>{shortName(s)}</Link>
+                    <Link to={`/reports/${s.doc_id}`}>{seriesName(s, withValues)}</Link>
                   </th>
                   <td>
                     {yearLabel(s.fiscal_year, s.calendar_year)} · to {day(s.period_end)}
@@ -259,8 +273,8 @@ function Results({
                       </td>
                     )
                   })}
-                  <td className="num right" style={{ color: `var(--${direction(data.metric, pct) || 'muted'})` }}>
-                    {change(pct)}
+                  <td className="num right" style={{ color: `var(--${direction(data.metric, delta) || 'muted'})` }}>
+                    {text}
                   </td>
                 </tr>
               )
@@ -289,6 +303,15 @@ function Results({
             {missing.length > 0 && ` No value for this metric in ${missing.map(shortName).join(', ')}’s report.`}
           </span>
         </div>
+        {twice.length > 0 && (
+          <div>
+            <b>Two reports of {twice.join(', ')}</b>
+            <span>
+              A later report can restate earlier years, so the two lines can differ for the same year. Each line is
+              as reported in its own report; the older report’s line is dotted.
+            </span>
+          </div>
+        )}
       </section>
     </>
   )
