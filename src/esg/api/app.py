@@ -11,7 +11,7 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/reports/{doc_id}/kpis       every KPI value with its cell
     GET  /api/reports/{doc_id}/entities   every entity with its mentions
     GET  /api/reports/{doc_id}/pages/{n}  the page as PNG, with `box=x0,y0,x1,y1` framed
-    GET  /api/metrics                     the KPI schema: key, name, topic, standard unit
+    GET  /api/metrics?docs=               the KPI schema; with docs, which reports give a value
     GET  /api/compare?metric=&docs=       a KPI per year for each report, in its standard unit
     POST /api/ask                         an answer with its sources (pages, cells, boxes)
 """
@@ -152,10 +152,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         headers={"Cache-Control": "max-age=3600"})  # fmt: skip
 
     @app.get("/api/metrics")
-    def metrics() -> list[dict[str, Any]]:
+    def metrics(
+        request: Request, docs: Annotated[list[str] | None, Query()] = None
+    ) -> list[dict[str, Any]]:
+        """The KPI schema; with `docs`, each metric also lists the reports that give a value."""
         schema = load_schema()
+        db = cfg(request).db_path
+        covered = queries.metric_coverage(db, docs) if docs and db.exists() else {}
         return [{"key": key, "name": m.name, "topic": m.topic, "role": m.role,
                  "unit": schema.dimensions[m.dimension].unit}
+                | ({"docs_with_values": covered.get(key, [])} if docs else {})
                 for key, m in schema.metrics.items()]  # fmt: skip
 
     @app.get("/api/compare")

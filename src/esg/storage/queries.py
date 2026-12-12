@@ -173,3 +173,17 @@ def written(row: dict[str, Any]) -> str:
     if marker and text.endswith(" " + marker):
         text = text[: -len(marker) - 1]
     return text
+
+
+def metric_coverage(db_path: Path, doc_ids: list[str]) -> dict[str, list[str]]:
+    """For each metric, the reports among `doc_ids` that give a value for it."""
+    marks = ",".join("?" * len(doc_ids))
+    with closing(connect(db_path)) as con:
+        rows = con.execute(
+            f"SELECT DISTINCT metric, doc_id FROM metric_observations WHERE doc_id IN ({marks})",
+            doc_ids,
+        ).fetchall()
+    out: dict[str, list[str]] = defaultdict(list)
+    for metric, doc_id in rows:
+        out[metric].append(doc_id)
+    return {m: sorted(d) for m, d in out.items()}
