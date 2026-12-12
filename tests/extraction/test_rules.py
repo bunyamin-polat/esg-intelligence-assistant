@@ -126,3 +126,10 @@ def test_years_out_of_order_are_a_sentence_not_a_header() -> None:
     assert layout(Grid.from_table(prose)) is None
     falling = layout(Grid.from_table(table([["Metric", "FY25", "FY24", "FY23"]])))
     assert falling is not None and falling.years == {1: 2025, 2: 2024, 3: 2023}
+
+
+def test_micron_unit_columns_name_known_water_and_waste_units() -> None:
+    dims = load_schema().dimensions
+    assert find_unit(dims["water"], "Thousand m 3", "Total water consumption", []) == "Thousand m 3"
+    assert dims["water"].factor("Thousand m 3") == 1000
+    assert find_unit(dims["mass"], "Metric ton", "Total waste", []) == "Metric ton"

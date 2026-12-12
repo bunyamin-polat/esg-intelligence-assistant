@@ -50,12 +50,14 @@ dimensions:
       liters: 0.001
       gallons: 0.003785411784
       thousand gallons: 3.785411784
+      Thousand m3: 1000  # Micron
       million gallons: 3785.411784
   mass:
     unit: t
     units:
       t: 1
       metric tons: 1
+      Metric ton: 1  # Micron
       MT: 1
       tonnes: 1
       kg: 0.001
