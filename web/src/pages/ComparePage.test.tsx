@@ -47,7 +47,7 @@ const COMPARISON: Comparison = {
 
 function stubApi() {
   const fetch = vi.fn(async (url: string) => {
-    const body = url.startsWith('/api/compare') ? COMPARISON : url === '/api/metrics' ? METRICS : REPORTS
+    const body = url.startsWith('/api/compare') ? COMPARISON : url.startsWith('/api/metrics') ? METRICS : REPORTS
     return { ok: true, json: async () => body }
   })
   vi.stubGlobal('fetch', fetch)
@@ -102,6 +102,7 @@ describe('ComparePage', () => {
     const fetch = stubApi()
     renderAt('/compare?metric=scope3')
     await userEvent.click(await screen.findByRole('checkbox', { name: /Amazon/ }))
-    expect(fetch).toHaveBeenLastCalledWith('/api/compare?metric=scope3&docs=nvidia_fy2025_sr')
+    expect(fetch).toHaveBeenCalledWith('/api/compare?metric=scope3&docs=nvidia_fy2025_sr')
+    expect(fetch).toHaveBeenCalledWith('/api/metrics?docs=nvidia_fy2025_sr')
   })
 })

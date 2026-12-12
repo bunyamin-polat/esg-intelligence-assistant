@@ -62,20 +62,26 @@ function renderAt(path: string) {
 describe('ReportPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the header, KPIs at a glance, the summary, targets and standards', async () => {
+  it('shows the essentials first and the rest on demand', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => REPORT })
     vi.stubGlobal('fetch', fetch)
     renderAt('/reports/nvidia_fy2025_sr')
     expect(await screen.findByRole('heading', { name: 'NVIDIA · FY25 Sustainability Report' })).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/reports/nvidia_fy2025_sr')
-    expect(screen.getByText('FY25')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Question' })).toBeInTheDocument()
     const glance = screen.getByRole('region', { name: 'At a glance' })
     expect(within(glance).getByText('12,952')).toBeInTheDocument()
     expect(within(glance).getByText('+8.9%')).toBeInTheDocument()
-    expect(screen.getByText('Scope 1 was 12,952 MT CO2e in FY25.')).toBeInTheDocument()
-    expect(screen.getByText(/30 not found on the cited page/)).toBeInTheDocument()
+    const highlights = screen.getByRole('region', { name: 'Highlights' })
+    expect(within(highlights).getByText('Scope 1 was 12,952 MT CO2e in FY25.')).toBeInTheDocument()
     const targets = screen.getByRole('region', { name: 'Targets' })
+    expect(within(targets).getByText('1 new')).toBeInTheDocument()
+    expect(within(targets).queryByText('FY30')).not.toBeInTheDocument()
+    await userEvent.click(within(targets).getByRole('button', { name: 'Show all' }))
     expect(within(targets).getByText('FY30')).toBeInTheDocument()
+    expect(screen.queryByText(/30 not found on the cited page/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show details/ }))
+    expect(screen.getByText(/30 not found on the cited page/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /GHG Protocol/ })).toBeInTheDocument()
   })
 

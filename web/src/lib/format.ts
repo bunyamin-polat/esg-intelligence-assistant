@@ -43,3 +43,8 @@ export function number(value: number): string {
 export function pages(list: number[]): string {
   return `${list.length === 1 ? 'p.' : 'pp.'} ${list.join(', ')}`
 }
+
+/** "Alphabet" for "Alphabet (Google)". */
+export function shortName(r: { company_name: string }): string {
+  return r.company_name.split(' (')[0]
+}

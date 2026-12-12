@@ -113,3 +113,13 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
     assert refused.status_code == 409
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
+
+
+def test_the_metrics_say_which_reports_give_a_value(client) -> None:
+    metrics = {m["key"]: m for m in client.get("/api/metrics").json()}
+    assert metrics["scope1"]["unit"] == "tCO2e" and "docs_with_values" not in metrics["scope1"]
+    covered = {
+        m["key"]: m for m in client.get("/api/metrics", params={"docs": [NVIDIA, AMAZON]}).json()
+    }
+    assert covered["scope1"]["docs_with_values"] == [AMAZON, NVIDIA]
+    assert covered["scope3"]["docs_with_values"] == []

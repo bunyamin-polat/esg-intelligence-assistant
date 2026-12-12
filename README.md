@@ -106,21 +106,25 @@ The Entities tab lists the report's entities in groups: standards and certificat
 
 A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), being built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
 
-- **Reports:** every report in the catalogue, with what has been processed.
-- **A report:**
-  - its period and E/S/G coverage;
-  - its KPIs of the year with the change from the year before;
-  - its summary by topic, its targets and the standards it names;
-  - every KPI and entity.
+A sidebar lists what there is to see: Ask, Compare and the processed reports, one click each.
 
-  Every page number opens the PDF page beside the text, the cell or passage framed.
+- **Ask (the start page):**
+  - a question over the reports in scope, with example questions;
+  - each answer lists its sources as report and page, and a source opens its page with the cell or passage framed. Values the app converted, ranked or added sit under "How it was calculated";
+  - the answer says whether every number was found in its sources.
+- **A report:**
+  - at a glance, its period, E/S/G coverage and four KPIs of the year with the change;
+  - four highlights from its summary;
+  - its targets in one line ("6 targets · 3 achieved · 2 new");
+  - a question box for that report.
+
+  Every topic, KPI and entity is one click away under "Show details".
 - **Compare:** a KPI of several companies on one chart, by year.
-  - **Two views:** the values on a log scale, so companies a thousand times apart fit together; or each company's change since the first year they all report.
-  - **Table:** the last three years with the latest change.
-  - **Notes:** each company's period.
+  - **Two views:** the values on a log scale, or each company's change since the first year they all report.
+  - **Metrics list:** each metric says in how many of the reports it has a value.
 
   Selecting a point or a value opens its cell on the page.
-- **Ask:** in the next step.
+- **Reports:** every report in the catalogue, with what has been processed.
 
 ```bash
 make api           # backend on http://localhost:8000 (endpoints at /api/docs)

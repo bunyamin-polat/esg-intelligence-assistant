@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api, type Comparison, type Metric, type ReportListItem, type Series } from '../api'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
-import { change, day, direction, number, yearLabel } from '../lib/format'
+import { change, day, direction, number, shortName, yearLabel } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
 const MAIN_METRICS: [string, string][] = [
@@ -23,11 +23,6 @@ const STYLE: Record<string, { color: string; dash: string }> = {
 
 type View = 'log' | 'index'
 
-/** "Alphabet" for "Alphabet (Google)". */
-function shortName(s: { company_name: string }): string {
-  return s.company_name.split(' (')[0]
-}
-
 /** The change from the year before to the latest year, in %. */
 function lastChange(s: Series): number | null {
   const [before, last] = s.values.slice(-2)
@@ -38,15 +33,8 @@ function lastChange(s: Series): number | null {
 export function ComparePage() {
   const [params, setParams] = useSearchParams()
   const reports = useApi(api.reports, 'reports')
-  const metrics = useApi(api.metrics, 'metrics')
-  if (reports.state !== 'ready' || metrics.state !== 'ready') {
-    const failed = [reports, metrics].find((r) => r.state === 'error')
-    return failed && failed.state === 'error' ? (
-      <p className="error">{failed.message}</p>
-    ) : (
-      <p className="loading">Loading…</p>
-    )
-  }
+  if (reports.state === 'loading') return <p className="loading">Loading…</p>
+  if (reports.state === 'error') return <p className="error">{reports.message}</p>
   const processed = reports.data.filter((r) => r.kpis > 0)
   const metric = params.get('metric') ?? 'scope1'
   const view: View = params.get('view') === 'index' ? 'index' : 'log'
@@ -61,7 +49,6 @@ export function ComparePage() {
     <CompareView
       reports={reports.data}
       processed={processed}
-      metrics={metrics.data.filter((m) => m.role === 'kpi')}
       metric={metric}
       view={view}
       docs={docs}
@@ -73,7 +60,6 @@ export function ComparePage() {
 function CompareView({
   reports,
   processed,
-  metrics,
   metric,
   view,
   docs,
@@ -81,13 +67,15 @@ function CompareView({
 }: {
   reports: ReportListItem[]
   processed: ReportListItem[]
-  metrics: Metric[]
   metric: string
   view: View
   docs: string[]
   set: (key: string, value: string) => void
 }) {
   const data = useApi(() => api.compare(metric, docs), `${metric}|${docs.join(',')}`)
+  const listed = useApi(() => api.metrics(docs), `metrics|${docs.join(',')}`)
+  const metrics: Metric[] = listed.state === 'ready' ? listed.data.filter((m) => m.role === 'kpi') : []
+  const coverage = (m: Metric) => `${m.docs_with_values?.length ?? 0} of ${docs.length}`
   const [page, setPage] = useState<PageRef | null>(null)
   const toggle = (docId: string) => {
     const next = docs.includes(docId) ? docs.filter((d) => d !== docId) : [...docs, docId]
@@ -126,7 +114,7 @@ function CompareView({
               <option value="">Other metrics…</option>
               {others.map((m) => (
                 <option key={m.key} value={m.key}>
-                  {m.name}
+                  {m.name} · {coverage(m)}
                 </option>
               ))}
             </select>
