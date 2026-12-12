@@ -162,3 +162,36 @@ h1, h2, h3, p { margin: 0; }
 .notes > div { flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px; }
 .notes b { color: var(--ink); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Ask */
+.question {
+  flex: 1; min-width: 0; height: 48px; padding: 0 14px; font: inherit; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--paper);
+}
+.question:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.example {
+  text-align: left; padding: 8px 12px; border: 1px solid var(--rule-strong); border-radius: 4px;
+  background: var(--panel); cursor: pointer; font-size: 13px; max-width: 100%;
+}
+.example:hover { border-color: var(--accent); }
+.answer { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--rule); padding-top: 16px; }
+.asked { font-size: 15px; font-weight: 600; }
+.reply { font-size: 17px; line-height: 1.6; max-width: 780px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.meta .ok { color: var(--better); }
+.sources { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.source { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; background: none; padding: 0; cursor: pointer; }
+.source.static { cursor: default; }
+.source .where { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.source.static .where { color: var(--muted); }
+.source .what { color: var(--ink-2); }
+button.source:hover .where { text-decoration: underline; }
+.btn:disabled { opacity: 0.55; cursor: default; }
+
+/* Report overview */
+.highlights { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.highlights li { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.highlights .topic-name { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 2px; }
+@media (max-width: 700px) { .highlights li { grid-template-columns: 1fr; gap: 2px; } }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 13px; }
+.linkbtn:hover { text-decoration: underline; }

@@ -7,10 +7,10 @@ import './styles.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { ComparePage } from './pages/ComparePage'
-import { Planned } from './pages/Planned'
+import { AskPage } from './pages/AskPage'
 import { ReportPage } from './pages/ReportPage'
 import { ReportsPage } from './pages/ReportsPage'
 
@@ -19,11 +19,11 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<Navigate to="/reports" replace />} />
+          <Route index element={<AskPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="reports/:docId" element={<ReportPage />} />
           <Route path="compare" element={<ComparePage />} />
-          <Route path="ask" element={<Planned title="Ask" step="step 4" />} />
+          <Route path="ask" element={<AskPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
