@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, type Answer, type Citation } from '../api'
 import { PageDrawer, type PageRef } from './PageDrawer'
 
@@ -9,124 +10,167 @@ export interface Asked {
   error?: string
 }
 
-/** A question box with its answers, newest first; each source opens its page. */
+/** A question box with its answers; each source opens its page. As a chat, the conversation runs
+ * top to bottom with the box under it; otherwise the box comes first and the newest answer under it. */
 export function AskBox({
   docIds,
   names,
   placeholder,
   examples = [],
   autoFocus = false,
+  chat = false,
+  onAnswer,
 }: {
   docIds: string[]
   names: Record<string, string>
   placeholder: string
   examples?: string[]
   autoFocus?: boolean
+  chat?: boolean
+  onAnswer?: (answer: Answer) => void
 }) {
   const [question, setQuestion] = useState('')
-  const [asked, setAsked] = useState<Asked[]>([])
-  const [busy, setBusy] = useState(false)
+  const [asked, setAsked] = useState<Asked[]>([]) // oldest first
+  const [pending, setPending] = useState<string | null>(null)
   const [page, setPage] = useState<PageRef | null>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const busy = pending !== null
+
+  useEffect(() => {
+    if (chat) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
+  }, [chat, asked.length, pending])
 
   const ask = async (text: string) => {
     const q = text.trim()
     if (q.length < 3 || busy || docIds.length === 0) return
-    setBusy(true)
-    setQuestion(q)
+    setPending(q)
+    setQuestion('')
     try {
       const answer = await api.ask(q, docIds)
-      setAsked((list) => [{ question: q, docIds, answer }, ...list])
-      setQuestion('')
+      setAsked((list) => [...list, { question: q, docIds, answer }])
+      onAnswer?.(answer)
     } catch (e) {
-      setAsked((list) => [{ question: q, docIds, error: (e as Error).message }, ...list])
+      setAsked((list) => [...list, { question: q, docIds, error: (e as Error).message }])
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void ask(question)
   }
-  const open = (c: Citation) => {
+  const open = (group: Citation[]) => {
+    const c = group[0]
     const p = c.pages[0]
-    if (!c.doc_id || p === undefined) return
-    const boxes = c.boxes.filter((b) => b.page === p).map((b) => b.bbox)
+    const boxes = group.flatMap((g) => g.boxes.filter((b) => b.page === p).map((b) => b.bbox))
     setPage({ docId: c.doc_id, page: p, boxes, title: names[c.doc_id] ?? c.doc_id })
   }
 
+  const form = (
+    <form onSubmit={submit} className={chat ? 'composer' : 'askform'}>
+      <label htmlFor="question" className="sr-only">
+        Question
+      </label>
+      <input
+        id="question"
+        className="question"
+        value={question}
+        onChange={(e) => setQuestion(e.target.value)}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        disabled={busy}
+        autoComplete="off"
+      />
+      <button type="submit" className="btn primary" disabled={busy || docIds.length === 0}>
+        {busy ? 'Reading…' : 'Ask'}
+      </button>
+    </form>
+  )
+  const tries = asked.length === 0 && !busy && examples.length > 0 && (
+    <div className="tries">
+      <span className="label">Try one of these</span>
+      <div className="examples">
+        {examples.map((x) => (
+          <button key={x} type="button" className="example" onClick={() => void ask(x)}>
+            {x}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+  const waiting = pending && (
+    <article className="answer">
+      <h2 className="asked">{pending}</h2>
+      <p className="muted">Reading the reports… usually a few seconds.</p>
+    </article>
+  )
+  const cards = asked.map((a, i) => <AnswerCard key={`${i}-${a.question}`} asked={a} names={names} open={open} />)
   return (
-    <section aria-label="Ask" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <form onSubmit={submit} style={{ display: 'flex', gap: 8 }}>
-        <label htmlFor="question" className="sr-only">
-          Question
-        </label>
-        <input
-          id="question"
-          className="question"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          disabled={busy}
-        />
-        <button type="submit" className="btn primary" disabled={busy || docIds.length === 0} style={{ height: 48 }}>
-          {busy ? 'Reading…' : 'Ask'}
-        </button>
-      </form>
-      {asked.length === 0 && examples.length > 0 && !busy && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="label">Try</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {examples.map((x) => (
-              <button key={x} type="button" className="example" onClick={() => void ask(x)}>
-                {x}
-              </button>
-            ))}
+    <section aria-label="Ask" className={chat ? 'chat' : 'askbox'}>
+      {chat ? (
+        <>
+          <div className="thread">
+            {tries}
+            {cards}
+            {waiting}
+            <div ref={end} />
           </div>
-        </div>
+          {form}
+        </>
+      ) : (
+        <>
+          {form}
+          {tries}
+          {waiting}
+          {cards.reverse()}
+        </>
       )}
-      {busy && <p className="muted">Reading the reports… usually a few seconds.</p>}
-      {asked.map((a, i) => (
-        <AnswerCard key={`${a.question}-${asked.length - i}`} asked={a} names={names} open={open} />
-      ))}
       {page && <PageDrawer at={page} onClose={() => setPage(null)} />}
     </section>
   )
 }
 
-function AnswerCard({ asked, names, open }: { asked: Asked; names: Record<string, string>; open: (c: Citation) => void }) {
+// A route the chart on the Compare screen can show.
+const CHARTED = new Set(['metric', 'trend', 'compare'])
+
+function AnswerCard({
+  asked,
+  names,
+  open,
+}: {
+  asked: Asked
+  names: Record<string, string>
+  open: (group: Citation[]) => void
+}) {
   const a = asked.answer
-  const pages = a?.citations.filter((c) => c.doc_id && c.pages.length > 0) ?? []
   const sums = a?.citations.filter((c) => !c.doc_id) ?? []
+  const metric = a?.found && a.route && CHARTED.has(a.route.intent) ? a.route.metrics[0] : undefined
   return (
     <article className="answer">
       <h2 className="asked">{asked.question}</h2>
-      {asked.error && <p className="error" style={{ padding: 0 }}>{asked.error}</p>}
+      {asked.error && (
+        <p className="error" style={{ padding: 0 }}>
+          {asked.error}
+        </p>
+      )}
       {a && (
         <>
           <p className="reply">{a.answer || 'No answer: the model’s reply could not be read.'}</p>
-          {pages.length > 0 && (
-            <div className="cites">
-              <span className="label">Sources</span>
-              {pages.map((c, i) => (
-                <button key={c.id} type="button" className="cite" title={c.text} onClick={() => open(c)}>
-                  <span className="n">{i + 1}</span>
-                  {names[c.doc_id] ?? c.doc_id} · p. {c.pages.join(', ')}
-                </button>
-              ))}
-            </div>
-          )}
           <p className="meta">
             {a.found && a.verified && <span className="ok">✓ Every number is in its sources</span>}
             {a.found && !a.verified && (
               <span className="warn">⚠ Not found in the sources: {a.unverified.join(', ') || 'a citation'}</span>
             )}
             {!a.found && <span>The reports do not answer this</span>}
+            {metric && <Link to={`/compare?metric=${metric}`}>See this on a chart →</Link>}
           </p>
+          <Sources citations={a.citations} names={names} open={open} />
           {sums.length > 0 && (
             <details className="calc">
               <summary>How it was calculated</summary>
-              <p className="muted">Converted, ranked or added by the app from the values in the sources, not by the language model.</p>
+              <p className="muted">
+                Converted, ranked or added by the app from the values in the sources, not by the language model.
+              </p>
               <ul>
                 {sums.map((c) => (
                   <li key={c.id}>{c.text.replace(' · computed by code', '')}</li>
@@ -137,5 +181,90 @@ function AnswerCard({ asked, names, open }: { asked: Asked; names: Record<string
         </>
       )}
     </article>
+  )
+}
+
+const FIRST = 4
+
+/** The cited pages as cards, one per page of a report: where it is, what it says, a link to it. */
+function Sources({
+  citations,
+  names,
+  open,
+}: {
+  citations: Citation[]
+  names: Record<string, string>
+  open: (group: Citation[]) => void
+}) {
+  const [all, setAll] = useState(false)
+  const groups = new Map<string, Citation[]>()
+  for (const c of citations) {
+    if (!c.doc_id || c.pages.length === 0) continue
+    const key = `${c.doc_id}|${c.pages[0]}`
+    groups.set(key, [...(groups.get(key) ?? []), c])
+  }
+  const list = [...groups.values()]
+  if (list.length === 0) return null
+  const shown = all ? list : list.slice(0, FIRST)
+  return (
+    <section aria-label="Sources" className="sources">
+      <h3 className="label">Sources · {list.length}</h3>
+      <ul className="srccards">
+        {shown.map((group) => {
+          const c = group[0]
+          const name = names[c.doc_id] ?? c.doc_id
+          const [heading, text] = excerpt(c)
+          return (
+            <li key={`${c.doc_id}|${c.pages[0]}`}>
+              <button
+                type="button"
+                className="srccard"
+                aria-label={`View source: ${name}, p. ${c.pages[0]}`}
+                onClick={() => open(group)}
+              >
+                <span className="srchead">
+                  <PdfIcon />
+                  <span className="srcname">{name}</span>
+                  <span className="num srcpage">p. {c.pages[0]}</span>
+                </span>
+                {heading && <span className="srctitle">{heading}</span>}
+                <span className="srctext">{text}</span>
+                <span className="srcfoot">
+                  {group.length > 1 ? <span>{group.length} values on this page</span> : <span />}
+                  <span className="srcopen">View source</span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {list.length > FIRST && (
+        <button type="button" className="linkbtn" onClick={() => setAll((x) => !x)}>
+          {all ? 'Show fewer' : `Show all ${list.length} sources`}
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** A passage's section heading and the start of its text; a fact is its text, without the
+ * report and page the card already names. */
+function excerpt(c: Citation): [string, string] {
+  if (c.kind === 'fact') return ['', c.text.replace(/ · [^·]+, p\. \d+$/, '')]
+  const [first, ...rest] = c.text.split('\n')
+  const body = rest.join(' ').replace(/\s+/g, ' ').trim()
+  const [heading, words] = body ? [first.trim(), body] : ['', first.trim()]
+  return [heading, words.length > 170 ? `${words.slice(0, 170).replace(/\s\S*$/, '')}…` : words]
+}
+
+function PdfIcon() {
+  return (
+    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true" className="pdficon">
+      <path d="M1 1h8l4 4v10H1z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M9 1v4h4" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <text x="7" y="12.5" textAnchor="middle" fontSize="4.6" fontWeight="700" fill="currentColor">
+        PDF
+      </text>
+    </svg>
   )
 }
