@@ -5,7 +5,7 @@
 target_fiscal_years: [2021, 2022, 2023, 2024, 2025]
 
 companies:
-  # Outside the core set: its FY2025 report stays until the cross-report questions are rebuilt.
+  # Outside the corpus since D99; kept for the evaluation sets in eval/ that name its report.
   alphabet:
     name: Alphabet (Google)
     fiscal_year_end: "December 31"

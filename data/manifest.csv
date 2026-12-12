@@ -1,5 +1,4 @@
 doc_id,company,report_title,report_type,coverage_fiscal_year,period_start,period_end,publication_year,source,source_url,notes
-alphabet_fy2025_er,alphabet,2026 Environmental Report,environmental,2025,2025-01-01,2025-12-31,2026,official,https://sustainability.google/files/google-2026-environmental-report/,Kept outside the FY2021-2025 core set (D97) until the cross-report question set is rebuilt
 amazon_fy2021_sr,amazon,2021 Sustainability Report,sustainability,2021,2021-01-01,2021-12-31,2022,official,https://sustainability.aboutamazon.com/2021-sustainability-report.pdf,URL inferred from naming pattern; title confirmed on cover
 amazon_fy2022_sr,amazon,2022 Sustainability Report,sustainability,2022,2022-01-01,2022-12-31,2023,official,https://sustainability.aboutamazon.com/2022-sustainability-report.pdf,URL inferred from naming pattern; title confirmed on cover
 amazon_fy2023_sr,amazon,2023 Sustainability Report,sustainability,2023,2023-01-01,2023-12-31,2024,official,https://sustainability.aboutamazon.com/2023-amazon-sustainability-report.pdf,URL inferred from naming pattern; title confirmed on cover
