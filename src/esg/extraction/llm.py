@@ -26,7 +26,8 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal
@@ -297,6 +298,31 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     raise AssertionError("unreachable: the last attempt returns or raises")
 
 
+def parallel_calls() -> int:
+    """How many model calls a stage runs at once: `ESG_LLM_PARALLEL_CALLS`, else params.yaml
+    `llm_parallel_calls`, else 1. It decides how fast a stage runs, not what it produces, so it
+    lives outside the configs the stages fingerprint."""
+    value = os.environ.get("ESG_LLM_PARALLEL_CALLS")
+    if value is None and paths.PARAMS.is_file():
+        value = (yaml.safe_load(paths.PARAMS.read_text(encoding="utf-8")) or {}).get(
+            "llm_parallel_calls"
+        )
+    return max(1, int(value or 1))
+
+
+def in_parallel[T, R](
+    fn: Callable[[T], R], items: Iterable[T], workers: int | None = None
+) -> list[R]:
+    """`fn` over `items`, the results in the items' order; up to `workers` (default
+    `parallel_calls()`) run at once in threads. The first error is raised."""
+    items = list(items)
+    workers = parallel_calls() if workers is None else workers
+    if workers <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(fn, items))
+
+
 def unparsed(e: Exception) -> bool:
     """Whether an error is an answer that cannot be parsed, which counts as no answer: an API
     answer cut at its token bound, or one that ignores the schema (some providers return
@@ -469,7 +495,7 @@ def extract(
     pdf_path = pdf_of(doc_id) if pdf_fallback else None
     rows_model, values_model = output_models(tuple(schema.metrics))
     output, apply = (rows_model, apply_rows) if method == MAPPER else (values_model, apply_values)
-    out = []
+    jobs = []
     for table in elements:
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):
             continue
@@ -480,10 +506,13 @@ def extract(
         table, grid, lay = found
         if table.get("source") == "pdf_words":
             stats["tables_rebuilt_from_pdf"] += 1
-        start = time.perf_counter()
-        answer = ask(build_prompt(prompt, schema, doc_id, table, grid), output, config)
-        stats["llm_calls"] += 1
-        stats["llm_seconds"] += round(time.perf_counter() - start, 1)
+        jobs.append((table, grid, lay, build_prompt(prompt, schema, doc_id, table, grid)))
+    start = time.perf_counter()
+    answers = in_parallel(lambda job: ask(job[3], output, config), jobs)
+    stats["llm_calls"] += len(jobs)
+    stats["llm_seconds"] += round(time.perf_counter() - start, 1)  # the calls' wall time
+    out = []
+    for (table, grid, lay, _), answer in zip(jobs, answers, strict=True):
         if answer is None:
             stats["invalid_output"] += 1
             continue

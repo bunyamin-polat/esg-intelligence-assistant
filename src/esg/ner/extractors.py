@@ -208,20 +208,33 @@ class LLMExtractor:
         return [(n, x.label) for x in entities for n in clean(x.text, x.label)]
 
     def extract(self, doc_id: str, elements: Sequence[dict]) -> Result:
-        from esg.extraction.llm import ask
+        """The pages (or elements) are read in parallel (`llm.in_parallel`) and their results
+        joined in reading order, so the first page that describes an entity still wins."""
+        from esg.extraction.llm import in_parallel
 
         result = Result()
-        for group in self.units(elements):
-            text = "\n\n".join(e["text"] for e in group)
-            answer = ask(self.build_prompt(doc_id, text), llm_output_model(), self.run_config)
-            if answer is None:
-                result.stats["invalid_output"] += 1
-                continue
-            found = grounded(group, self.names(answer.entities), result.stats)
-            result.mentions += found
-            if self.context and found:
-                self.describe(doc_id, text, found, result)
+        for part in in_parallel(lambda group: self.read(doc_id, group), self.units(elements)):
+            result.mentions += part.mentions
+            result.stats.update(part.stats)
+            for key, words in part.contexts.items():
+                result.contexts.setdefault(key, words)
         return result
+
+    def read(self, doc_id: str, group: Sequence[dict]) -> Result:
+        """The entities of one page (or element), with their context."""
+        from esg.extraction.llm import ask
+
+        part = Result()
+        text = "\n\n".join(e["text"] for e in group)
+        answer = ask(self.build_prompt(doc_id, text), llm_output_model(), self.run_config)
+        if answer is None:
+            part.stats["invalid_output"] += 1
+            return part
+        found = grounded(group, self.names(answer.entities), part.stats)
+        part.mentions += found
+        if self.context and found:
+            self.describe(doc_id, text, found, part)
+        return part
 
     def describe(self, doc_id: str, text: str, found: Sequence[Mention], result: Result) -> None:
         """The context of each entity found on a page, from a second call that sees the page
