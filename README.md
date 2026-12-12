@@ -102,17 +102,25 @@ The Summary tab opens first. Under the report's title and period come its KPIs f
 
 The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on and what the report says about it, in a few words the model wrote from the page (marked as not checked by hand). Select one: every occurrence of its name on the page is framed.
 
-## Web app backend
+## Web app
 
-The web app (React, in progress) reads everything through a FastAPI backend, `src/esg/api/`. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database:
-- every report in the catalogue, with what has been processed;
-- a report's KPIs with the year before, its summary, targets and standards;
-- a KPI per year for several companies in one unit;
-- PDF pages with the cited cells framed;
-- answers with their sources.
+A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), being built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
+
+- **Reports:** every report in the catalogue, with what has been processed.
+- **A report:**
+  - its period and E/S/G coverage;
+  - its KPIs of the year with the change from the year before;
+  - its summary by topic, its targets and the standards it names;
+  - every KPI and entity.
+
+  Every page number opens the PDF page beside the text, the cell or passage framed.
+- **Compare and Ask:** in the next steps.
 
 ```bash
-make api  # http://localhost:8000/api/docs lists and tries every endpoint
+make api           # backend on http://localhost:8000 (endpoints at /api/docs)
+npm ci --prefix web  # once
+make web           # app on http://localhost:5173
+make check-web     # lint, types, tests and build, as in CI
 ```
 
 ## Report Inspector
@@ -275,6 +283,7 @@ Each report records the fiscal year it covers and the year it was published as s
 
 ```text
 ├── app/              Streamlit apps (report view, Report Inspector)
+├── web/              React web app (Vite + TypeScript)
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
