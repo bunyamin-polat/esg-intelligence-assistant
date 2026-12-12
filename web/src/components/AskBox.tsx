@@ -37,7 +37,7 @@ export function AskBox({
   const busy = pending !== null
 
   useEffect(() => {
-    if (chat) end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
+    if (chat) end.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [chat, asked.length, pending])
 
   const ask = async (text: string) => {
@@ -113,7 +113,7 @@ export function AskBox({
             {tries}
             {cards}
             {waiting}
-            <div ref={end} />
+            <div ref={end} className="threadend" />
           </div>
           {form}
         </>

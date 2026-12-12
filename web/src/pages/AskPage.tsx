@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReportListItem } from '../api'
 import { AskBox } from '../components/AskBox'
 import { ContextPanel } from '../components/ContextPanel'
+import { examples } from '../lib/examples'
 import { shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
 
@@ -46,22 +47,4 @@ export function AskPage() {
 
 function label(r: ReportListItem): string {
   return `${shortName(r)} · ${yearLabel(r.fiscal_year, r.calendar_year)}`
-}
-
-/** Questions to start with, worded for the companies in scope. */
-function examples(companies: string[]): string[] {
-  const [first] = companies
-  const own = [
-    `What are ${first}’s climate targets, and has it met any?`,
-    `How did ${first}’s Scope 1 emissions change over the years?`,
-  ]
-  if (companies.length === 1) {
-    return [...own, `How does ${first} reduce the water it uses?`, `Which reporting standards does ${first} follow?`]
-  }
-  const list = `${companies.slice(0, -1).join(', ')} and ${companies[companies.length - 1]}`
-  return [
-    `Which of ${list} reported the highest Scope 1 emissions in its latest year?`,
-    `How did the Scope 3 emissions of ${list} change?`,
-    ...own,
-  ]
 }

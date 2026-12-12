@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type Target } from '../api'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type Standard, type Target } from '../api'
 import { AskBox } from '../components/AskBox'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
+import { examples } from '../lib/examples'
 import { change, day, direction, number, pages, shortName, yearLabel } from '../lib/format'
 import { keyKpis } from '../lib/metrics'
 import { useApi } from '../lib/useApi'
@@ -15,161 +16,116 @@ const GROUPS: Record<string, string[]> = {
   'Products, materials and technologies': ['product', 'material', 'technology'],
 }
 
-type Tab = 'summary' | 'kpis' | 'entities'
+const TABS = ['overview', 'topics', 'kpis', 'entities', 'targets'] as const
+type Tab = (typeof TABS)[number]
 type Open = (ref: Omit<PageRef, 'docId' | 'title'>) => void
+type Go = (tab: Tab) => void
 
+/** One report: its essentials first, every topic, KPI, entity and target one tab away, and a
+ * conversation with the report beside them. The tab is in the URL, so a link can open one. */
 export function ReportPage() {
   const { docId = '' } = useParams()
+  const [params, setParams] = useSearchParams()
   const report = useApi(() => api.report(docId), docId)
-  const [tab, setTab] = useState<Tab>('summary')
-  const [details, setDetails] = useState(false)
   const [page, setPage] = useState<PageRef | null>(null)
   if (report.state === 'loading') return <p className="loading">Loading the report…</p>
   if (report.state === 'error') return <p className="error">{report.message}</p>
   const r = report.data
+  const asked = params.get('tab')
+  const tab: Tab = TABS.find((t) => t === asked) ?? 'overview'
+  const go: Go = (t) => setParams(t === 'overview' ? {} : { tab: t }, { replace: true })
   const open: Open = (ref) => setPage({ ...ref, docId, title: `${r.company_name} · ${r.report_title}` })
+  const name = `${shortName(r)} · ${yearLabel(r.fiscal_year, r.calendar_year)}`
+  const counts: Record<Tab, number | null> = {
+    overview: null,
+    topics: r.summary?.topics.length ?? 0,
+    kpis: r.kpis,
+    entities: r.entities,
+    targets: r.summary?.targets.length ?? 0,
+  }
+  const titles: Record<Tab, string> = {
+    overview: 'Overview', topics: 'Topics', kpis: 'KPIs', entities: 'Entities', targets: 'Targets',
+  }
   return (
-    <main className="page">
-      <Header report={r} />
+    <div className={`reportpage${r.indexed ? ' withpanel' : ''}`}>
+      <main className="page">
+        <Header report={r} />
+        <div className="tabs" role="tablist" aria-label="Report">
+          {TABS.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => go(t)}>
+              {titles[t]} {counts[t] !== null && <span className="num count">{counts[t]}</span>}
+            </button>
+          ))}
+        </div>
+        {tab === 'overview' && <Overview report={r} open={open} go={go} />}
+        {tab === 'topics' && <TopicsTab report={r} open={open} />}
+        {tab === 'kpis' && <KpisTab docId={docId} open={open} />}
+        {tab === 'entities' && <EntitiesTab docId={docId} open={open} />}
+        {tab === 'targets' && <TargetsTab targets={r.summary?.targets ?? []} open={open} />}
+      </main>
       {r.indexed && (
-        <AskBox
-          docIds={[docId]}
-          names={{ [docId]: `${shortName(r)} · ${yearLabel(r.fiscal_year, r.calendar_year)}` }}
-          placeholder={`Ask anything about ${shortName(r)}’s report…`}
-        />
-      )}
-      <Glance kpis={r.kpis_latest} calendar={r.calendar_year} open={open} count={4} />
-      {r.summary && <Highlights report={r} open={open} />}
-      {r.summary && r.summary.targets.length > 0 && <Targets targets={r.summary.targets} open={open} />}
-      <div>
-        <button type="button" className="btn" aria-expanded={details} onClick={() => setDetails((d) => !d)}>
-          {details ? 'Hide details' : 'Show details: every topic, KPI and entity'}
-        </button>
-      </div>
-      {details && (
-        <>
-          <div className="tabs" role="tablist" aria-label="Report details">
-            {(
-              [
-                ['summary', 'All topics', null],
-                ['kpis', 'KPIs', r.kpis],
-                ['entities', 'Entities', r.entities],
-              ] as [Tab, string, number | null][]
-            ).map(([key, label, count]) => (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-                {label} {count !== null && <span className="num" style={{ fontSize: 12 }}>{count}</span>}
-              </button>
-            ))}
-          </div>
-          {tab === 'summary' && <SummaryTab report={r} open={open} />}
-          {tab === 'kpis' && <KpisTab docId={docId} open={open} />}
-          {tab === 'entities' && <EntitiesTab docId={docId} open={open} />}
-        </>
+        <aside className="reportask" aria-label={`Ask ${shortName(r)}’s report`}>
+          <span className="label">Ask this report</span>
+          <AskBox
+            chat
+            docIds={[docId]}
+            names={{ [docId]: name }}
+            placeholder={`Ask about ${shortName(r)}’s report…`}
+            examples={examples([shortName(r)]).slice(0, 3)}
+          />
+        </aside>
       )}
       {page && <PageDrawer at={page} onClose={() => setPage(null)} />}
-    </main>
-  )
-}
-
-// The topics a reader looks at first, in this order; the overview shows the first bullet of each.
-const HIGHLIGHT_TOPICS = ['climate', 'energy', 'water', 'circularity', 'supply_chain', 'people', 'governance', 'nature']
-
-function Highlights({ report: r, open }: { report: ReportDetail; open: Open }) {
-  const topics = r.summary?.topics ?? []
-  const picked = HIGHLIGHT_TOPICS.map((key) => topics.find((t) => t.topic === key))
-    .filter((t): t is NonNullable<typeof t> => !!t && t.state.length > 0)
-    .slice(0, 4)
-  if (picked.length === 0) return null
-  return (
-    <section aria-label="Highlights" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <h2 className="label">Highlights</h2>
-      <ul className="highlights">
-        {picked.map((t) => {
-          const b = t.state[0]
-          return (
-            <li key={t.topic}>
-              <span className="topic-name">{t.title}</span>
-              <span>
-                {b.text}{' '}
-                <button type="button" className="pg" onClick={() => open({ page: b.pages[0] })}>
-                  {pages(b.pages)}
-                </button>
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-}
-
-const STATUS_ORDER: Target['status'][] = ['achieved', 'on_track', 'new', 'not_met', 'not_stated']
-const STATUS_NAME: Record<Target['status'], string> = {
-  achieved: 'achieved', on_track: 'on track', new: 'new', not_met: 'not met', not_stated: 'status not stated',
-}
-
-function Targets({ targets, open }: { targets: Target[]; open: Open }) {
-  const [all, setAll] = useState(false)
-  const counts = STATUS_ORDER.map((st) => [st, targets.filter((t) => t.status === st).length] as const).filter(
-    ([, n]) => n > 0,
-  )
-  return (
-    <section aria-label="Targets" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        <h2 className="label">Targets</h2>
-        <span style={{ fontSize: 14 }}>
-          <b style={{ fontWeight: 600 }}>{targets.length}</b> targets
-          {counts.map(([st, n]) => (
-            <span key={st}>
-              {' · '}
-              <span className={`status ${st}`}>
-                {n} {STATUS_NAME[st]}
-              </span>
-            </span>
-          ))}
-        </span>
-        <button type="button" className="linkbtn" aria-expanded={all} onClick={() => setAll((x) => !x)}>
-          {all ? 'Hide' : 'Show all'}
-        </button>
-      </div>
-      {all && <TargetsTable targets={targets} open={open} />}
-    </section>
+    </div>
   )
 }
 
 function Header({ report: r }: { report: ReportDetail }) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={{ fontSize: 12 }} className="muted">
-          <Link to="/reports">Reports</Link> › {r.company_name}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span style={{ fontSize: 12 }} className="muted">
+        <Link to="/reports">Reports</Link> › {r.company_name}
+      </span>
+      <h1 style={{ fontSize: 26, fontWeight: 600 }}>
+        {r.company_name} · {r.report_title}
+      </h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', fontSize: 13, color: 'var(--ink-2)' }}>
+        <span>
+          {r.calendar_year ? 'Calendar year' : 'Fiscal year'}{' '}
+          <b style={{ fontWeight: 500 }}>{yearLabel(r.fiscal_year, r.calendar_year)}</b>, {day(r.period_start)} –{' '}
+          {day(r.period_end)}
         </span>
-        <h1 style={{ fontSize: 26, fontWeight: 600 }}>
-          {r.company_name} · {r.report_title}
-        </h1>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', fontSize: 13, color: 'var(--ink-2)' }}>
-          <span>
-            {r.calendar_year ? 'Calendar year' : 'Fiscal year'}{' '}
-            <b style={{ fontWeight: 500 }}>{yearLabel(r.fiscal_year, r.calendar_year)}</b>, {day(r.period_start)} –{' '}
-            {day(r.period_end)}
-          </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            Covers
-            {r.coverage.map((c) => (
-              <span key={c} className={`esg ${c}`} title={{ E: 'Environment', S: 'Social', G: 'Governance' }[c]}>
-                {c}
-              </span>
-            ))}
-          </span>
-          {r.pages && <span>{r.pages} pages</span>}
-        </div>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          Covers
+          {r.coverage.map((c) => (
+            <span key={c} className={`esg ${c}`} title={{ E: 'Environment', S: 'Social', G: 'Governance' }[c]}>
+              {c}
+            </span>
+          ))}
+        </span>
+        {r.pages && <span>{r.pages} pages</span>}
       </div>
     </div>
   )
 }
 
-function Glance({ kpis, calendar, open, count = 6 }: { kpis: LatestKpi[]; calendar: boolean; open: Open; count?: number }) {
-  const shown = keyKpis(kpis, count)
+function Overview({ report: r, open, go }: { report: ReportDetail; open: Open; go: Go }) {
+  return (
+    <>
+      <Glance kpis={r.kpis_latest} calendar={r.calendar_year} open={open} />
+      {r.summary ? (
+        <Highlights report={r} open={open} go={go} />
+      ) : (
+        <p className="muted">No summary for this report yet: run the pipeline.</p>
+      )}
+      <Standards standards={r.standards} open={open} go={go} />
+      {r.summary && r.summary.targets.length > 0 && <TargetsLine targets={r.summary.targets} go={go} />}
+    </>
+  )
+}
+
+function Glance({ kpis, calendar, open }: { kpis: LatestKpi[]; calendar: boolean; open: Open }) {
+  const shown = keyKpis(kpis, 4)
   if (shown.length === 0) return null
   const year = yearLabel(shown[0].year, calendar)
   return (
@@ -203,6 +159,104 @@ function Glance({ kpis, calendar, open, count = 6 }: { kpis: LatestKpi[]; calend
   )
 }
 
+// The topics a reader looks at first, in this order; the overview shows the first bullet of each.
+const HIGHLIGHT_TOPICS = ['climate', 'energy', 'water', 'circularity', 'supply_chain', 'people', 'governance', 'nature']
+
+function Highlights({ report: r, open, go }: { report: ReportDetail; open: Open; go: Go }) {
+  const topics = r.summary?.topics ?? []
+  const picked = HIGHLIGHT_TOPICS.map((key) => topics.find((t) => t.topic === key))
+    .filter((t): t is NonNullable<typeof t> => !!t && t.state.length > 0)
+    .slice(0, 4)
+  if (picked.length === 0) return null
+  return (
+    <section aria-label="Highlights" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="sectionhead">
+        <h2 className="label">Highlights</h2>
+        <button type="button" className="linkbtn" onClick={() => go('topics')}>
+          All {topics.length} topics →
+        </button>
+      </div>
+      <ul className="highlights">
+        {picked.map((t) => {
+          const b = t.state[0]
+          return (
+            <li key={t.topic}>
+              <span className="topic-name">{t.title}</span>
+              <span>
+                {b.text}{' '}
+                <button type="button" className="pg" onClick={() => open({ page: b.pages[0] })}>
+                  {pages(b.pages)}
+                </button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+const FIRST_STANDARDS = 8
+
+/** The standards, frameworks and certifications the report names, most mentioned first. */
+function Standards({ standards, open, go }: { standards: Standard[]; open: Open; go: Go }) {
+  if (standards.length === 0) return null
+  const shown = [...standards].sort((a, b) => b.mentions - a.mentions).slice(0, FIRST_STANDARDS)
+  return (
+    <section aria-label="Standards" className="sectionhead" style={{ alignItems: 'baseline' }}>
+      <h2 className="label">Standards named</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, flex: 1 }}>
+        {shown.map((e) => (
+          <button key={e.id} type="button" className="chip" title={e.context} onClick={() => open({ page: e.pages[0] })}>
+            {e.name}
+          </button>
+        ))}
+        {standards.length > FIRST_STANDARDS && (
+          <button type="button" className="linkbtn" onClick={() => go('entities')}>
+            {standards.length - FIRST_STANDARDS} more in Entities →
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+const STATUS_ORDER: Target['status'][] = ['achieved', 'on_track', 'new', 'not_met', 'not_stated']
+const STATUS_NAME: Record<Target['status'], string> = {
+  achieved: 'achieved', on_track: 'on track', new: 'new', not_met: 'not met', not_stated: 'status not stated',
+}
+
+function StatusCounts({ targets }: { targets: Target[] }) {
+  const counts = STATUS_ORDER.map((st) => [st, targets.filter((t) => t.status === st).length] as const).filter(
+    ([, n]) => n > 0,
+  )
+  return (
+    <span style={{ fontSize: 14 }}>
+      <b style={{ fontWeight: 600 }}>{targets.length}</b> targets
+      {counts.map(([st, n]) => (
+        <span key={st}>
+          {' · '}
+          <span className={`status ${st}`}>
+            {n} {STATUS_NAME[st]}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function TargetsLine({ targets, go }: { targets: Target[]; go: Go }) {
+  return (
+    <section aria-label="Targets" className="sectionhead">
+      <h2 className="label">Targets</h2>
+      <StatusCounts targets={targets} />
+      <button type="button" className="linkbtn" onClick={() => go('targets')}>
+        See all targets →
+      </button>
+    </section>
+  )
+}
+
 function BulletList({ items, open }: { items: Bullet[]; open: Open }) {
   return (
     <ul>
@@ -221,62 +275,35 @@ function BulletList({ items, open }: { items: Bullet[]; open: Open }) {
   )
 }
 
-function SummaryTab({ report: r, open }: { report: ReportDetail; open: Open }) {
+function TopicsTab({ report: r, open }: { report: ReportDetail; open: Open }) {
   const s = r.summary
+  if (!s) return <p className="muted">No summary for this report yet: run the pipeline.</p>
   return (
-    <>
-      <div className="split">
-        <section className="main" aria-label="Summary">
-          {!s && <p className="muted">No summary for this report yet: run the pipeline.</p>}
-          {s?.topics.map((t) => (
-            <div className="topic" key={t.topic}>
-              <h2>{t.title}</h2>
-              {t.state.length > 0 && (
-                <>
-                  <h3 className="label">Current state</h3>
-                  <BulletList items={t.state} open={open} />
-                </>
-              )}
-              {t.targets.length > 0 && (
-                <>
-                  <h3 className="label" style={{ marginTop: 6 }}>
-                    Targets
-                  </h3>
-                  <BulletList items={t.targets} open={open} />
-                </>
-              )}
-            </div>
-          ))}
-          {s && (
-            <p style={{ fontSize: 12 }} className="muted">
-              Bullets written by a language model from the cited pages; every number was checked against them. Not
-              checked by hand.
-            </p>
+    <section aria-label="Topics" className="readable">
+      {s.topics.map((t) => (
+        <div className="topic" key={t.topic}>
+          <h2>{t.title}</h2>
+          {t.state.length > 0 && (
+            <>
+              <h3 className="label">Current state</h3>
+              <BulletList items={t.state} open={open} />
+            </>
           )}
-        </section>
-        <aside className="rail">
-          {r.standards.length > 0 && (
-            <section aria-label="Standards named in the report" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <h2 style={{ fontSize: 17, fontWeight: 600 }}>Standards and frameworks</h2>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {r.standards.slice(0, 16).map((e) => (
-                  <button
-                    key={e.id}
-                    type="button"
-                    className="chip"
-                    title={e.context}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => open({ page: e.pages[0] })}
-                  >
-                    {e.name} <span className="num muted">{e.mentions}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
+          {t.targets.length > 0 && (
+            <>
+              <h3 className="label" style={{ marginTop: 6 }}>
+                Targets
+              </h3>
+              <BulletList items={t.targets} open={open} />
+            </>
           )}
-        </aside>
-      </div>
-    </>
+        </div>
+      ))}
+      <p style={{ fontSize: 12 }} className="muted">
+        Bullets written by a language model from the cited pages; every number was checked against them. Not checked
+        by hand.
+      </p>
+    </section>
   )
 }
 
@@ -320,88 +347,132 @@ function KpisTab({ docId, open }: { docId: string; open: Open }) {
 
 function EntitiesTab({ docId, open }: { docId: string; open: Open }) {
   const entities = useApi(() => api.entities(docId), `entities-${docId}`)
+  const [filter, setFilter] = useState('')
   if (entities.state === 'loading') return <p className="loading">Loading entities…</p>
   if (entities.state === 'error') return <p className="error">{entities.message}</p>
   const groupOf = (e: Entity) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(e.label)) ?? 'Other'
+  const words = filter.trim().toLowerCase()
+  const matches = (e: Entity) =>
+    !words || [e.name, ...e.aliases, e.context].some((text) => text.toLowerCase().includes(words))
+  const groups = Object.keys(GROUPS)
+    .map((group) => ({
+      group,
+      list: entities.data
+        .filter((e) => groupOf(e) === group && matches(e))
+        .sort((a, b) => b.n_mentions - a.n_mentions),
+    }))
+    .filter(({ list }) => list.length > 0)
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {Object.keys(GROUPS).map((group) => {
-        const list = entities.data.filter((e) => groupOf(e) === group).sort((a, b) => b.n_mentions - a.n_mentions)
-        if (list.length === 0) return null
-        return (
-          <section key={group} aria-label={group}>
-            <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>
-              {group} <span className="num muted" style={{ fontSize: 13 }}>{list.length}</span>
-            </h2>
-            <div className="scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: '30%' }}>Name</th>
-                    <th scope="col" style={{ width: '42%' }}>What the report says about it</th>
-                    <th scope="col" style={{ width: '18%' }}>Pages</th>
-                    <th scope="col" style={{ width: '10%' }} className="right">Mentions</th>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="sectionhead">
+        <label className="sr-only" htmlFor="entity-filter">
+          Filter entities
+        </label>
+        <input
+          id="entity-filter"
+          className="select"
+          style={{ width: 280 }}
+          placeholder="Filter by name or what is said"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        <nav aria-label="Entity groups" className="groupnav">
+          {groups.map(({ group, list }) => (
+            <a key={group} href={`#${anchor(group)}`}>
+              {group} <span className="num">{list.length}</span>
+            </a>
+          ))}
+        </nav>
+      </div>
+      {groups.length === 0 && <p className="muted">No entity matches “{filter}”.</p>}
+      {groups.map(({ group, list }) => (
+        <section key={group} id={anchor(group)} aria-label={group}>
+          <h2 style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>
+            {group} <span className="num muted" style={{ fontSize: 13 }}>{list.length}</span>
+          </h2>
+          <div className="scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col" style={{ width: '30%' }}>Name</th>
+                  <th scope="col" style={{ width: '42%' }}>What the report says about it</th>
+                  <th scope="col" style={{ width: '18%' }}>Pages</th>
+                  <th scope="col" style={{ width: '10%' }} className="right">Mentions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((e) => (
+                  <tr key={e.id} className="clickable" onClick={() => open({ page: e.pages[0] })}>
+                    <th scope="row" style={{ fontWeight: 500 }}>
+                      {e.name}
+                      {e.aliases.length > 0 && <span className="muted"> ({e.aliases.join(', ')})</span>}
+                    </th>
+                    <td>{e.context}</td>
+                    <td className="num">{e.pages.join(', ')}</td>
+                    <td className="num right">{e.n_mentions}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {list.map((e) => (
-                    <tr key={e.id} className="clickable" onClick={() => open({ page: e.pages[0] })}>
-                      <th scope="row" style={{ fontWeight: 500 }}>
-                        {e.name}
-                        {e.aliases.length > 0 && <span className="muted"> ({e.aliases.join(', ')})</span>}
-                      </th>
-                      <td>{e.context}</td>
-                      <td className="num">{e.pages.join(', ')}</td>
-                      <td className="num right">{e.n_mentions}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )
-      })}
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
       <p style={{ fontSize: 12 }} className="muted">
-        Found by a language model; the context is written by it from the page and not checked by hand.
+        Found by a language model; the context is written by it from the page and not checked by hand. Select a row to
+        see its page.
       </p>
     </div>
   )
 }
 
-function TargetsTable({ targets, open }: { targets: Target[]; open: Open }) {
+function anchor(group: string): string {
+  return `group-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`
+}
+
+function TargetsTab({ targets, open }: { targets: Target[]; open: Open }) {
+  if (targets.length === 0) return <p className="muted">The summary lists no targets for this report.</p>
   return (
-  <div className="scroll">
-    <table className="table" style={{ fontSize: 12 }}>
-      <thead>
-        <tr>
-          <th scope="col" style={{ width: '44%' }}>Goal</th>
-          <th scope="col" style={{ width: '12%' }} className="right">Level</th>
-          <th scope="col" style={{ width: '12%' }}>By</th>
-          <th scope="col" style={{ width: '20%' }}>Status</th>
-          <th scope="col" style={{ width: '12%' }} className="right">Page</th>
-        </tr>
-      </thead>
-      <tbody>
-        {targets.map((t) => (
-          <tr key={t.goal}>
-            <th scope="row" style={{ fontWeight: 400 }} title={t.progress}>
-              {t.goal}
-              {t.base_year && <span className="muted"> (base {t.base_year})</span>}
-            </th>
-            <td className="num right">{t.target_value || '—'}</td>
-            <td className="num">{t.target_year || '—'}</td>
-            <td>
-              <span className={`status ${t.status}`}>{t.status.replace('_', ' ')}</span>
-            </td>
-            <td className="right">
-              <button type="button" className="pg" onClick={() => open({ page: t.pages[0] })}>
-                {t.pages.join(', ')}
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+    <section aria-label="Targets" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <StatusCounts targets={targets} />
+      <div className="scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col" style={{ width: '36%' }}>Goal</th>
+              <th scope="col" style={{ width: '9%' }} className="right">Level</th>
+              <th scope="col" style={{ width: '8%' }}>By</th>
+              <th scope="col" style={{ width: '13%' }}>Status</th>
+              <th scope="col" style={{ width: '26%' }}>Progress, as reported</th>
+              <th scope="col" style={{ width: '8%' }} className="right">Page</th>
+            </tr>
+          </thead>
+          <tbody>
+            {targets.map((t) => (
+              <tr key={t.goal}>
+                <th scope="row" style={{ fontWeight: 400 }}>
+                  {t.goal}
+                  {t.base_year && <span className="muted"> (base {t.base_year})</span>}
+                </th>
+                <td className="num right">{t.target_value || '—'}</td>
+                <td className="num">{t.target_year || '—'}</td>
+                <td>
+                  <span className={`status ${t.status}`}>{STATUS_NAME[t.status]}</span>
+                </td>
+                <td>{t.progress || <span className="muted">—</span>}</td>
+                <td className="right">
+                  <button type="button" className="pg" onClick={() => open({ page: t.pages[0] })}>
+                    {t.pages.join(', ')}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 12 }} className="muted">
+        Targets and their status as the report states them, collected by a language model from the cited pages; not
+        checked by hand.
+      </p>
+    </section>
   )
 }

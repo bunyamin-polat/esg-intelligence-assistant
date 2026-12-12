@@ -302,3 +302,26 @@ h1, h2, h3, p { margin: 0; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend .swatch { width: 10px; height: 10px; }
 .legend .off { color: var(--muted-2); font-size: 12px; }
+
+/* A report: tabs on the left, a conversation with the report on the right */
+.reportpage { display: grid; grid-template-columns: minmax(0, 1fr); }
+.reportpage.withpanel { grid-template-columns: minmax(0, 1fr) 380px; }
+.reportask {
+  position: sticky; top: 52px; height: calc(100vh - 52px); overflow-y: auto; display: flex; flex-direction: column;
+  gap: 4px; padding: 20px 18px 0; border-left: 1px solid var(--rule); background: var(--paper);
+}
+.reportask .question { font-size: 14px; }
+.reportask .reply { font-size: 15px; }
+.reportask .srccards { grid-template-columns: 1fr; }
+.threadend { scroll-margin-bottom: 96px; }
+.tabs .count { font-size: 12px; color: var(--muted); }
+.sectionhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.readable { max-width: 860px; display: flex; flex-direction: column; gap: 16px; }
+.groupnav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.groupnav .num { color: var(--muted); font-size: 12px; }
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--accent); }
+@media (max-width: 1100px) {
+  .reportpage.withpanel { grid-template-columns: minmax(0, 1fr); }
+  .reportask { position: static; height: auto; border-left: 0; border-top: 1px solid var(--rule); padding-bottom: 24px; }
+}
