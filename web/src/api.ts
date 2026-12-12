@@ -108,6 +108,31 @@ export interface Metric {
   topic: string
   role: string
   unit: string
+  docs_with_values?: string[]
+}
+
+export interface Citation {
+  n: number
+  id: string
+  kind: 'fact' | 'passage'
+  doc_id: string
+  pages: number[]
+  text: string
+  boxes: { page: number; bbox: number[] }[]
+}
+
+export interface Answer {
+  answer: string
+  found: boolean
+  value: number | null
+  unit: string | null
+  system: 'graph' | 'chain'
+  route: { intent: string; metrics: string[]; companies: string[]; years: number[] } | null
+  verified: boolean
+  unverified: string[]
+  seconds: number
+  valid: boolean
+  citations: Citation[]
 }
 
 export interface SeriesValue {
@@ -155,7 +180,24 @@ export const api = {
   report: (docId: string) => get<ReportDetail>(`/api/reports/${docId}`),
   kpis: (docId: string) => get<Observation[]>(`/api/reports/${docId}/kpis`),
   entities: (docId: string) => get<Entity[]>(`/api/reports/${docId}/entities`),
-  metrics: () => get<Metric[]>('/api/metrics'),
+  metrics: (docIds: string[] = []) => {
+    const query = new URLSearchParams()
+    docIds.forEach((d) => query.append('docs', d))
+    return get<Metric[]>(`/api/metrics${docIds.length ? `?${query}` : ''}`)
+  },
+  ask: async (question: string, docIds: string[]): Promise<Answer> => {
+    const response = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, doc_ids: docIds }),
+    })
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}))
+      const message = typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`
+      throw new Error(message)
+    }
+    return response.json() as Promise<Answer>
+  },
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))
