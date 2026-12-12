@@ -18,8 +18,8 @@ const STYLE: Record<string, { color: string; dash: string }> = {
   nvidia: { color: '#1b6b4a', dash: '' },
   amazon: { color: '#2b4c6f', dash: '8 5' },
   amd: { color: '#b42318', dash: '' },
-  intel: { color: '#6b4fa0', dash: '2 4' },
-  cisco: { color: '#b7791f', dash: '12 4 2 4' },
+  micron: { color: '#6b4fa0', dash: '2 4' },
+  equinix: { color: '#b7791f', dash: '12 4 2 4' },
   alphabet: { color: '#4a5568', dash: '' },
 }
 
