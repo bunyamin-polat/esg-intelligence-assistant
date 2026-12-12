@@ -127,3 +127,32 @@ def test_no_context_call_without_the_option(monkeypatch) -> None:
     )
     ex.LLMExtractor(unit="page", context=False).extract("nvidia_fy2025_sr", [element(TEXT)])
     assert calls == ["Extraction"]
+
+
+def test_pages_read_in_parallel_give_the_same_entities_in_reading_order(monkeypatch) -> None:
+    pages = [
+        element(TEXT, 1) | {"page": 1},
+        element("We report to CDP and RE100.", 2) | {"page": 2},
+    ]
+
+    def ask(prompt, output, config):
+        if output.__name__ == "Extraction":
+            names = (
+                [("Responsible Business Alliance", "organization")]
+                if "We report to CDP" not in prompt
+                else [("CDP", "organization"), ("RE100", "organization")]
+            )
+            return output(entities=[{"text": n, "label": label} for n, label in names])
+        listed = [line[2:].rsplit(" (", 1)[0] for line in prompt.splitlines()
+                  if line.startswith("- ") and line.endswith(")")]  # fmt: skip
+        return output(entities=[{"text": n, "context": f"named on its page: {n}"} for n in listed])
+
+    monkeypatch.setattr("esg.extraction.llm.ask", ask)
+
+    def run(workers: str) -> tuple:
+        monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", workers)
+        result = ex.LLMExtractor(unit="page", context=True).extract("nvidia_fy2025_sr", pages)
+        return [(m.text, m.label) for m in result.mentions], result.contexts
+
+    assert run("1") == run("2")
+    assert [name for name, _ in run("2")[0]] == ["Responsible Business Alliance", "CDP", "RE100"]

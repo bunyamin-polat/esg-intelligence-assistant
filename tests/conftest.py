@@ -7,6 +7,13 @@ from fpdf import FPDF
 MakePdf = Callable[..., Path]
 
 
+@pytest.fixture(autouse=True)
+def calls_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Model calls run one at a time in every test, whatever params.yaml says, so a stub sees
+    them in order; tests of parallel calls set ESG_LLM_PARALLEL_CALLS themselves."""
+    monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", "1")
+
+
 @pytest.fixture
 def make_pdf(tmp_path: Path) -> MakePdf:
     """Factory writing a small text PDF: make_pdf("name.pdf", ["page 1 text", ...])."""

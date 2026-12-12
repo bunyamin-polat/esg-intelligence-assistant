@@ -6,3 +6,13 @@ active_docs:
   - nvidia_fy2025_sr
   - alphabet_fy2025_er
   - amazon_fy2025_sr
+
+# How the build stages call the model: calls at once and seconds an attempt may wait before it is
+# tried again. Speed only: changing these rebuilds no report. E20 (pilot): 4 at once keeps the KPI
+# and entity results and runs them 2-5x faster; the summary missed the agreement rule by 0.009, so
+# it stays 1 at once. Timeouts: well above the slowest call seen (KPI 6 s, entities 44 s,
+# summary 20 s) and below the 300 s a stuck call used to wait (T105).
+llm_calls:
+  kpi: {parallel: 4, timeout_s: 120}
+  entities: {parallel: 4, timeout_s: 180}
+  summarize: {parallel: 1, timeout_s: 180}

@@ -275,7 +275,7 @@ def run_config(settings: dict[str, Any], whole: bool = False) -> dict[str, Any]:
         "reasoning": False,
         "num_ctx": model["whole_num_ctx"] if whole else model["num_ctx"],
         "num_predict": model["num_predict"],
-    }
+    } | llm.with_call_settings({}, "summarize")
 
 
 def summarize(
@@ -360,9 +360,14 @@ def summarize_map_reduce(
     fills = common_fills(doc_id, settings)
     notes: list[dict] = []
     targets: list[dict] = []
-    for batch in batches(pages, settings["batch_words"]):
+    groups = list(batches(pages, settings["batch_words"]))
+
+    def read(batch: list[int]) -> Any:
         prompt = fill(settings["prompts"]["map"], **fills, pages=render(pages, batch))
-        answer = ask(prompt, map_model(keys), run_config(settings))
+        return ask(prompt, map_model(keys), run_config(settings))
+
+    workers = llm.parallel_calls("summarize")
+    for batch, answer in zip(groups, llm.in_parallel(read, groups, workers), strict=True):
         stats["calls"] += 1
         if answer is None:
             stats["invalid_output"] += 1
@@ -379,13 +384,21 @@ def summarize_map_reduce(
                 targets.append(checked)
     stats["notes"] = len(notes)
     targets = merge_targets(targets)
-    topics = []
+    chosen = []
     for key in keys:
         on_topic = [n for n in notes if n["topic"] == key]
         goals = [t for t in targets if t["topic"] == key]
-        if not on_topic and not goals:
-            continue
-        s = reduce_topic(doc_id, key, on_topic, goals, pages, settings, ask, stats)
+        if on_topic or goals:
+            chosen.append((key, on_topic, goals))
+
+    def write(topic: tuple[str, list[dict], list[dict]]) -> tuple[dict | None, Counter]:
+        own: Counter = Counter()  # each topic counts apart; joined below, in topic order
+        key, on_topic, goals = topic
+        return reduce_topic(doc_id, key, on_topic, goals, pages, settings, ask, own), own
+
+    topics = []
+    for s, own in llm.in_parallel(write, chosen, workers):
+        stats.update(own)
         if s and has_bullets(s):
             topics.append(s)
     return topics, targets
