@@ -6,8 +6,8 @@ export type Loaded<T> =
   | { state: 'ready'; data: T }
 
 /** The result of an API call, loaded again when `key` changes. Until the call for the current
- * key returns, the result is loading. */
-export function useApi<T>(call: () => Promise<T>, key: string): Loaded<T> {
+ * key returns, the result is loading, or with `keep` the last result that was ready. */
+export function useApi<T>(call: () => Promise<T>, key: string, keep = false): Loaded<T> {
   const [result, setResult] = useState<{ key: string; value: Loaded<T> } | null>(null)
   useEffect(() => {
     let live = true
@@ -18,5 +18,6 @@ export function useApi<T>(call: () => Promise<T>, key: string): Loaded<T> {
       live = false
     }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- the key names the call
-  return result && result.key === key ? result.value : { state: 'loading' }
+  if (result && (result.key === key || (keep && result.value.state === 'ready'))) return result.value
+  return { state: 'loading' }
 }

@@ -1,14 +1,16 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { ScopeContext, type Scope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
 /** Loads the catalogue and keeps which reports are ticked; at least one stays in scope. */
 export function ScopeProvider({ children }: { children: ReactNode }) {
-  const loaded = useApi(api.reports, 'reports')
+  const [version, setVersion] = useState(0)
+  const loaded = useApi(api.reports, `reports-${version}`, true)
   const reports = useMemo(() => (loaded.state === 'ready' ? loaded.data : []), [loaded])
   const ready = useMemo(() => reports.filter((r) => r.indexed).map((r) => r.doc_id), [reports])
   const [picked, setPicked] = useState<string[] | null>(null)
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
   const docIds = picked ?? ready
   const toggle = (docId: string) => {
     if (!ready.includes(docId)) return
@@ -21,6 +23,7 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
     reports,
     docIds,
     toggle,
+    reload,
   }
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
 }

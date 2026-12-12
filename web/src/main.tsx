@@ -13,6 +13,7 @@ import { ComparePage } from './pages/ComparePage'
 import { AskPage } from './pages/AskPage'
 import { ReportPage } from './pages/ReportPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { UploadPage } from './pages/UploadPage'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="reports/:docId" element={<ReportPage />} />
           <Route path="compare" element={<ComparePage />} />
           <Route path="ask" element={<AskPage />} />
+          <Route path="upload" element={<UploadPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

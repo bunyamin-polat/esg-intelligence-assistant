@@ -6,6 +6,7 @@ export type Coverage = 'E' | 'S' | 'G'
 export interface ReportListItem {
   doc_id: string
   company: string
+  source: string // official, or upload for a report uploaded through the app
   company_name: string
   report_title: string
   fiscal_year: number
@@ -166,14 +167,50 @@ export interface Comparison {
   series: Series[]
 }
 
-async function get<T>(url: string): Promise<T> {
-  const response = await fetch(url)
+export interface UploadDetails {
+  company_name: string
+  fiscal_year: number
+  period_start: string
+  period_end: string
+  report_title: string
+  report_type: 'environmental' | 'sustainability' | 'corporate_responsibility'
+  coverage: Coverage[]
+}
+
+export interface Inspection {
+  upload_id: string
+  pages: number
+  duplicate: ReportListItem | null
+  company: string | null
+  notes: string[]
+  guess: UploadDetails
+}
+
+export interface Job {
+  doc_id: string
+  state: 'running' | 'done' | 'failed'
+  error: string
+  seconds: number
+  stages: { name: string; state: 'pending' | 'running' | 'done' | 'failed'; seconds: number | null }[]
+}
+
+async function send<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}))
-    throw new Error(detail.detail ?? `${response.status} ${response.statusText}`)
+    const message = typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`
+    throw new Error(message)
   }
   return response.json() as Promise<T>
 }
+
+const get = <T,>(url: string) => send<T>(url)
+const post = <T,>(url: string, body?: unknown) =>
+  send<T>(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
 
 export const api = {
   reports: () => get<ReportListItem[]>('/api/reports'),
@@ -185,19 +222,12 @@ export const api = {
     docIds.forEach((d) => query.append('docs', d))
     return get<Metric[]>(`/api/metrics${docIds.length ? `?${query}` : ''}`)
   },
-  ask: async (question: string, docIds: string[]): Promise<Answer> => {
-    const response = await fetch('/api/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, doc_ids: docIds }),
-    })
-    if (!response.ok) {
-      const detail = await response.json().catch(() => ({}))
-      const message = typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`
-      throw new Error(message)
-    }
-    return response.json() as Promise<Answer>
-  },
+  ask: (question: string, docIds: string[]) => post<Answer>('/api/ask', { question, doc_ids: docIds }),
+  upload: (file: Blob) =>
+    send<Inspection>('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
+  addUpload: (uploadId: string, details: UploadDetails) => post<Job>(`/api/uploads/${uploadId}`, details),
+  process: (docId: string) => post<Job>(`/api/reports/${docId}/process`),
+  job: (docId: string) => get<Job>(`/api/jobs/${docId}`),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))

@@ -8,6 +8,7 @@ export interface Scope {
   reports: ReportListItem[] // every report in the catalogue
   docIds: string[] // the ticked ones; by default every indexed report
   toggle: (docId: string) => void
+  reload: () => void // after a report was added or built
 }
 
 export const ScopeContext = createContext<Scope | null>(null)
