@@ -61,7 +61,12 @@ def test_read_rows_requires_every_column(tmp_path: Path) -> None:
 
 def test_project_manifest_is_valid() -> None:
     reports = load_manifest()
-    assert len({r.doc_id for r in reports}) == len(reports) == 25
+    assert len({r.doc_id for r in reports}) == len(reports) == 26
+    core = [r for r in reports if r.company != "alphabet"]  # Alphabet FY2025 stays as an extra
+    assert {r.company for r in core} == {"nvidia", "amazon", "amd", "intel", "cisco"}
+    assert {(r.company, r.coverage_fiscal_year) for r in core} == {
+        (c, y) for c in ("nvidia", "amazon", "amd", "intel", "cisco") for y in range(2021, 2026)
+    }
     assert set(COLUMNS) == set(read_rows()[0])
 
 
