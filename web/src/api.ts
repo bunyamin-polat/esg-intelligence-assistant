@@ -102,6 +102,45 @@ export interface Entity {
   n_mentions: number
 }
 
+export interface Metric {
+  key: string
+  name: string
+  topic: string
+  role: string
+  unit: string
+}
+
+export interface SeriesValue {
+  year: number
+  value: number
+  unit: string | null
+  value_std: number | null
+  unit_std: string
+  page: number
+  element_id: string
+  bbox: number[] | null
+  flags: string[]
+  written: string
+}
+
+export interface Series {
+  doc_id: string
+  company: string
+  company_name: string
+  fiscal_year: number
+  period_start: string
+  period_end: string
+  calendar_year: boolean
+  values: SeriesValue[]
+}
+
+export interface Comparison {
+  metric: string
+  name: string
+  unit: string
+  series: Series[]
+}
+
 async function get<T>(url: string): Promise<T> {
   const response = await fetch(url)
   if (!response.ok) {
@@ -116,6 +155,12 @@ export const api = {
   report: (docId: string) => get<ReportDetail>(`/api/reports/${docId}`),
   kpis: (docId: string) => get<Observation[]>(`/api/reports/${docId}/kpis`),
   entities: (docId: string) => get<Entity[]>(`/api/reports/${docId}/entities`),
+  metrics: () => get<Metric[]>('/api/metrics'),
+  compare: (metric: string, docIds: string[]) => {
+    const query = new URLSearchParams({ metric })
+    docIds.forEach((d) => query.append('docs', d))
+    return get<Comparison>(`/api/compare?${query}`)
+  },
 }
 
 /** The URL of a page image, with the given boxes framed. */

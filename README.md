@@ -114,7 +114,13 @@ A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), b
   - every KPI and entity.
 
   Every page number opens the PDF page beside the text, the cell or passage framed.
-- **Compare and Ask:** in the next steps.
+- **Compare:** a KPI of several companies on one chart, by year.
+  - **Two views:** the values on a log scale, so companies a thousand times apart fit together; or each company's change since the first year they all report.
+  - **Table:** the last three years with the latest change.
+  - **Notes:** each company's period.
+
+  Selecting a point or a value opens its cell on the page.
+- **Ask:** in the next step.
 
 ```bash
 make api           # backend on http://localhost:8000 (endpoints at /api/docs)
