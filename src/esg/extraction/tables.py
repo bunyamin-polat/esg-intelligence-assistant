@@ -1,11 +1,15 @@
 """Read a clean table the way the KPI mappers need it.
 
 A `Grid` holds the cells by their original row and column (a spanning cell fills every slot it
-covers). `layout()` finds the header row whose cells are years ("FY25", "FY2025", "2025") and
-an optional "Unit" column. `find_unit()` looks for the unit of a row where reports put it: a
-Unit column (Alphabet), parentheses in the row label ("Renewable electricity percentage (%)")
-or in a group row above ("GHG Emissions (MT CO2e)", NVIDIA). Only units the metric's dimension
-knows are accepted, so a word in parentheses is never taken for a unit.
+covers). `layout()` finds the header row whose cells are years ("FY25", "FY2025", "2025", and
+"CY22" for a calendar year) and an optional "Unit" column. A prefixed year may carry a footnote
+mark, glued or apart ("FY244" is FY24 with note 4, "FY25 4,5", "FY25⁵"); a bare year may not, so a
+value cell such as "2025 1" is never taken for a header.
+
+`find_unit()` looks for the unit of a row where reports put it: a Unit column (Alphabet),
+parentheses in the row label ("Renewable electricity percentage (%)") or in a group row above
+("GHG Emissions (MT CO2e)", NVIDIA). Only units the metric's dimension knows are accepted, so a
+word in parentheses is never taken for a unit.
 """
 
 from __future__ import annotations
@@ -17,16 +21,19 @@ from typing import Any
 from esg.extraction.schema import Dimension, label_key, unit_key
 from esg.extraction.values import parse_value
 
-FISCAL_YEAR = re.compile(r"(?:FY\s?)?(20\d{2})|FY\s?(\d{2})", re.IGNORECASE)
+FOOTNOTE = r"(?:\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\d⁰¹²³⁴⁵⁶⁷⁸⁹,]{0,4})?"
+FISCAL_YEAR = re.compile(rf"(20\d{{2}})|[FC]Y\s?'?(20\d{{2}}|\d{{2}}){FOOTNOTE}", re.IGNORECASE)
+UNIT_HEADER = re.compile(r"units?\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹,]*", re.IGNORECASE)
 PARENS = re.compile(r"\(([^()]*)\)")
 
 
 def year_of(text: str) -> int | None:
-    """The fiscal year a header cell names, or None."""
+    """The fiscal (or calendar) year a header cell names, or None."""
     match = FISCAL_YEAR.fullmatch(text.strip())
     if not match:
         return None
-    return int(match[1]) if match[1] else 2000 + int(match[2])
+    year = match[1] or match[2]
+    return int(year) if len(year) == 4 else 2000 + int(year)
 
 
 @dataclass(frozen=True)
@@ -62,20 +69,19 @@ class Layout:
 
 
 def layout(grid: Grid) -> Layout | None:
-    """The first row that names at least two different years, with its year columns."""
+    """The first row that names at least two different years in order (rising or falling, as a
+    time axis does), with its year columns. Years out of order are a sentence the PDF fallback
+    read as a line ("by CY30 from the CY20 baseline"), not a header."""
     for row in grid.rows:
         years: dict[int, int] = {}
         for col in range(grid.n_cols):
             year = year_of(grid.text(row, col))
             if year is not None and year not in years.values():  # a spanning header: once
                 years[col] = year
-        if len(years) >= 2:
+        found = list(years.values())
+        if len(found) >= 2 and found in (sorted(found), sorted(found, reverse=True)):
             unit_col = next(
-                (
-                    c
-                    for c in range(grid.n_cols)
-                    if grid.text(row, c).casefold() in ("unit", "units")
-                ),
+                (c for c in range(grid.n_cols) if UNIT_HEADER.fullmatch(grid.text(row, c).strip())),
                 None,
             )
             return Layout(row, years, unit_col)
