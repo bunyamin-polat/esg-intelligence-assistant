@@ -96,6 +96,8 @@ export function AskBox({
 
 function AnswerCard({ asked, names, open }: { asked: Asked; names: Record<string, string>; open: (c: Citation) => void }) {
   const a = asked.answer
+  const pages = a?.citations.filter((c) => c.doc_id && c.pages.length > 0) ?? []
+  const sums = a?.citations.filter((c) => !c.doc_id) ?? []
   return (
     <article className="answer">
       <h2 className="asked">{asked.question}</h2>
@@ -103,35 +105,34 @@ function AnswerCard({ asked, names, open }: { asked: Asked; names: Record<string
       {a && (
         <>
           <p className="reply">{a.answer || 'No answer: the model’s reply could not be read.'}</p>
+          {pages.length > 0 && (
+            <div className="cites">
+              <span className="label">Sources</span>
+              {pages.map((c, i) => (
+                <button key={c.id} type="button" className="cite" title={c.text} onClick={() => open(c)}>
+                  <span className="n">{i + 1}</span>
+                  {names[c.doc_id] ?? c.doc_id} · p. {c.pages.join(', ')}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="meta">
-            {a.found && a.verified && <span className="ok">✓ Every number found in its sources</span>}
+            {a.found && a.verified && <span className="ok">✓ Every number is in its sources</span>}
             {a.found && !a.verified && (
               <span className="warn">⚠ Not found in the sources: {a.unverified.join(', ') || 'a citation'}</span>
             )}
             {!a.found && <span>The reports do not answer this</span>}
-            <span>{a.system === 'graph' ? 'Values from the KPI tables, computed by code' : 'From the report’s text and tables'}</span>
-            <span>{a.seconds.toFixed(1)} s</span>
           </p>
-          {a.citations.length > 0 && (
-            <ol className="sources">
-              {a.citations.map((c) => (
-                <li key={c.id}>
-                  {c.doc_id ? (
-                    <button type="button" className="source" onClick={() => open(c)}>
-                      <span className="where">
-                        {names[c.doc_id] ?? c.doc_id} · {c.pages.length === 1 ? 'p.' : 'pp.'} {c.pages.join(', ')}
-                      </span>
-                      <span className="what">{c.text}</span>
-                    </button>
-                  ) : (
-                    <span className="source static">
-                      <span className="where">Computed by code</span>
-                      <span className="what">{c.text}</span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
+          {sums.length > 0 && (
+            <details className="calc">
+              <summary>How it was calculated</summary>
+              <p className="muted">Converted, ranked or added by the app from the values in the sources, not by the language model.</p>
+              <ul>
+                {sums.map((c) => (
+                  <li key={c.id}>{c.text.replace(' · computed by code', '')}</li>
+                ))}
+              </ul>
+            </details>
           )}
         </>
       )}

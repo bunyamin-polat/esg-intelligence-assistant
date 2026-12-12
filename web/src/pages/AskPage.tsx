@@ -27,27 +27,17 @@ export function AskPage() {
     setParams({ docs: next.join(',') }, { replace: true })
   }
   return (
-    <main className="page" style={{ maxWidth: 920, paddingTop: 48 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 600 }}>Ask the reports</h1>
-        <p className="muted" style={{ fontSize: 15 }}>
-          Answers come from the reports themselves, each with the page it stands on. Numbers are read from the
-          reports’ tables, not written by the model.
-        </p>
-      </div>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-        <legend className="label" style={{ padding: 0, marginBottom: 6 }}>
-          Reports in scope
-        </legend>
+    <main className="page" style={{ maxWidth: 920, paddingTop: 40 }}>
+      <h1 style={{ fontSize: 28, fontWeight: 600 }}>Ask the reports</h1>
+      <fieldset className="scope">
+        <legend className="sr-only">Reports in scope</legend>
+        <span className="muted">In</span>
         {ready.map((r) => (
-          <label key={r.doc_id} className="toggle">
+          <label key={r.doc_id} className="toggle small">
             <input type="checkbox" checked={docs.includes(r.doc_id)} onChange={() => toggle(r.doc_id)} />
             {label(r)}
           </label>
         ))}
-        <span className="muted" style={{ fontSize: 12, marginLeft: 6 }}>
-          {reports.data.length - ready.length} more in the catalogue, not processed yet
-        </span>
       </fieldset>
       <AskBox
         docIds={docs}

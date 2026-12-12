@@ -31,8 +31,11 @@ describe('AskBox', () => {
     expect(fetch).toHaveBeenCalledWith('/api/ask', expect.objectContaining({ method: 'POST',
       body: JSON.stringify({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'] }) }))
     expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument()
-    expect(screen.getByText('✓ Every number found in its sources')).toBeInTheDocument()
-    expect(screen.getByText('Computed by code')).toBeInTheDocument()
+    expect(screen.getByText('✓ Every number is in its sources')).toBeInTheDocument()
+    expect(screen.getByText('How it was calculated')).toBeInTheDocument()
+    expect(screen.getByText('Ranking by Scope 1 emissions: Amazon > Alphabet > NVIDIA')).not.toBeVisible()
+    await userEvent.click(screen.getByText('How it was calculated'))
+    expect(screen.getByText('Ranking by Scope 1 emissions: Amazon > Alphabet > NVIDIA')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: /Amazon · 2025 · p\. 46/ }))
     expect(screen.getByRole('img', { name: /page 46/ })).toHaveAttribute(
       'src', '/api/reports/amazon_fy2025_sr/pages/46?box=391.3%2C191.8%2C409.5%2C196.9')

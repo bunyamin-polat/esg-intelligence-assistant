@@ -106,9 +106,11 @@ The Entities tab lists the report's entities in groups: standards and certificat
 
 A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), being built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
 
+A sidebar lists what there is to see: Ask, Compare and the processed reports, one click each.
+
 - **Ask (the start page):**
   - a question over the reports in scope, with example questions;
-  - each answer lists its sources, and a source opens its page with the cell or passage framed;
+  - each answer lists its sources as report and page, and a source opens its page with the cell or passage framed. Values the app converted, ranked or added sit under "How it was calculated";
   - the answer says whether every number was found in its sources.
 - **A report:**
   - at a glance, its period, E/S/G coverage and four KPIs of the year with the change;
