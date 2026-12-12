@@ -42,9 +42,12 @@ def company_names() -> dict[str, str]:
 
 
 def coverage(company: str) -> list[str]:
-    """E, S and G as the company's report series covers them (configs/companies.yaml)."""
-    report = load_companies().get(company, {}).get("report", "")
-    return next((v for k, v in COVERAGE.items() if k in report), [])
+    """E, S and G as the company's report series covers them (configs/companies.yaml), or as
+    its upload gave them."""
+    config = load_companies().get(company, {})
+    if config.get("coverage"):
+        return list(config["coverage"])
+    return next((v for k, v in COVERAGE.items() if k in config.get("report", "")), [])
 
 
 def page_counts(registry: Path = paths.REGISTRY) -> dict[str, int]:
