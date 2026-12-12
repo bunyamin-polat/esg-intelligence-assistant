@@ -1,65 +1,134 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
-import { api } from '../api'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import type { ReportListItem } from '../api'
 import { shortName, yearLabel } from '../lib/format'
-import { useApi } from '../lib/useApi'
+import { useScope } from '../lib/scope'
+import { ScopeProvider } from './ScopeProvider'
 
 export function Logo() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <rect x="1" y="9" width="4" height="8" fill="var(--e)" />
-      <rect x="7" y="5" width="4" height="12" fill="var(--s)" />
-      <rect x="13" y="1" width="4" height="16" fill="var(--g)" />
+    <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
+      <rect x="1" y="9" width="4" height="8" fill="#7fd1a0" />
+      <rect x="7" y="5" width="4" height="12" fill="#5ec4b6" />
+      <rect x="13" y="1" width="4" height="16" fill="#b7a6e3" />
     </svg>
   )
 }
 
-/** A fixed sidebar (what there is to see, and the reports) beside the screen in use. */
+/** The report library in a dark sidebar, the screen in use beside it. */
 export function Layout() {
-  const reports = useApi(api.reports, 'reports')
-  const [more, setMore] = useState(false)
-  const all = reports.state === 'ready' ? reports.data : []
-  const processed = all.filter((r) => r.kpis > 0)
-  const waiting = all.filter((r) => r.kpis === 0)
   return (
-    <div className="shell">
-      <aside className="sidebar" aria-label="Navigation">
-        <NavLink to="/" className="brand" end>
-          <Logo />
-          ESG Intelligence Assistant
-        </NavLink>
-        <nav aria-label="Main" className="sidenav">
-          <NavLink to="/" end>
-            Ask
-          </NavLink>
-          <NavLink to="/compare">Compare</NavLink>
-        </nav>
-        <nav aria-label="Reports" className="sidenav reports">
-          <span className="label">Reports</span>
-          {processed.map((r) => (
-            <NavLink key={r.doc_id} to={`/reports/${r.doc_id}`}>
-              <span>{shortName(r)}</span>
-              <span className="num year">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
-            </NavLink>
-          ))}
-          {waiting.length > 0 && (
-            <button type="button" className="linkbtn more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-              {more ? 'Hide' : `${waiting.length} more, not processed yet`}
-            </button>
-          )}
-          {more &&
-            waiting.map((r) => (
-              <span key={r.doc_id} className="waiting">
-                <span>{shortName(r)}</span>
-                <span className="num year">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
-              </span>
-            ))}
-        </nav>
-        <p className="sidenote">Values as reported by the companies, each with its page.</p>
-      </aside>
-      <div className="content">
-        <Outlet />
+    <ScopeProvider>
+      <div className="shell">
+        <Library />
+        <div className="content">
+          <header className="contentbar">
+            <nav aria-label="Main" className="tabsnav">
+              <NavLink to="/" end>
+                Ask
+              </NavLink>
+              <NavLink to="/compare">Compare</NavLink>
+            </nav>
+            <span className="muted" style={{ fontSize: 12 }}>
+              Values as reported by the companies, each with its page
+            </span>
+          </header>
+          <Outlet />
+        </div>
       </div>
-    </div>
+    </ScopeProvider>
+  )
+}
+
+function Library() {
+  const scope = useScope()
+  const [filter, setFilter] = useState('')
+  const [more, setMore] = useState(false)
+  const { pathname } = useLocation()
+  const all = scope.reports
+  const match = (r: ReportListItem) => r.company_name.toLowerCase().includes(filter.trim().toLowerCase())
+  const processed = all.filter((r) => (r.indexed || r.kpis > 0) && match(r))
+  const waiting = all.filter((r) => !r.indexed && r.kpis === 0 && match(r))
+  return (
+    <aside className="library" aria-label="Report library">
+      <Link to="/" className="brand">
+        <Logo />
+        <span>
+          ESG Intelligence
+          <small>Assistant</small>
+        </span>
+      </Link>
+      <div className="upload" aria-disabled="true" title="Uploading a PDF comes in the next update">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
+        </svg>
+        <span>
+          Upload a report
+          <small>PDF · coming next</small>
+        </span>
+      </div>
+      <label className="sr-only" htmlFor="filter">
+        Filter reports
+      </label>
+      <input
+        id="filter"
+        className="filter"
+        placeholder="Filter reports"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      <div className="label libhead">
+        <span>Library</span>
+        <span>{scope.state === 'ready' ? `${scope.docIds.length} in scope` : ''}</span>
+      </div>
+      {scope.state === 'loading' && <p className="libstate">Loading the reports…</p>}
+      {scope.state === 'error' && <p className="libstate">Could not load the reports: {scope.message}</p>}
+      <ul className="cards">
+        {processed.map((r) => {
+          const active = pathname === `/reports/${r.doc_id}`
+          return (
+            <li key={r.doc_id} className={`card${active ? ' active' : ''}`}>
+              <input
+                type="checkbox"
+                aria-label={`Include ${shortName(r)} ${yearLabel(r.fiscal_year, r.calendar_year)} in questions and comparisons`}
+                checked={scope.docIds.includes(r.doc_id)}
+                disabled={!r.indexed}
+                onChange={() => scope.toggle(r.doc_id)}
+              />
+              <Link to={`/reports/${r.doc_id}`} className="cardlink">
+                <span className="cardtitle">
+                  {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
+                </span>
+                <span className="cardmeta">
+                  {r.coverage.map((c) => (
+                    <span key={c} className={`esg ${c}`}>
+                      {c}
+                    </span>
+                  ))}
+                  {r.pages && <span>{r.pages} p.</span>}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      {waiting.length > 0 && (
+        <button type="button" className="morebtn" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? 'Hide' : `${waiting.length} more, not processed yet`}
+        </button>
+      )}
+      {more && (
+        <ul className="cards waiting">
+          {waiting.map((r) => (
+            <li key={r.doc_id} className="card off">
+              <span className="cardtitle">
+                {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="libnote">Tick reports to ask or compare across them. Open one for its summary.</p>
+    </aside>
   )
 }
