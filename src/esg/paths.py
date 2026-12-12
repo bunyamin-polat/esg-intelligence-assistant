@@ -14,6 +14,10 @@ INDEX = DATA / "index"
 DB = DATA / "db" / "esg.db"
 MANIFEST = DATA / "manifest.csv"
 REGISTRY = INTERIM / "registry.csv"
+# Reports uploaded through the app: their catalogue rows and new companies (not versioned).
+UPLOADS = DATA / "uploads"
+UPLOAD_MANIFEST = UPLOADS / "manifest.csv"
+UPLOAD_COMPANIES = UPLOADS / "companies.yaml"
 
 PARAMS = ROOT / "params.yaml"
 COMPANIES = ROOT / "configs" / "companies.yaml"

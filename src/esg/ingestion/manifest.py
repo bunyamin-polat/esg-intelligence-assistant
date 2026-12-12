@@ -11,6 +11,9 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from esg import paths
 
@@ -99,6 +102,25 @@ def parse_report(row: dict[str, str]) -> Report:
 
 def load_manifest(path: Path = paths.MANIFEST) -> list[Report]:
     return [parse_report(row) for row in read_rows(path)]
+
+
+def load_reports(
+    manifest: Path = paths.MANIFEST, uploads: Path = paths.UPLOAD_MANIFEST
+) -> list[Report]:
+    """Every report the app knows: the curated catalogue, then those uploaded through the app."""
+    return load_manifest(manifest) + (load_manifest(uploads) if uploads.is_file() else [])
+
+
+def load_companies(
+    config: Path = paths.COMPANIES, uploads: Path = paths.UPLOAD_COMPANIES
+) -> dict[str, dict[str, Any]]:
+    """The companies of configs/companies.yaml, then those first seen in an upload."""
+    companies = dict(yaml.safe_load(config.read_text(encoding="utf-8"))["companies"])
+    if uploads.is_file():
+        added = yaml.safe_load(uploads.read_text(encoding="utf-8")) or {}
+        for key, company in (added.get("companies") or {}).items():
+            companies.setdefault(key, company)
+    return companies
 
 
 def _int(row: dict[str, str], field: str) -> int:

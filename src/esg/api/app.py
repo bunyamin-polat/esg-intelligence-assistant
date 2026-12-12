@@ -24,14 +24,13 @@ from functools import cache
 from pathlib import Path
 from typing import Annotated, Any
 
-import yaml
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from esg import paths, viewer
 from esg.extraction.schema import load_schema
-from esg.ingestion.manifest import load_manifest
+from esg.ingestion.manifest import load_companies, load_reports
 from esg.storage import queries
 
 COVERAGE = {"environment only": ["E"], "E, S and G": ["E", "S", "G"]}
@@ -39,14 +38,12 @@ MAX_SCALE = 3.0
 
 
 def company_names() -> dict[str, str]:
-    config = yaml.safe_load(paths.COMPANIES.read_text(encoding="utf-8"))["companies"]
-    return {key: c["name"] for key, c in config.items()}
+    return {key: c["name"] for key, c in load_companies().items()}
 
 
 def coverage(company: str) -> list[str]:
     """E, S and G as the company's report series covers them (configs/companies.yaml)."""
-    config = yaml.safe_load(paths.COMPANIES.read_text(encoding="utf-8"))["companies"]
-    report = config.get(company, {}).get("report", "")
+    report = load_companies().get(company, {}).get("report", "")
     return next((v for k, v in COVERAGE.items() if k in report), [])
 
 
@@ -65,7 +62,7 @@ class Settings:
         self.chunk_dir = chunk_dir
 
     def pdf_of(self, doc_id: str) -> Path | None:
-        report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+        report = next((r for r in load_reports() if r.doc_id == doc_id), None)
         return report.pdf_path() if report else None
 
 
@@ -209,10 +206,9 @@ def documents(settings: Settings) -> list[dict[str, Any]]:
     names = company_names()
     pages = page_counts()
     counts = queries.report_counts(settings.db_path) if settings.db_path.exists() else {}
-    calendar = {k for k, c in yaml.safe_load(paths.COMPANIES.read_text(encoding="utf-8"))
-                ["companies"].items() if c.get("fiscal_year_end") == "December 31"}  # fmt: skip
+    calendar = {k for k, c in load_companies().items() if c.get("fiscal_year_end") == "December 31"}
     out = []
-    for r in load_manifest():
+    for r in load_reports():
         n = counts.get(r.doc_id, {})
         out.append({
             "doc_id": r.doc_id, "company": r.company,
