@@ -14,7 +14,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 
 | | Feature | Status |
 | --- | --- | --- |
-| 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Planned |
+| 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Available (web app; about 10–25 s a page to build) |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Planned |
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (three FY2025 reports, evaluated) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
@@ -104,27 +104,28 @@ The Entities tab lists the report's entities in groups: standards and certificat
 
 ## Web app
 
-A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), being built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
+A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
 
-A sidebar lists what there is to see: Ask, Compare and the processed reports, one click each.
+A report library on the left sets what Ask and Compare work on: each processed report is a card with a checkbox, and a card opens the report. The other reports of the catalogue are listed on request, each with "Process".
 
-- **Ask (the start page):**
-  - a question over the reports in scope, with example questions;
-  - each answer lists its sources as report and page, and a source opens its page with the cell or passage framed. Values the app converted, ranked or added sit under "How it was calculated";
-  - the answer says whether every number was found in its sources.
-- **A report:**
-  - at a glance, its period, E/S/G coverage and four KPIs of the year with the change;
-  - four highlights from its summary;
-  - its targets in one line ("6 targets · 3 achieved · 2 new");
-  - a question box for that report.
-
-  Every topic, KPI and entity is one click away under "Show details".
-- **Compare:** a KPI of several companies on one chart, by year.
+- **Ask (the start page):** a conversation with the reports in scope.
+  - Example questions are worded for the companies in scope.
+  - Each answer lists its sources as cards: the report, the page and what it says. A card opens the page with the cell or passage framed. Values the app converted, ranked or added sit under "How it was calculated".
+  - The answer says whether every number was found in its sources, and an answer about a metric links to it on the Compare chart.
+  - With one report in scope, a panel shows the report, its key figures, the standards it names and the yearly values of the metric asked about last.
+- **A report:** tabs beside a conversation with that report.
+  - **Overview:** its period, E/S/G coverage, four KPIs of the year with the change, four highlights from its summary, the standards it names and its targets in one line ("6 targets · 3 achieved · 2 new").
+  - **Topics, KPIs, Entities and Targets** each have a tab; entities can be filtered.
+- **Compare:** a KPI of the companies in scope on one chart, by year.
   - **Two views:** the values on a log scale, or each company's change since the first year they all report.
   - **Metrics list:** each metric says in how many of the reports it has a value.
 
   Selecting a point or a value opens its cell on the page.
-- **Reports:** every report in the catalogue, with what has been processed.
+- **Add a report:** upload a PDF.
+  - The app first checks whether the report is already in the library (same file, or the same text on its first pages).
+  - It suggests the company, year, period and title from the cover; the user confirms them.
+  - The pipeline's own stages then build it in the background, one report at a time, and the screen follows each stage. It takes about 10–25 seconds a page.
+  - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
 
 ```bash
 make api           # backend on http://localhost:8000 (endpoints at /api/docs)

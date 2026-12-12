@@ -1,0 +1,116 @@
+"""Uploading a PDF through the API: inspect, confirm, build in the background; no models run."""
+
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from esg.api import app as api
+
+DETAILS = {
+    "company_name": "Acme AG", "fiscal_year": 2024, "period_start": "2024-01-01",
+    "period_end": "2024-12-31", "report_title": "Acme Sustainability Report 2024",
+    "report_type": "sustainability", "coverage": ["E", "S"],
+}  # fmt: skip
+
+
+class Settings(api.Settings):
+    """Everything under tmp; building a report only records the stages."""
+
+    def __init__(self, tmp: Path) -> None:
+        super().__init__(tmp / "esg.db", tmp / "chunks", tmp / "uploads", tmp / "raw",
+                         tmp / "registry.csv")  # fmt: skip
+        self.built: list[str] = []
+        self.release = threading.Event()
+        self.release.set()
+
+    def stage_names(self) -> list[str]:
+        return ["parse", "build_db"]
+
+    def run_document(self, doc_id: str, on_stage) -> None:
+        self.release.wait(5)
+        for name in self.stage_names():
+            on_stage(name, "running")
+            on_stage(name, "done")
+        self.built.append(doc_id)
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(tmp_path)
+
+
+@pytest.fixture
+def client(settings: Settings) -> TestClient:
+    return TestClient(api.create_app(settings))
+
+
+def finished(client: TestClient, doc_id: str) -> dict:
+    for _ in range(200):
+        job = client.get(f"/api/jobs/{doc_id}").json()
+        if job["state"] != "running":
+            return job
+        time.sleep(0.01)
+    raise AssertionError("the job did not finish")
+
+
+def test_a_new_report_is_inspected_added_and_built(client, settings, make_pdf) -> None:
+    pdf = make_pdf("acme.pdf", ["Acme AG Sustainability Report 2024", "Scope 1"]).read_bytes()
+    seen = client.post("/api/uploads", content=pdf, headers={"Content-Type": "application/pdf"})
+    assert seen.status_code == 200
+    body = seen.json()
+    assert body["duplicate"] is None and body["pages"] == 2
+    assert body["guess"]["fiscal_year"] == 2024 and body["guess"]["company_name"] == ""
+
+    added = client.post(f"/api/uploads/{body['upload_id']}", json=DETAILS)
+    assert added.status_code == 202
+    assert added.json()["doc_id"] == "acme_fy2024_upload"
+    job = finished(client, "acme_fy2024_upload")
+    assert job["state"] == "done"
+    assert [(s["name"], s["state"]) for s in job["stages"]] == [
+        ("parse", "done"),
+        ("build_db", "done"),
+    ]
+    assert settings.built == ["acme_fy2024_upload"]
+
+    reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
+    acme = reports["acme_fy2024_upload"]
+    assert (acme["source"], acme["company_name"], acme["coverage"]) == (
+        "upload",
+        "Acme AG",
+        ["E", "S"],
+    )
+    assert acme["calendar_year"] and acme["pages"] == 2
+    assert client.get("/api/reports/acme_fy2024_upload/pages/1").status_code == 200
+
+    again = client.post("/api/uploads", content=pdf).json()
+    assert again["duplicate"]["doc_id"] == "acme_fy2024_upload"
+    assert not list((settings.uploads / "incoming").glob("*.pdf"))  # nothing left waiting
+
+
+def test_rejects_files_and_details_it_cannot_use(client, make_pdf) -> None:
+    not_pdf = client.post("/api/uploads", content=b"hello")
+    assert (not_pdf.status_code, not_pdf.json()["detail"]) == (422, "not a PDF file")
+    assert client.post("/api/uploads/" + "a" * 64, json=DETAILS).status_code == 404
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    backwards = DETAILS | {"period_start": "2025-01-01"}
+    assert client.post(f"/api/uploads/{upload_id}", json=backwards).status_code == 422
+    assert (
+        client.post(f"/api/uploads/{upload_id}", json=DETAILS | {"coverage": []}).status_code == 422
+    )
+
+
+def test_builds_one_report_at_a_time(client, settings, make_pdf) -> None:
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    settings.release.clear()
+    assert client.post(f"/api/uploads/{upload_id}", json=DETAILS).status_code == 202
+    again = client.post("/api/reports/acme_fy2024_upload/process")
+    assert again.status_code == 409 and "being processed" in again.json()["detail"]
+    settings.release.set()
+    assert finished(client, "acme_fy2024_upload")["state"] == "done"
+    assert client.post("/api/reports/acme_fy2024_upload/process").status_code == 202
+    assert client.get("/api/jobs/nobody_fy2025_sr").status_code == 404

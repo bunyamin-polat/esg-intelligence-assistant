@@ -8,6 +8,7 @@ import { ReportPage } from './ReportPage'
 const REPORT: ReportDetail = {
   doc_id: 'nvidia_fy2025_sr',
   company: 'nvidia',
+  source: 'official',
   company_name: 'NVIDIA',
   report_title: 'FY25 Sustainability Report',
   fiscal_year: 2025,

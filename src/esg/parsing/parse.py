@@ -31,7 +31,7 @@ import yaml
 from docling_core.types.doc import ContentLayer, DoclingDocument, PictureItem
 
 from esg import paths
-from esg.ingestion.manifest import load_manifest
+from esg.ingestion.manifest import load_reports
 
 OUT_DIR = paths.PROCESSED / "docling"
 
@@ -200,9 +200,9 @@ def select_docs(argv: list[str] | None = None, params: Path = paths.PARAMS) -> l
     docs = parser.parse_args(argv).docs
     if not docs:
         return active_docs(params)
-    unknown = sorted(set(docs) - {report.doc_id for report in load_manifest()})
+    unknown = sorted(set(docs) - {report.doc_id for report in load_reports()})
     if unknown:
-        parser.error(f"not in data/manifest.csv: {', '.join(unknown)}")
+        parser.error(f"not in data/manifest.csv or the uploads: {', '.join(unknown)}")
     return docs
 
 
@@ -212,7 +212,7 @@ def registry_sha256(registry: Path = paths.REGISTRY) -> dict[str, str]:
 
 
 def main(argv: list[str] | None = None, out_dir: Path = OUT_DIR) -> int:
-    reports = {report.doc_id: report for report in load_manifest()}
+    reports = {report.doc_id: report for report in load_reports()}
     sha256 = registry_sha256()
     docling_version = version("docling")
     converter = None

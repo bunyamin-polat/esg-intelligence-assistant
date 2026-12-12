@@ -31,7 +31,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-import yaml
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, create_model
 
@@ -104,12 +103,17 @@ def company(doc_id: str) -> str:
 
 
 def label(doc_id: str) -> str:
-    return COMPANY_LABEL.get(company(doc_id), company(doc_id).title())
+    """The company's short name; an uploaded company's as its upload gave it."""
+    from esg.ingestion.manifest import load_companies
+
+    key = company(doc_id)
+    return COMPANY_LABEL.get(key) or load_companies().get(key, {}).get("name", key.title())
 
 
 def calendar_year(doc_id: str) -> bool:
-    companies = yaml.safe_load(paths.COMPANIES.read_text(encoding="utf-8"))["companies"]
-    return companies.get(company(doc_id), {}).get("fiscal_year_end") == "December 31"
+    from esg.ingestion.manifest import load_companies
+
+    return load_companies().get(company(doc_id), {}).get("fiscal_year_end") == "December 31"
 
 
 def year_label(doc_id: str, year: int) -> str:
@@ -117,9 +121,9 @@ def year_label(doc_id: str, year: int) -> str:
 
 
 def coverage_year(doc_id: str) -> int | None:
-    from esg.ingestion.manifest import load_manifest
+    from esg.ingestion.manifest import load_reports
 
-    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     return report.coverage_fiscal_year if report else None
 
 

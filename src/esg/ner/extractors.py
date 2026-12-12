@@ -125,8 +125,9 @@ class DictionaryExtractor:
 def company_name(doc_id: str) -> str:
     """The name a report uses for its company: "Google" for Alphabet's reports, and "the
     reporting company" for a company outside the corpus, such as an upload's."""
-    companies = yaml.safe_load((paths.ROOT / "configs" / "companies.yaml").read_text())
-    company = companies["companies"].get(doc_id.split("_")[0])
+    from esg.ingestion.manifest import load_companies
+
+    company = load_companies().get(doc_id.split("_")[0])
     if company is None:
         return "the reporting company"
     name = company["name"]

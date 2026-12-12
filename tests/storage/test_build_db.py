@@ -4,7 +4,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from esg.extraction.records import Observation
-from esg.ingestion.manifest import load_manifest
+from esg.ingestion.manifest import load_reports
 from esg.storage.build_db import build
 
 
@@ -36,7 +36,7 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
 
     counts = build(db, kpi_dir, tmp_path / "no_entities", tmp_path / "no_summaries")
     assert counts == {
-        "documents": len(load_manifest()),
+        "documents": len(load_reports()),
         "metric_observations": 1,
         "entities": 0,
         "summaries": 0,

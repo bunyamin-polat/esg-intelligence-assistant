@@ -58,15 +58,15 @@ function Library() {
           <small>Assistant</small>
         </span>
       </Link>
-      <div className="upload" aria-disabled="true" title="Uploading a PDF comes in the next update">
+      <Link to="/upload" className="upload">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />
         </svg>
         <span>
           Upload a report
-          <small>PDF · coming next</small>
+          <small>PDF · checked, read and summarized</small>
         </span>
-      </div>
+      </Link>
       <label className="sr-only" htmlFor="filter">
         Filter reports
       </label>
@@ -124,6 +124,13 @@ function Library() {
               <span className="cardtitle">
                 {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
               </span>
+              <Link
+                to={`/upload?process=${r.doc_id}`}
+                className="process"
+                aria-label={`Process ${shortName(r)} ${yearLabel(r.fiscal_year, r.calendar_year)}`}
+              >
+                Process
+              </Link>
             </li>
           ))}
         </ul>

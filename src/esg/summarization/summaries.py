@@ -39,7 +39,7 @@ from pydantic import BaseModel, create_model
 from esg import paths
 from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
-from esg.ingestion.manifest import load_manifest
+from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
@@ -96,7 +96,7 @@ def render(pages: dict[int, str], numbers: Iterable[int]) -> str:
 def report_label(doc_id: str) -> str:
     """The report's title and period for the prompt, such as "FY25 Sustainability Report,
     fiscal year 2025: 2024-01-29 to 2025-01-26"; an upload outside the manifest is "the report"."""
-    for r in load_manifest():
+    for r in load_reports():
         if r.doc_id == doc_id:
             return (
                 f"{r.report_title}, fiscal year {r.coverage_fiscal_year}:"

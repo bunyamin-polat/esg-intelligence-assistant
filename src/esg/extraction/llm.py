@@ -115,9 +115,9 @@ def table_text(grid: Grid) -> str:
 
 def pdf_of(doc_id: str) -> Path | None:
     """The report's PDF from the manifest, if it is on disk."""
-    from esg.ingestion.manifest import load_manifest
+    from esg.ingestion.manifest import load_reports
 
-    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     return report.pdf_path() if report and report.pdf_path().exists() else None
 
 

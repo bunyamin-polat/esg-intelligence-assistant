@@ -55,8 +55,10 @@ h1, h2, h3, p { margin: 0; }
 .brand small { display: block; font-size: 11px; font-weight: 400; color: var(--lib-muted); letter-spacing: 0.02em; }
 .upload {
   display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px dashed var(--lib-rule);
-  border-radius: 6px; color: var(--lib-muted); font-size: 13px; cursor: not-allowed;
+  border-radius: 6px; color: var(--lib-text); font-size: 13px;
 }
+.upload:hover { color: #fff; border-color: #7fd1a0; text-decoration: none; }
+.upload small { color: var(--lib-muted); }
 .upload small { display: block; font-size: 11px; }
 .filter {
   height: 34px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--lib-rule); background: var(--lib-2);
@@ -81,7 +83,8 @@ h1, h2, h3, p { margin: 0; }
 .cardtitle .num { font-weight: 400; font-size: 12px; color: var(--lib-muted); }
 .cardmeta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--lib-muted); }
 .cardmeta .esg { font-size: 10px; padding: 0 5px; }
-.card.off { background: none; border: 1px dashed var(--lib-rule); color: var(--lib-muted); padding: 8px 10px; }
+.card.off { background: none; border: 1px dashed var(--lib-rule); color: var(--lib-muted); padding: 8px 10px; justify-content: space-between; align-items: center; }
+.card .process { font-size: 12px; color: #7fd1a0; }
 .morebtn { border: 0; background: none; color: var(--lib-muted); font-size: 12px; text-align: left; padding: 2px 4px; cursor: pointer; }
 .morebtn:hover { color: #fff; text-decoration: underline; }
 .libstate { font-size: 12px; color: var(--lib-muted); padding: 0 4px; }
@@ -325,3 +328,29 @@ button.chip:hover { border-color: var(--accent); }
   .reportpage.withpanel { grid-template-columns: minmax(0, 1fr); }
   .reportask { position: static; height: auto; border-left: 0; border-top: 1px solid var(--rule); padding-bottom: 24px; }
 }
+
+/* Adding a report */
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 200px;
+  border: 2px dashed var(--rule-strong); border-radius: 8px; background: var(--panel); cursor: pointer; text-align: center;
+  padding: 24px; font-size: 15px;
+}
+.dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-tint); }
+.dropzone span { font-size: 13px; }
+.notice { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--rule-strong); border-radius: 6px; }
+.details { display: flex; flex-direction: column; gap: 14px; max-width: 720px; }
+.details label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.details label .select { max-width: none; font-weight: 400; }
+.details .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.details fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.details legend { font-weight: 500; padding: 0; margin-bottom: 4px; }
+.details label.check { flex-direction: row; align-items: center; gap: 4px; }
+.stages { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.stages li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 80px; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.stages .mark { font-family: var(--mono); color: var(--muted); }
+.stages .num { text-align: right; font-size: 12px; }
+.stages li.pending { color: var(--muted); }
+.stages li.running { font-weight: 600; }
+.stages li.running .mark { color: var(--accent); }
+.stages li.done .mark { color: var(--better); }
+.stages li.failed, .stages li.failed .mark { color: var(--worse); }

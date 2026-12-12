@@ -104,10 +104,10 @@ def passages(
 
 def report_name(doc_id: str) -> str:
     """A report's company and title, such as "Amazon, 2025 Sustainability Report"."""
-    from esg.ingestion.manifest import load_manifest
+    from esg.ingestion.manifest import load_reports
     from esg.ner.extractors import company_name
 
-    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     if report is None:
         return doc_id
     company = "Alphabet" if report.company == "alphabet" else company_name(doc_id)
@@ -116,9 +116,9 @@ def report_name(doc_id: str) -> str:
 
 def report_period(doc_id: str) -> str:
     """The fiscal year a report covers and its dates, such as "FY2025, 2024-01-29 to 2025-01-26"."""
-    from esg.ingestion.manifest import load_manifest
+    from esg.ingestion.manifest import load_reports
 
-    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     if report is None:
         return "period unknown"
     return f"FY{report.coverage_fiscal_year}, {report.period_start} to {report.period_end}"
@@ -126,9 +126,9 @@ def report_period(doc_id: str) -> str:
 
 def report_line(doc_id: str) -> str:
     """The report's title, company and period from the manifest, for the prompt."""
-    from esg.ingestion.manifest import load_manifest
+    from esg.ingestion.manifest import load_reports
 
-    report = next((r for r in load_manifest() if r.doc_id == doc_id), None)
+    report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     if report is None:
         return doc_id
     return (

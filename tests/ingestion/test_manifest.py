@@ -1,8 +1,16 @@
+import csv
 from pathlib import Path
 
 import pytest
 
-from esg.ingestion.manifest import COLUMNS, load_manifest, parse_report, read_rows
+from esg.ingestion.manifest import (
+    COLUMNS,
+    load_companies,
+    load_manifest,
+    load_reports,
+    parse_report,
+    read_rows,
+)
 
 VALID = {
     "doc_id": "nvidia_fy2025_sr",
@@ -55,3 +63,42 @@ def test_project_manifest_is_valid() -> None:
     reports = load_manifest()
     assert len({r.doc_id for r in reports}) == len(reports) == 25
     assert set(COLUMNS) == set(read_rows()[0])
+
+
+def write_manifest(path: Path, rows: list[dict[str, str]]) -> Path:
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def test_reports_are_the_catalogue_then_the_uploads(tmp_path: Path) -> None:
+    catalogue = write_manifest(tmp_path / "manifest.csv", [VALID])
+    upload = VALID | {
+        "doc_id": "acme_fy2024_upload", "company": "acme", "coverage_fiscal_year": "2024",
+        "period_start": "2024-01-01", "period_end": "2024-12-31", "source": "upload",
+        "source_url": "",
+    }  # fmt: skip
+    assert [r.doc_id for r in load_reports(catalogue, tmp_path / "none.csv")] == [
+        "nvidia_fy2025_sr"
+    ]
+    uploads = write_manifest(tmp_path / "uploads.csv", [upload])
+    reports = load_reports(catalogue, uploads)
+    assert [r.doc_id for r in reports] == ["nvidia_fy2025_sr", "acme_fy2024_upload"]
+    assert reports[1].pdf_path(Path("/raw")) == Path("/raw/upload/acme_fy2024_upload.pdf")
+
+
+def test_uploaded_companies_never_replace_the_configured_ones(tmp_path: Path) -> None:
+    config = tmp_path / "companies.yaml"
+    config.write_text("companies:\n  nvidia:\n    name: NVIDIA\n", encoding="utf-8")
+    uploads = tmp_path / "uploads.yaml"
+    uploads.write_text(
+        "companies:\n  nvidia:\n    name: Nvidia Corp\n  acme:\n    name: Acme AG\n",
+        encoding="utf-8",
+    )
+    assert load_companies(config, tmp_path / "none.yaml") == {"nvidia": {"name": "NVIDIA"}}
+    assert load_companies(config, uploads) == {
+        "nvidia": {"name": "NVIDIA"},
+        "acme": {"name": "Acme AG"},
+    }

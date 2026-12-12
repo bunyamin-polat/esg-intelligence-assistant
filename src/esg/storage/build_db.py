@@ -26,7 +26,7 @@ from typing import Any
 
 from esg import paths
 from esg.extraction.schema import load_schema
-from esg.ingestion.manifest import load_manifest
+from esg.ingestion.manifest import load_reports
 
 SCHEMA_SQL = """
 CREATE TABLE documents (
@@ -152,7 +152,7 @@ def build(
 ) -> dict[str, int]:
     """Write a fresh database and return the row count per table."""
     schema = load_schema()
-    reports = load_manifest()
+    reports = load_reports()
     records = read_records(kpi_dir)
     entities = read_records(entities_dir)
     summaries = read_summaries(summaries_dir)
