@@ -5,6 +5,7 @@ import pytest
 
 from esg.ingestion.register import (
     FIELDS,
+    add_to_registry,
     main,
     normalize_text,
     pdf_date,
@@ -59,11 +60,17 @@ def test_main_writes_a_sorted_registry(make_pdf, tmp_path: Path) -> None:
     make_pdf("raw/official/b_fy2025_x.pdf", ["B report"])
     make_pdf("raw/official/a_fy2025_x.pdf", ["A report"])
     out = tmp_path / "interim" / "registry.csv"
-    assert main(raw_dir=tmp_path / "raw" / "official", out=out) == 0
+    make_pdf("raw/upload/c_fy2024_upload.pdf", ["C report"])
+    raw = tmp_path / "raw"
+    assert main(raw_dirs=(raw / "official", raw / "upload"), out=out) == 0
     with out.open() as f:
         rows = list(csv.DictReader(f))
     assert tuple(rows[0]) == FIELDS
-    assert [r["doc_id"] for r in rows] == ["a_fy2025_x", "b_fy2025_x"]
+    assert [(r["doc_id"], r["source"]) for r in rows] == [
+        ("a_fy2025_x", "official"),
+        ("b_fy2025_x", "official"),
+        ("c_fy2024_upload", "upload"),
+    ]
     assert [p.name for p in out.parent.iterdir()] == ["registry.csv"]  # no .part left behind
 
 
@@ -79,3 +86,23 @@ def test_failed_write_keeps_the_previous_registry(tmp_path: Path, monkeypatch) -
         write_registry([{"doc_id": "a_fy2025_x"}], out)
     assert out.read_text(encoding="utf-8") == "previous registry\n"
     assert [p.name for p in tmp_path.iterdir()] == ["registry.csv"]
+
+
+def test_an_upload_adds_its_own_row(make_pdf, tmp_path: Path) -> None:
+    out = tmp_path / "registry.csv"
+    add_to_registry(register_pdf(make_pdf("a_fy2025_x.pdf", ["A report"]), "official"), out)
+    add_to_registry(register_pdf(make_pdf("b_fy2025_upload.pdf", ["B report"]), "upload"), out)
+    add_to_registry(
+        register_pdf(make_pdf("b_fy2025_upload.pdf", ["B report, again"]), "upload"), out
+    )
+    with out.open() as f:
+        rows = list(csv.DictReader(f))
+    assert [r["doc_id"] for r in rows] == ["a_fy2025_x", "b_fy2025_upload"]
+    assert rows[1]["cover_text"] == "B report, again"
+
+
+def test_a_file_that_is_no_pdf_is_named(tmp_path: Path) -> None:
+    path = tmp_path / "notes.pdf"
+    path.write_text("not a pdf", encoding="utf-8")
+    with pytest.raises(ValueError, match="notes.pdf is not a readable PDF"):
+        register_pdf(path, "upload")

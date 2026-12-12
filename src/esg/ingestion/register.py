@@ -1,4 +1,4 @@
-"""Stage `register`: compute facts about every downloaded PDF -> data/interim/registry.csv.
+"""Stage `register`: facts about every downloaded or uploaded PDF -> data/interim/registry.csv.
 
 The registry holds computed facts (hashes, page counts, dates, cover text); the manifest
 holds the human-curated ones. validate.py cross-checks the two.
@@ -67,8 +67,12 @@ def pdf_date(value: object) -> str:
 
 
 def register_pdf(path: Path, source: str) -> dict[str, str | int]:
-    reader = PdfReader(path)
-    first_pages = [_page_text(page) for page in reader.pages[:FINGERPRINT_PAGES]]
+    """Facts about one PDF; a file pypdf cannot read raises ValueError naming the file."""
+    try:
+        reader = PdfReader(path)
+        first_pages = [_page_text(page) for page in reader.pages[:FINGERPRINT_PAGES]]
+    except Exception as e:
+        raise ValueError(f"{path.name} is not a readable PDF ({e})") from e
     metadata = reader.metadata or {}
     return {
         "doc_id": path.stem,
@@ -97,8 +101,30 @@ def write_registry(rows: list[dict[str, str | int]], out: Path) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def main(raw_dir: Path = paths.RAW / "official", out: Path = paths.REGISTRY) -> int:
-    rows = [register_pdf(pdf, source=raw_dir.name) for pdf in sorted(raw_dir.glob("*.pdf"))]
+def read_registry(path: Path = paths.REGISTRY) -> list[dict[str, str]]:
+    if not path.is_file():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def add_to_registry(row: dict[str, str | int], out: Path = paths.REGISTRY) -> None:
+    """Add one PDF's row, replacing an older row of the same report (an upload registers itself)."""
+    rows: list[dict[str, str | int]] = [
+        r for r in read_registry(out) if r["doc_id"] != row["doc_id"]
+    ]
+    write_registry([*rows, row], out)
+
+
+RAW_DIRS = (paths.RAW / "official", paths.RAW / "upload")
+
+
+def main(raw_dirs: tuple[Path, ...] = RAW_DIRS, out: Path = paths.REGISTRY) -> int:
+    rows = [
+        register_pdf(pdf, source=raw_dir.name)
+        for raw_dir in raw_dirs
+        for pdf in sorted(raw_dir.glob("*.pdf"))
+    ]
     write_registry(rows, out)
     print(f"registered {len(rows)} PDFs -> {out}")
     return 0
