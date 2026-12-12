@@ -95,6 +95,8 @@ def main() -> int:
             except DownloadError as e:
                 failed += 1
                 print(f"FAILED    {report.doc_id}: {e}", file=sys.stderr)
+                if "HTTP 403" in str(e):  # the host refuses scripts: a person downloads it
+                    print(f"          download it by hand into {dest}", file=sys.stderr)
             else:
                 downloaded += 1
                 print(f"download  {report.doc_id}")
