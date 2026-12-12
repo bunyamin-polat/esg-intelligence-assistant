@@ -134,6 +134,17 @@ make web           # app on http://localhost:5173
 make check-web     # lint, types, tests and build, as in CI
 ```
 
+### In Docker
+
+One image holds the app: the FastAPI backend serves the built React app and keeps the pipeline's code, so a report uploaded in the container is built there too. Data, model downloads and secrets stay outside the image. Development stays native, because Docker on macOS cannot use the Apple GPU; the image takes CPU-only PyTorch.
+
+```bash
+make docker-build  # Docker must be running
+make docker-run    # app on http://localhost:8000, with ./data mounted, .env passed and models cached in a volume
+```
+
+CI builds the image on every push and checks that the app and the pipeline's stages import in it.
+
 ## Report Inspector
 
 A small Streamlit app to see what the pipeline kept from a report, page by page.
@@ -315,6 +326,7 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── tests/            unit tests
 ├── prompts/          versioned LLM prompts
 ├── params.yaml       pipeline parameters
+├── Dockerfile        the app in one image (API + built web app + pipeline code)
 └── Makefile          entry point for every command
 ```
 

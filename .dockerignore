@@ -1,0 +1,13 @@
+# Only what the image needs goes into the build context (see Dockerfile).
+*
+!pyproject.toml
+!uv.lock
+!params.yaml
+!src
+!configs
+!prompts
+!data/manifest.csv
+!web
+web/node_modules
+web/dist
+**/__pycache__
