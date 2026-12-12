@@ -4,7 +4,7 @@ import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type 
 import { AskBox } from '../components/AskBox'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { examples } from '../lib/examples'
-import { change, day, direction, number, pages, shortName, yearLabel } from '../lib/format'
+import { day, direction, kpiChange, number, pages, shortName, yearLabel } from '../lib/format'
 import { keyKpis } from '../lib/metrics'
 import { useApi } from '../lib/useApi'
 
@@ -132,28 +132,29 @@ function Glance({ kpis, calendar, open }: { kpis: LatestKpi[]; calendar: boolean
     <section aria-label="At a glance" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h2 className="label">At a glance · {year}, from the report’s tables</h2>
       <div className="glance" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
-        {shown.map((k) => (
-          <div key={k.metric}>
-            <span style={{ fontSize: 12 }} className="muted">
-              {k.name}
-            </span>
-            <span className="value">{k.written}</span>
-            <span className="sub">
-              {k.unit} ·{' '}
-              <span style={{ color: `var(--${direction(k.metric, k.change_pct) || 'muted'})` }}>
-                {change(k.change_pct)}
-              </span>{' '}
-              vs year before ·{' '}
-              <button
-                type="button"
-                className="pg"
-                onClick={() => open({ page: k.page, boxes: k.bbox ? [k.bbox] : [] })}
-              >
-                p. {k.page}
-              </button>
-            </span>
-          </div>
-        ))}
+        {shown.map((k) => {
+          const [text, delta] = kpiChange(k)
+          return (
+            <div key={k.metric}>
+              <span style={{ fontSize: 12 }} className="muted">
+                {k.name}
+              </span>
+              <span className="value">{k.written}</span>
+              <span className="sub">
+                {k.unit} ·{' '}
+                <span style={{ color: `var(--${direction(k.metric, delta) || 'muted'})` }}>{text}</span>{' '}
+                vs year before ·{' '}
+                <button
+                  type="button"
+                  className="pg"
+                  onClick={() => open({ page: k.page, boxes: k.bbox ? [k.bbox] : [] })}
+                >
+                  p. {k.page}
+                </button>
+              </span>
+            </div>
+          )
+        })}
       </div>
     </section>
   )

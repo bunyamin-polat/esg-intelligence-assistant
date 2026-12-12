@@ -35,7 +35,8 @@ export interface LatestKpi {
   page: number
   bbox: number[] | null
   previous: number | null
-  change_pct: number | null
+  change_pct: number | null // change in % of the value
+  change_pp: number | null // or, for a share in %, in percentage points
 }
 
 export interface Bullet {

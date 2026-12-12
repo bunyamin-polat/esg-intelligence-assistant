@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { change, day, direction, pages, yearLabel } from './format'
+import { change, changeBetween, day, direction, kpiChange, pages, points, yearLabel } from './format'
 
 describe('format', () => {
   it('labels calendar and fiscal years as the reports do', () => {
@@ -11,6 +11,14 @@ describe('format', () => {
     expect(change(8.876)).toBe('+8.9%')
     expect(change(-100)).toBe('−100.0%')
     expect(change(null)).toBe('—')
+  })
+
+  it('writes the change of a share in percentage points', () => {
+    expect(points(32)).toBe('+32.0 pp')
+    expect(changeBetween(44, 76, '%')).toEqual(['+32.0 pp', 32])
+    expect(changeBetween(12346, 14390, 'tCO2e')[0]).toBe('+16.6%')
+    expect(changeBetween(0, 5, 'tCO2e')).toEqual(['—', null])
+    expect(kpiChange({ change_pct: null, change_pp: -1.2 })).toEqual(['−1.2 pp', -1.2])
   })
 
   it('reads a rise as worse for emissions and better for a renewable share', () => {

@@ -18,6 +18,28 @@ export function change(pct: number | null): string {
   return `${sign}${Math.abs(pct).toFixed(1)}%`
 }
 
+/** A change in percentage points, as for a share: "+32.0 pp". */
+export function points(pp: number | null): string {
+  if (pp === null) return '—'
+  const sign = pp > 0 ? '+' : pp < 0 ? '−' : ''
+  return `${sign}${Math.abs(pp).toFixed(1)} pp`
+}
+
+/** A change between two values of a metric: in points when its unit is %, else in % of the
+ * first value. The text and the signed number, for its colour. */
+export function changeBetween(before: number | null, after: number | null, unit: string): [string, number | null] {
+  if (before === null || after === null) return ['—', null]
+  if (unit === '%') return [points(after - before), after - before]
+  if (before === 0) return ['—', null]
+  const pct = ((after - before) / Math.abs(before)) * 100
+  return [change(pct), pct]
+}
+
+/** A KPI's change from the year before, as the API gives it. */
+export function kpiChange(k: { change_pct: number | null; change_pp: number | null }): [string, number | null] {
+  return k.change_pp !== null ? [points(k.change_pp), k.change_pp] : [change(k.change_pct), k.change_pct]
+}
+
 // KPIs where a higher value is better; for the others (emissions, energy, water, waste) a
 // rise is shown as worse.
 const HIGHER_IS_BETTER = new Set([
