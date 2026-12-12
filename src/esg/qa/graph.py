@@ -43,8 +43,8 @@ from esg.storage.queries import metric_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-COMPANY_LABEL = {"nvidia": "NVIDIA", "alphabet": "Alphabet", "amazon": "Amazon",
-                 "microsoft": "Microsoft", "apple": "Apple"}  # fmt: skip
+COMPANY_LABEL = {"nvidia": "NVIDIA", "amazon": "Amazon", "amd": "AMD", "intel": "Intel",
+                 "cisco": "Cisco", "alphabet": "Alphabet"}  # fmt: skip
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 

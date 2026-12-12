@@ -1,16 +1,11 @@
-# Target companies and report sources (verified 2026-11-27; per-report URLs in data/manifest.csv).
-# fiscal_year is the company's own label; its period differs per company (see fiscal_year_end).
+# Target companies and report sources (verified 2026-12-12; per-report URLs in data/manifest.csv).
+# Five companies of the AI infrastructure chain whose one yearly report covers environment,
+# social and governance. fiscal_year is the company's own label; its period differs per company
+# (see fiscal_year_end). Each company's 2020 report is kept out of the catalogue, for uploads.
 target_fiscal_years: [2021, 2022, 2023, 2024, 2025]
 
 companies:
-  microsoft:
-    name: Microsoft
-    fiscal_year_end: "June 30"
-    report: Environmental Sustainability Report (environment only)
-    title_year_vs_fiscal_year: "irregular: 2021→FY21, 2022→FY22, no 2023 title, 2024→FY23, 2025→FY24, 2026→FY25"
-    official_reports_url: https://www.microsoft.com/en-us/corporate-responsibility/reports-hub
-    aliases: [msft]
-
+  # Outside the core set: its FY2025 report stays until the cross-report questions are rebuilt.
   alphabet:
     name: Alphabet (Google)
     fiscal_year_end: "December 31"
@@ -19,14 +14,6 @@ companies:
     official_reports_url: https://about.google/company-info/reports/
     aliases: [google, googl]
     data_boundary: "Alphabet Inc. globally incl. Google and Other Bets (ER 2025 p.98, p.112); the report itself is Google-branded"
-
-  apple:
-    name: Apple
-    fiscal_year_end: "last Saturday of September"
-    report: Environmental Progress Report (environment only)
-    title_year_vs_fiscal_year: "title year = fiscal year + 1"
-    official_reports_url: https://www.apple.com/environment/
-    aliases: [aapl]
 
   amazon:
     name: Amazon
@@ -43,6 +30,32 @@ companies:
     title_year_vs_fiscal_year: "title uses the fiscal year label (FY25 ≈ Feb 2024 – Jan 2025)"
     official_reports_url: https://www.nvidia.com/en-us/foundation/archives/
     aliases: [nvda]
+
+  amd:
+    name: AMD
+    fiscal_year_end: "December 31"  # reports cover the calendar year to 2024; FY2025 ends Dec 27
+    report: Corporate Responsibility Report (E, S and G)
+    title_year_vs_fiscal_year: "title names the data year and the publication year: 2024-25 covers 2024"
+    official_reports_url: https://www.amd.com/en/corporate/corporate-responsibility/esg-disclosures.html
+    aliases: [advanced micro devices]
+
+  intel:
+    name: Intel
+    fiscal_year_end: "last Saturday of December"
+    report: Corporate Responsibility Report (E, S and G)
+    title_year_vs_fiscal_year: "title names the data year and the publication year: 2024-25 covers 2024"
+    official_reports_url: https://www.intel.com/content/www/us/en/corporate-responsibility/resource-center.html
+    aliases: [intc]
+    download: "by hand: intel.com refuses automated downloads (HTTP 403)"
+
+  cisco:
+    name: Cisco
+    fiscal_year_end: "last Saturday of July"
+    report: Purpose Report (E, S and G)
+    title_year_vs_fiscal_year: "title year = fiscal year (FY25 = late July 2024 to late July 2025)"
+    official_reports_url: https://www.cisco.com/c/m/en_us/about/csr/esg-hub/report-archive.html
+    aliases: [csco, cisco systems]
+    download: "by hand: cisco.com refuses automated downloads (HTTP 403)"
 
 # Fallback discovery source only. Its robots.txt disallows automated access to the PDFs
 # (/HostedData/, /Click/): download from it by hand, never by script.

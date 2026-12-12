@@ -15,7 +15,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | | Feature | Status |
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Available (web app; about 10–25 s a page to build) |
-| 📊 | **Multi-report mode**: a curated corpus of 25 reports from Microsoft, Alphabet, Apple, Amazon and NVIDIA (FY2021–2025) with side-by-side KPI charts, summaries and corpus-wide Q&A | Available in the web app for the processed reports; the whole corpus is next |
+| 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, Amazon, AMD, Intel and Cisco (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts, summaries and corpus-wide Q&A | Available in the web app for the processed reports; the whole corpus is next |
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (three FY2025 reports, evaluated) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
 | 🧮 | **KPI extraction**: 34 environmental metrics (Scope 1–3 and their categories, energy, water, waste, intensities per revenue, data-centre metrics) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
@@ -73,8 +73,8 @@ For question answering, the `index` stage writes each report's chunks to `data/p
 The pipeline processes the reports listed under `active_docs` in [`params.yaml`](params.yaml). To parse other reports without changing that list, name them:
 
 ```bash
-uv run python -m esg.parsing.parse --docs apple_fy2025_epr amazon_fy2025_sr
-uv run python -m esg.parsing.clean --docs apple_fy2025_epr amazon_fy2025_sr
+uv run python -m esg.parsing.parse --docs amd_fy2025_crr amazon_fy2025_sr
+uv run python -m esg.parsing.clean --docs amd_fy2025_crr amazon_fy2025_sr
 ```
 
 ## Pipeline UI (Airflow)
@@ -291,15 +291,19 @@ uv run python -m esg.eval.summary score --runs 3  # summarize, judge and score, 
 
 The corpus is defined in [`data/manifest.csv`](data/manifest.csv): one row per report, with the source URL on the company's official website.
 
+Five companies of the AI infrastructure chain (chips, networking, cloud), each with one yearly report covering environment, social and governance:
+
 | Company | Report series | Fiscal years |
 | --- | --- | --- |
-| Microsoft | Environmental Sustainability Report | FY2021–FY2025 (July–June) |
-| Alphabet | Environmental Report | 2021–2025 (calendar year) |
-| Apple | Environmental Progress Report | FY2021–FY2025 (ends late September) |
-| Amazon | Sustainability Report | 2021–2025 (calendar year) |
 | NVIDIA | Sustainability / Corporate Responsibility Report | FY2021–FY2025 (ends late January) |
+| Amazon | Sustainability Report | 2021–2025 (calendar year) |
+| AMD | Corporate Responsibility Report ("2024-25" covers 2024) | 2021–2024 calendar years, FY2025 (ends late December) |
+| Intel | Corporate Responsibility Report ("2024-25" covers 2024) | FY2021–FY2025 (ends late December) |
+| Cisco | Purpose Report | FY2021–FY2025 (ends late July) |
 
-Each report records the fiscal year it covers and the year it was published as separate fields, since a report's title year often differs from both. The reports remain the property of their publishers; the pipeline downloads them from the official URLs and the repository does not redistribute them.
+Each company's 2020 report is kept out of the catalogue to try the upload. Alphabet's 2026 Environmental Report (FY2025), processed before the corpus changed, stays as an extra report until the questions across reports are rebuilt.
+
+Each report records the fiscal year it covers and the year it was published as separate fields, since a report's title year often differs from both. The reports remain the property of their publishers; the pipeline downloads them from the official URLs and the repository does not redistribute them. Intel's and Cisco's sites refuse automated downloads, so their PDFs are downloaded by hand into `data/raw/official/<doc_id>.pdf`; `make pipeline` then finds them.
 
 ## Project structure
 

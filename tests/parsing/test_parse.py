@@ -105,7 +105,7 @@ def test_select_docs_defaults_to_active_docs_and_checks_given_ids(tmp_path: Path
     params = tmp_path / "params.yaml"
     params.write_text("active_docs:\n  - nvidia_fy2025_sr\n", encoding="utf-8")
     assert select_docs([], params) == ["nvidia_fy2025_sr"]
-    given = ["apple_fy2025_epr", "amazon_fy2025_sr"]
+    given = ["amd_fy2025_crr", "amazon_fy2025_sr"]
     assert select_docs(["--docs", *given], params) == given
     with pytest.raises(SystemExit):
-        select_docs(["--docs", "apple_fy2099_epr"], params)
+        select_docs(["--docs", "amd_fy2099_crr"], params)

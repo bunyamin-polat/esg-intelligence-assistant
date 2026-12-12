@@ -16,10 +16,11 @@ const MAIN_METRICS: [string, string][] = [
 // A colour per company that stays the same on every chart; lines also differ in dash.
 const STYLE: Record<string, { color: string; dash: string }> = {
   nvidia: { color: '#1b6b4a', dash: '' },
-  alphabet: { color: '#b7791f', dash: '' },
   amazon: { color: '#2b4c6f', dash: '8 5' },
-  microsoft: { color: '#6b4fa0', dash: '2 4' },
-  apple: { color: '#4a5568', dash: '12 4 2 4' },
+  amd: { color: '#b42318', dash: '' },
+  intel: { color: '#6b4fa0', dash: '2 4' },
+  cisco: { color: '#b7791f', dash: '12 4 2 4' },
+  alphabet: { color: '#4a5568', dash: '' },
 }
 
 type View = 'log' | 'index'

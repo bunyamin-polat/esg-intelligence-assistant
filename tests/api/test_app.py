@@ -60,10 +60,10 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
 
 def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None:
     reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
-    assert len(reports) == 25
+    assert len(reports) == 26
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
     assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
-    assert reports["apple_fy2025_epr"]["kpis"] == 0 and not reports["apple_fy2025_epr"]["indexed"]
+    assert reports["intel_fy2025_crr"]["kpis"] == 0 and not reports["intel_fy2025_crr"]["indexed"]
     assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
 
 
