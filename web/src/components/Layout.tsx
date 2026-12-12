@@ -90,14 +90,14 @@ function Library() {
             <li key={r.doc_id} className={`card${active ? ' active' : ''}`}>
               <input
                 type="checkbox"
-                aria-label={`Include ${shortName(r)} ${yearLabel(r.fiscal_year, r.calendar_year)} in questions and comparisons`}
+                aria-label={`Include ${shortName(r)} ${yearLabel(r.fiscal_year)} in questions and comparisons`}
                 checked={scope.docIds.includes(r.doc_id)}
                 disabled={!r.indexed}
                 onChange={() => scope.toggle(r.doc_id)}
               />
               <Link to={`/reports/${r.doc_id}`} className="cardlink">
                 <span className="cardtitle">
-                  {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
+                  {shortName(r)} <span className="num">{yearLabel(r.fiscal_year)}</span>
                 </span>
                 <span className="cardmeta">
                   {r.coverage.map((c) => (
@@ -122,12 +122,12 @@ function Library() {
           {waiting.map((r) => (
             <li key={r.doc_id} className="card off">
               <span className="cardtitle">
-                {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
+                {shortName(r)} <span className="num">{yearLabel(r.fiscal_year)}</span>
               </span>
               <Link
                 to={`/upload?process=${r.doc_id}`}
                 className="process"
-                aria-label={`Process ${shortName(r)} ${yearLabel(r.fiscal_year, r.calendar_year)}`}
+                aria-label={`Process ${shortName(r)} ${yearLabel(r.fiscal_year)}`}
               >
                 Process
               </Link>

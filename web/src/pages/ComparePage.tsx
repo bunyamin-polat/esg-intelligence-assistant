@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api, type Comparison, type Metric, type ReportListItem, type Series } from '../api'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
-import { changeBetween, day, direction, number, shortName, yearLabel } from '../lib/format'
+import { changeBetween, direction, number, shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
@@ -34,7 +34,7 @@ function lastChange(s: Series, unit: string): [string, number | null] {
 /** A line's name: the company, and its report's year when another report of it is drawn too. */
 function seriesName(s: Series, all: Series[]): string {
   const twice = all.some((o) => o.company === s.company && o.doc_id !== s.doc_id)
-  return twice ? `${shortName(s)} · ${yearLabel(s.fiscal_year, s.calendar_year)} report` : shortName(s)
+  return twice ? `${shortName(s)} · ${yearLabel(s.fiscal_year)} report` : shortName(s)
 }
 
 /** An older report of a company also drawn from a newer report: dotted, so the two differ. */
@@ -137,7 +137,7 @@ function CompareView({
               .map((r) => (
                 <li key={r.doc_id}>
                   <span className="swatch" style={{ background: STYLE[r.company]?.color ?? 'var(--line)' }} />
-                  {shortName(r)} · {yearLabel(r.fiscal_year, r.calendar_year)}
+                  {shortName(r)} · {yearLabel(r.fiscal_year)}
                 </li>
               ))}
             {docs.length === 1 && processed.length > 1 && <li className="off">tick another report to compare</li>}
@@ -184,13 +184,13 @@ function Results({
       const end = indexed[indexed.length - 1]
       return {
         key: s.doc_id, name, ...style, points: indexed,
-        endLabel: end ? `${Math.round(end.value)} (${yearLabel(end.year, s.calendar_year)})` : '',
+        endLabel: end ? `${Math.round(end.value)} (${yearLabel(end.year)})` : '',
       }
     }
     return {
       key: s.doc_id, name, ...style, points,
       endLabel: last.value_std === 0 || last.year < allYears[allYears.length - 1]
-        ? `${number(last.value_std ?? 0)} (${yearLabel(last.year, s.calendar_year)})`
+        ? `${number(last.value_std ?? 0)} (${yearLabel(last.year)})`
         : `${number(last.value_std ?? 0)} ${data.unit}`,
     }
   })
@@ -240,7 +240,7 @@ function Results({
           <thead>
             <tr>
               <th scope="col" style={{ width: '18%' }}>Company</th>
-              <th scope="col" style={{ width: '24%' }}>Latest period</th>
+              <th scope="col" style={{ width: '24%' }}>Latest year</th>
               {tableYears.map((y) => (
                 <th key={y} scope="col" className="right" style={{ width: '14%' }}>
                   {y}
@@ -258,7 +258,7 @@ function Results({
                     <Link to={`/reports/${s.doc_id}`}>{seriesName(s, withValues)}</Link>
                   </th>
                   <td>
-                    {yearLabel(s.fiscal_year, s.calendar_year)} · to {day(s.period_end)}
+                    {yearLabel(s.fiscal_year)}
                   </td>
                   {tableYears.map((y) => {
                     const v = s.values.find((x) => x.year === y)
@@ -285,13 +285,8 @@ function Results({
       </div>
       <section aria-label="Read before comparing" className="notes">
         <div>
-          <b>Periods differ</b>
-          {withValues.map((s) => (
-            <span key={s.doc_id}>
-              {shortName(s)}: {yearLabel(s.fiscal_year, s.calendar_year)} runs {day(s.period_start)} –{' '}
-              {day(s.period_end)}.
-            </span>
-          ))}
+          <b>Years</b>
+          <span>Each company&rsquo;s year as it reports it; the month its year ends in differs.</span>
         </div>
         <div>
           <b>Same method only</b>

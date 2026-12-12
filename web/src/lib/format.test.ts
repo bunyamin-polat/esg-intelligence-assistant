@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { change, changeBetween, day, direction, kpiChange, pages, points, yearLabel } from './format'
 
 describe('format', () => {
-  it('labels calendar and fiscal years as the reports do', () => {
-    expect(yearLabel(2025, true)).toBe('2025')
-    expect(yearLabel(2025, false)).toBe('FY25')
+  it('names every report’s year as a plain year', () => {
+    expect(yearLabel(2025)).toBe('2025')
   })
 
   it('writes a change with a real minus sign', () => {

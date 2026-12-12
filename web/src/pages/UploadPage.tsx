@@ -122,7 +122,7 @@ function Duplicate({ report: r, build }: { report: ReportListItem; build: () => 
     <section className="notice" aria-label="Already in the library">
       <p>
         <b>This report is already in the library:</b> {r.company_name} · {r.report_title} (
-        {yearLabel(r.fiscal_year, r.calendar_year)}).
+        {yearLabel(r.fiscal_year)}).
       </p>
       {processed ? (
         <Link className="btn primary" to={`/reports/${r.doc_id}`}>
@@ -151,7 +151,7 @@ function ProcessOne({ report: r, build }: { report: ReportListItem; build: () =>
         <b>
           {shortName(r)} · {r.report_title}
         </b>{' '}
-        ({yearLabel(r.fiscal_year, r.calendar_year)}, {r.pages ?? '?'} pages) is in the catalogue but not processed
+        ({yearLabel(r.fiscal_year)}, {r.pages ?? '?'} pages) is in the catalogue but not processed
         yet.
       </p>
       <p className="muted">
@@ -207,7 +207,7 @@ function Confirm({ seen, cancel, add }: { seen: Inspection; cancel: () => void; 
       </label>
       <div className="row">
         <label>
-          Fiscal year
+          Year
           <input
             className="select num"
             type="number"

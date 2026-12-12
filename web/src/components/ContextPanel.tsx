@@ -20,7 +20,7 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
       <section className="ctxcard">
         <span className="label">In scope</span>
         <h2>
-          {shortName(r)} <span className="num">{yearLabel(r.fiscal_year, r.calendar_year)}</span>
+          {shortName(r)} <span className="num">{yearLabel(r.fiscal_year)}</span>
         </h2>
         <p>{r.report_title}</p>
         <p className="muted">
@@ -44,7 +44,7 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
       </section>
       {kpis.length > 0 && (
         <section className="ctxkpis" aria-label="Key figures">
-          <span className="label">Key figures · {yearLabel(kpis[0].year, r.calendar_year)}</span>
+          <span className="label">Key figures · {yearLabel(kpis[0].year)}</span>
           <dl>
             {kpis.map((k) => {
               const [text, delta] = kpiChange(k)

@@ -36,7 +36,7 @@ export function ReportsPage() {
                   {r.kpis > 0 ? <Link to={`/reports/${r.doc_id}`}>{r.report_title}</Link> : r.report_title}
                 </td>
                 <td>
-                  {yearLabel(r.fiscal_year, r.calendar_year)} · {day(r.period_start)} – {day(r.period_end)}
+                  {yearLabel(r.fiscal_year)} · {day(r.period_start)} – {day(r.period_end)}
                 </td>
                 <td>
                   <span style={{ display: 'inline-flex', gap: 4 }}>
