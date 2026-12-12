@@ -32,6 +32,15 @@ build-backend = "uv_build"
 # locally by default; CI skips them (UV_NO_GROUP) and runs the tests that do not need them.
 default-groups = ["dev", "parse", "index"]
 
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.build-backend]
 module-name = "esg"
 
@@ -57,4 +66,8 @@ index = [
 ]
 parse = [
     "docling==2.150.1",
+    # Docling's own dependencies, listed so that Linux (the Docker image) takes the CPU builds
+    # below instead of PyPI's CUDA ones; macOS keeps PyPI's builds, which use the Apple GPU.
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
 ]
