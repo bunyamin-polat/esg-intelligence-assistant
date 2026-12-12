@@ -1,9 +1,31 @@
-# Documents the pipeline processes.
-# The pilot and Amazon's FY2025 report, whose KPI tables have hand-checked gold sets (eval/kpi).
-# Scale-up (ROADMAP Phase 8): every doc_id in data/manifest.csv.
+# Documents the pipeline processes: every report in data/manifest.csv, the five companies'
+# FY2021-2025 reports.
 active_docs:
-  - nvidia_fy2025_sr
+  - amazon_fy2021_sr
+  - amazon_fy2022_sr
+  - amazon_fy2023_sr
+  - amazon_fy2024_sr
   - amazon_fy2025_sr
+  - amd_fy2021_crr
+  - amd_fy2022_crr
+  - amd_fy2023_crr
+  - amd_fy2024_crr
+  - amd_fy2025_crr
+  - equinix_fy2021_sr
+  - equinix_fy2022_sr
+  - equinix_fy2023_sr
+  - equinix_fy2024_sr
+  - equinix_fy2025_sr
+  - micron_fy2021_sr
+  - micron_fy2022_sr
+  - micron_fy2023_sr
+  - micron_fy2024_sr
+  - micron_fy2025_sr
+  - nvidia_fy2021_csr
+  - nvidia_fy2022_crr
+  - nvidia_fy2023_crr
+  - nvidia_fy2024_sr
+  - nvidia_fy2025_sr
 
 # How the build stages call the model: calls at once and seconds an attempt may wait before it is
 # tried again. Speed only: changing these rebuilds no report. E20 (pilot): 4 at once keeps the KPI
