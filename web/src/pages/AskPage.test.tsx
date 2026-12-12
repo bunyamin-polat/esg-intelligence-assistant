@@ -63,7 +63,7 @@ describe('AskPage', () => {
   it('asks across the reports in scope, with questions worded for them', async () => {
     stubApi()
     renderAsk()
-    expect(await screen.findByText(/Asking 2 reports: NVIDIA · FY25, Amazon · 2025/)).toBeInTheDocument()
+    expect(await screen.findByText(/Asking 2 reports: NVIDIA · 2025, Amazon · 2025/)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Which of NVIDIA and Amazon reported the highest Scope 1 emissions in its latest year?' }),
     ).toBeInTheDocument()

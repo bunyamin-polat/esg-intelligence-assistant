@@ -46,5 +46,5 @@ export function AskPage() {
 }
 
 function label(r: ReportListItem): string {
-  return `${shortName(r)} · ${yearLabel(r.fiscal_year, r.calendar_year)}`
+  return `${shortName(r)} · ${yearLabel(r.fiscal_year)}`
 }

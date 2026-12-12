@@ -35,7 +35,7 @@ export function ReportPage() {
   const tab: Tab = TABS.find((t) => t === asked) ?? 'overview'
   const go: Go = (t) => setParams(t === 'overview' ? {} : { tab: t }, { replace: true })
   const open: Open = (ref) => setPage({ ...ref, docId, title: `${r.company_name} · ${r.report_title}` })
-  const name = `${shortName(r)} · ${yearLabel(r.fiscal_year, r.calendar_year)}`
+  const name = `${shortName(r)} · ${yearLabel(r.fiscal_year)}`
   const counts: Record<Tab, number | null> = {
     overview: null,
     topics: r.summary?.topics.length ?? 0,
@@ -91,9 +91,10 @@ function Header({ report: r }: { report: ReportDetail }) {
       </h1>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', fontSize: 13, color: 'var(--ink-2)' }}>
         <span>
-          {r.calendar_year ? 'Calendar year' : 'Fiscal year'}{' '}
-          <b style={{ fontWeight: 500 }}>{yearLabel(r.fiscal_year, r.calendar_year)}</b>, {day(r.period_start)} –{' '}
-          {day(r.period_end)}
+          Year <b style={{ fontWeight: 500 }}>{yearLabel(r.fiscal_year)}</b>{' '}
+          <span className="muted">
+            · {day(r.period_start)} – {day(r.period_end)}
+          </span>
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           Covers
@@ -112,7 +113,7 @@ function Header({ report: r }: { report: ReportDetail }) {
 function Overview({ report: r, open, go }: { report: ReportDetail; open: Open; go: Go }) {
   return (
     <>
-      <Glance kpis={r.kpis_latest} calendar={r.calendar_year} open={open} />
+      <Glance kpis={r.kpis_latest} open={open} />
       {r.summary ? (
         <Highlights report={r} open={open} go={go} />
       ) : (
@@ -124,10 +125,10 @@ function Overview({ report: r, open, go }: { report: ReportDetail; open: Open; g
   )
 }
 
-function Glance({ kpis, calendar, open }: { kpis: LatestKpi[]; calendar: boolean; open: Open }) {
+function Glance({ kpis, open }: { kpis: LatestKpi[]; open: Open }) {
   const shown = keyKpis(kpis, 4)
   if (shown.length === 0) return null
-  const year = yearLabel(shown[0].year, calendar)
+  const year = yearLabel(shown[0].year)
   return (
     <section aria-label="At a glance" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h2 className="label">At a glance · {year}, from the report’s tables</h2>

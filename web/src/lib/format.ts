@@ -6,9 +6,10 @@ export function day(iso: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
-/** A report's year label: "2025" for a calendar year, "FY25" for a fiscal year. */
-export function yearLabel(year: number, calendarYear: boolean): string {
-  return calendarYear ? String(year) : `FY${String(year).slice(2)}`
+/** A report's year: one plain year for every company, "2025", whatever month its fiscal year
+ * ends in. The exact period stays in the data and on the report's page. */
+export function yearLabel(year: number): string {
+  return String(year)
 }
 
 /** A change in %, signed with a real minus: "+8.9%", "−100.0%". */

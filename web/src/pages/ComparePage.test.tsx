@@ -79,7 +79,7 @@ describe('ComparePage', () => {
     expect(within(table).getByRole('button', { name: '15,370,000' })).toBeInTheDocument()
     expect(within(table).getByText('+8.9%')).toBeInTheDocument()
     expect(screen.getByText('Apple · not processed')).toBeInTheDocument()
-    expect(screen.getByText(/FY25 runs 29 Jan 2024 – 26 Jan 2025/)).toBeInTheDocument()
+    expect(screen.getByText(/the month its year ends in differs/)).toBeInTheDocument()
   })
 
   it('switches to the change since the common first year', async () => {
@@ -87,7 +87,7 @@ describe('ComparePage', () => {
     renderAt('/compare')
     await userEvent.click(await screen.findByRole('button', { name: 'Change, 2023 = 100' }))
     expect(screen.getByText(/divided by its own 2023 value/)).toBeInTheDocument()
-    expect(screen.getByText('134 (FY25)')).toBeInTheDocument() // 12,952 / 9,672
+    expect(screen.getByText('134 (2025)')).toBeInTheDocument() // 12,952 / 9,672
   })
 
   it('opens the cell of a value on its page', async () => {
@@ -120,11 +120,11 @@ describe('ComparePage', () => {
       json: async () => (url.startsWith('/api/compare') ? both : url.startsWith('/api/metrics') ? METRICS : reports),
     })))
     renderAt('/compare')
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Include NVIDIA FY24/ }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Include NVIDIA 2024/ }))
     const table = await screen.findByRole('table')
-    expect(within(table).getByRole('link', { name: 'NVIDIA · FY24 report' })).toBeInTheDocument()
-    expect(within(table).getByRole('link', { name: 'NVIDIA · FY25 report' })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'NVIDIA · 2024 report' })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'NVIDIA · 2025 report' })).toBeInTheDocument()
     expect(screen.getByText('Two reports of NVIDIA')).toBeInTheDocument()
-    expect(screen.getByText('14,390 (FY24)')).toBeInTheDocument() // its last year is before the chart's
+    expect(screen.getByText('14,390 (2024)')).toBeInTheDocument() // its last year is before the chart's
   })
 })
