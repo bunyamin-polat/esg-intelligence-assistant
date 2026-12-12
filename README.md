@@ -102,6 +102,19 @@ The Summary tab opens first. Under the report's title and period come its KPIs f
 
 The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on and what the report says about it, in a few words the model wrote from the page (marked as not checked by hand). Select one: every occurrence of its name on the page is framed.
 
+## Web app backend
+
+The web app (React, in progress) reads everything through a FastAPI backend, `src/esg/api/`. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database:
+- every report in the catalogue, with what has been processed;
+- a report's KPIs with the year before, its summary, targets and standards;
+- a KPI per year for several companies in one unit;
+- PDF pages with the cited cells framed;
+- answers with their sources.
+
+```bash
+make api  # http://localhost:8000/api/docs lists and tries every endpoint
+```
+
 ## Report Inspector
 
 A small Streamlit app to see what the pipeline kept from a report, page by page.
@@ -276,6 +289,7 @@ Each report records the fiscal year it covers and the year it was published as s
 │   ├── summarization/ the summarize stage (topics, targets, number check)
 │   ├── storage/      build_db stage (SQLite)
 │   ├── qa/           answer chain, query graph (LangGraph) and the entry point
+│   ├── api/          FastAPI backend for the web app
 │   ├── eval/         scoring against the gold sets
 │   └── viewer.py     page rendering with highlight boxes
 ├── tests/            unit tests

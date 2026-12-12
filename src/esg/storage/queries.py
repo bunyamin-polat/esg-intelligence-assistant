@@ -149,3 +149,27 @@ def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str
         if year not in best or rank < best[year]["_rank"]:
             best[year] = record | {"_rank": rank}
     return {y: {k: v for k, v in r.items() if k != "_rank"} for y, r in sorted(best.items())}
+
+
+def report_counts(db_path: Path) -> dict[str, dict[str, int]]:
+    """Per report: its KPIs (role kpi), entities and whether it has a summary."""
+    out: dict[str, dict[str, int]] = defaultdict(dict)
+    with closing(connect(db_path)) as con:
+        for doc_id, n in con.execute(
+            "SELECT doc_id, COUNT(*) FROM metric_observations WHERE role = 'kpi' GROUP BY doc_id"
+        ):
+            out[doc_id]["kpis"] = n
+        for doc_id, n in con.execute("SELECT doc_id, COUNT(*) FROM entities GROUP BY doc_id"):
+            out[doc_id]["entities"] = n
+        for (doc_id,) in con.execute("SELECT doc_id FROM summaries"):
+            out[doc_id]["summary"] = 1
+    return dict(out)
+
+
+def written(row: dict[str, Any]) -> str:
+    """A value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
+    text = " ".join(row["cell_text"].split())
+    marker = row.get("footnote")
+    if marker and text.endswith(" " + marker):
+        text = text[: -len(marker) - 1]
+    return text

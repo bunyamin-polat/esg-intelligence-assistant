@@ -40,7 +40,7 @@ from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
 from esg.qa.answer import AnswerOutput, build_context, passages, report_name, report_period
-from esg.storage.queries import metric_series
+from esg.storage.queries import metric_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -60,6 +60,7 @@ class Fact:
     element_ids: tuple[str, ...] = ()
     pages: tuple[int, ...] = ()
     row: int | None = None
+    boxes: tuple[tuple[int, tuple[float, ...]], ...] = ()  # (page, cell box), to frame it
 
 
 @dataclass
@@ -164,15 +165,6 @@ def fill(prompt_file: str, **fills: str) -> str:
 # --- gather -----------------------------------------------------------------------------------
 
 
-def written(row: dict[str, Any]) -> str:
-    """The value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
-    text = " ".join(row["cell_text"].split())
-    marker = row.get("footnote")
-    if marker and text.endswith(" " + marker):
-        text = text[: -len(marker) - 1]
-    return text
-
-
 def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact:
     name = load_schema().metrics[metric].name
     unit = " ".join((row["unit"] or "").split())
@@ -185,8 +177,9 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
     text += f" · {report_name(doc_id)}, p. {row['page']}"
     if row["boundary"] != "ghg_protocol":
         text += " · on the company's own boundary"
+    boxes = ((row["page"], tuple(row["bbox"])),) if row.get("bbox") else ()
     return Fact(f"fact:{doc_id}:{metric}:{year}", text, doc_id, (row["element_id"],),
-                (row["page"],), row["row"])  # fmt: skip
+                (row["page"],), row["row"], boxes)  # fmt: skip
 
 
 def change(series: dict[int, dict], a: int, b: int) -> float | None:
@@ -251,7 +244,7 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                             " · computed by code")  # fmt: skip
                     facts.append(Fact(f"change:{d}:{metric}:{years[0]}:{years[-1]}", text))
         facts += across_reports(name, metric, focus, changes)
-    return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row)
+    return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row, f.boxes)
             for n, f in enumerate(facts, start=1)]  # fmt: skip
 
 

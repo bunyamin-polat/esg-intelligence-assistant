@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check pipeline validate-data eval-kpi eval-retrieval eval-qa eval app inspector airflow airflow-stop mlflow
+.PHONY: help setup lint format test check pipeline validate-data eval-kpi eval-retrieval eval-qa eval api app inspector airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -47,6 +47,9 @@ eval:  ## Quality gate: retrieval, answers on the pilot and the graph across rep
 	uv run python -m esg.eval.corpus --system graph --wording question paraphrase --check
 
 # --- App --------------------------------------------------------------------
+api:  ## Start the web UI's backend (FastAPI) on http://localhost:8000 (docs at /api/docs)
+	uv run uvicorn esg.api.app:app --reload --port 8000
+
 app:  ## Report view on http://localhost:8502: a report's KPIs, each linked to its source cell
 	uv run streamlit run app/report.py --server.address localhost --server.port 8502 \
 		--browser.gatherUsageStats false
