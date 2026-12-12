@@ -14,37 +14,41 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/metrics?docs=               the KPI schema; with docs, which reports give a value
     GET  /api/compare?metric=&docs=       a KPI per year for each report, in its standard unit
     POST /api/ask                         an answer with its sources (pages, cells, boxes)
+    POST /api/uploads                     a PDF (body): is it in the library, which report is it
+    POST /api/uploads/{id}                the confirmed details: add the report and build it
+    POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
+    GET  /api/jobs/{doc_id}               a report being built: each stage's state
 """
 
 from __future__ import annotations
 
 import csv
 import io
+from datetime import date
 from functools import cache
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from esg import paths, viewer
+from esg.api.jobs import Busy, Jobs
 from esg.extraction.schema import load_schema
-from esg.ingestion.manifest import load_companies, load_reports
+from esg.ingestion import upload
+from esg.ingestion.manifest import Report, load_companies, load_reports
 from esg.storage import queries
 
 COVERAGE = {"environment only": ["E"], "E, S and G": ["E", "S", "G"]}
 MAX_SCALE = 3.0
+MAX_UPLOAD_BYTES = 150 * 1024 * 1024
 
 
-def company_names() -> dict[str, str]:
-    return {key: c["name"] for key, c in load_companies().items()}
-
-
-def coverage(company: str) -> list[str]:
+def coverage(config: dict[str, Any]) -> list[str]:
     """E, S and G as the company's report series covers them (configs/companies.yaml), or as
     its upload gave them."""
-    config = load_companies().get(company, {})
     if config.get("coverage"):
         return list(config["coverage"])
     return next((v for k, v in COVERAGE.items() if k in config.get("report", "")), [])
@@ -58,15 +62,41 @@ def page_counts(registry: Path = paths.REGISTRY) -> dict[str, int]:
 
 
 class Settings:
-    """Where the app reads from; tests point these at temporary files."""
+    """Where the app reads from and files uploads; tests point these at temporary files."""
 
-    def __init__(self, db_path: Path = paths.DB, chunk_dir: Path = paths.CHUNKS) -> None:
+    def __init__(
+        self,
+        db_path: Path = paths.DB,
+        chunk_dir: Path = paths.CHUNKS,
+        uploads: Path = paths.UPLOADS,
+        raw_root: Path = paths.RAW,
+        registry: Path = paths.REGISTRY,
+    ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
+        self.uploads = uploads
+        self.raw_root = raw_root
+        self.registry = registry
+
+    def reports(self) -> list[Report]:
+        return load_reports(uploads=self.uploads / "manifest.csv")
+
+    def companies(self) -> dict[str, dict[str, Any]]:
+        return load_companies(uploads=self.uploads / "companies.yaml")
 
     def pdf_of(self, doc_id: str) -> Path | None:
-        report = next((r for r in load_reports() if r.doc_id == doc_id), None)
-        return report.pdf_path() if report else None
+        report = next((r for r in self.reports() if r.doc_id == doc_id), None)
+        return report.pdf_path(self.raw_root) if report else None
+
+    def stage_names(self) -> list[str]:
+        from esg.pipeline import document_stages
+
+        return [stage.name for stage in document_stages()]
+
+    def run_document(self, doc_id: str, on_stage: Any) -> None:
+        from esg.pipeline import run_document
+
+        run_document(doc_id, on_stage)
 
 
 class AskRequest(BaseModel):
@@ -74,10 +104,23 @@ class AskRequest(BaseModel):
     doc_ids: list[str] = Field(min_length=1, max_length=25)
 
 
+class UploadDetails(BaseModel):
+    company_name: str = Field(min_length=1, max_length=120)
+    fiscal_year: int = Field(ge=2000, le=2099)
+    period_start: date
+    period_end: date
+    report_title: str = Field(min_length=1, max_length=300)
+    report_type: Literal["environmental", "sustainability", "corporate_responsibility"] = (
+        "sustainability"
+    )
+    coverage: list[Literal["E", "S", "G"]] = Field(min_length=1)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="ESG Intelligence Assistant", docs_url="/api/docs",
                   openapi_url="/api/openapi.json")  # fmt: skip
     app.state.settings = settings or Settings()
+    app.state.jobs = Jobs(app.state.settings.run_document, app.state.settings.stage_names)
 
     def cfg(request: Request) -> Settings:
         return request.app.state.settings
@@ -201,25 +244,98 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         out = qa.answer(body.question, body.doc_ids, chunks, retriever)
         return answer_json(out, {c.chunk_id: c for c in chunks})
 
+    @app.post("/api/uploads")
+    async def receive_upload(request: Request) -> dict[str, Any]:
+        data = await request.body()
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "the PDF is larger than 150 MB")
+        if not data.startswith(b"%PDF"):
+            raise HTTPException(422, "not a PDF file")
+        return await run_in_threadpool(inspect_upload, cfg(request), data)
+
+    @app.post("/api/uploads/{upload_id}", status_code=202)
+    def add_upload(request: Request, upload_id: str, body: UploadDetails) -> dict[str, Any]:
+        settings, jobs = cfg(request), request.app.state.jobs
+        if busy := jobs.busy():
+            raise HTTPException(409, f"{busy} is being processed; try again when it is done")
+        try:
+            pdf = upload.incoming_file(upload_id, settings.uploads / "incoming")
+        except ValueError as e:
+            raise HTTPException(404, str(e)) from e
+        try:
+            report = upload.add(
+                pdf, upload.Details(**body.model_dump()), settings.raw_root,
+                settings.uploads / "manifest.csv", settings.uploads / "companies.yaml",
+                settings.registry, settings.reports(),
+            )  # fmt: skip
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        return start(request, report.doc_id)
+
+    @app.post("/api/reports/{doc_id}/process", status_code=202)
+    def process(request: Request, doc_id: str) -> dict[str, Any]:
+        doc = known(request, doc_id)
+        pdf = cfg(request).pdf_of(doc_id)
+        if pdf is None or not pdf.is_file() or doc["pages"] is None:
+            raise HTTPException(409, f"{doc_id} has no registered PDF: run `make pipeline`")
+        return start(request, doc_id)
+
+    @app.get("/api/jobs/{doc_id}")
+    def job(request: Request, doc_id: str) -> dict[str, Any]:
+        found = request.app.state.jobs.get(doc_id)
+        if found is None:
+            raise HTTPException(404, f"{doc_id} is not being processed")
+        return found.json()
+
+    def start(request: Request, doc_id: str) -> dict[str, Any]:
+        try:
+            return request.app.state.jobs.start(doc_id).json()
+        except Busy as e:
+            raise HTTPException(409, str(e)) from e
+
     return app
+
+
+def inspect_upload(settings: Settings, data: bytes) -> dict[str, Any]:
+    """What an uploaded file is: the same report already in the library, or a guess of which
+    report it is, for the user to confirm."""
+    path = upload.receive(data, settings.uploads / "incoming")
+    try:
+        seen = upload.inspect(path, settings.registry, settings.reports(), settings.companies())
+    except ValueError as e:
+        path.unlink(missing_ok=True)
+        raise HTTPException(422, str(e)) from e
+    duplicate = None
+    if seen.duplicate:
+        path.unlink(missing_ok=True)
+        duplicate = next((d for d in documents(settings) if d["doc_id"] == seen.duplicate), None)
+    g = seen.guess
+    return {
+        "upload_id": seen.upload_id, "pages": seen.pages, "duplicate": duplicate,
+        "company": seen.company, "notes": seen.notes,
+        "guess": {"company_name": g.company_name, "fiscal_year": g.fiscal_year,
+                  "period_start": g.period_start.isoformat(),
+                  "period_end": g.period_end.isoformat(), "report_title": g.report_title,
+                  "report_type": g.report_type, "coverage": list(g.coverage)},
+    }  # fmt: skip
 
 
 def documents(settings: Settings) -> list[dict[str, Any]]:
     """Every report in the catalogue, newest first, with what the pipeline produced for it."""
-    names = company_names()
-    pages = page_counts()
+    companies = settings.companies()
+    pages = page_counts(settings.registry)
     counts = queries.report_counts(settings.db_path) if settings.db_path.exists() else {}
-    calendar = {k for k, c in load_companies().items() if c.get("fiscal_year_end") == "December 31"}
+    calendar = {k for k, c in companies.items() if c.get("fiscal_year_end") == "December 31"}
     out = []
-    for r in load_reports():
+    for r in settings.reports():
         n = counts.get(r.doc_id, {})
         out.append({
-            "doc_id": r.doc_id, "company": r.company,
-            "company_name": names.get(r.company, r.company.title()),
+            "doc_id": r.doc_id, "company": r.company, "source": r.source,
+            "company_name": companies.get(r.company, {}).get("name", r.company.title()),
             "report_title": r.report_title, "fiscal_year": r.coverage_fiscal_year,
             "period_start": r.period_start.isoformat(), "period_end": r.period_end.isoformat(),
             "publication_year": r.publication_year, "calendar_year": r.company in calendar,
-            "coverage": coverage(r.company), "pages": pages.get(r.doc_id),
+            "coverage": coverage(companies.get(r.company, {})), "pages": pages.get(r.doc_id),
             "kpis": n.get("kpis", 0), "entities": n.get("entities", 0),
             "has_summary": bool(n.get("summary")),
             "indexed": (settings.chunk_dir / f"{r.doc_id}.jsonl").exists(),
