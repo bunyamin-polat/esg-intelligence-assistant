@@ -4,19 +4,8 @@ import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type 
 import { AskBox } from '../components/AskBox'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { change, day, direction, number, pages, shortName, yearLabel } from '../lib/format'
+import { keyKpis } from '../lib/metrics'
 import { useApi } from '../lib/useApi'
-
-// The KPIs shown first, when the report gives them.
-const GLANCE = [
-  'scope1',
-  'scope2_market',
-  'scope3',
-  'renewable_electricity_share',
-  'energy_consumption',
-  'water_consumption',
-  'waste_diversion_rate',
-  'water_withdrawal',
-]
 
 const GROUPS: Record<string, string[]> = {
   'Standards and certifications': ['standard'],
@@ -180,7 +169,7 @@ function Header({ report: r }: { report: ReportDetail }) {
 }
 
 function Glance({ kpis, calendar, open, count = 6 }: { kpis: LatestKpi[]; calendar: boolean; open: Open; count?: number }) {
-  const shown = GLANCE.map((m) => kpis.find((k) => k.metric === m)).filter((k): k is LatestKpi => !!k).slice(0, count)
+  const shown = keyKpis(kpis, count)
   if (shown.length === 0) return null
   const year = yearLabel(shown[0].year, calendar)
   return (

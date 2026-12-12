@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Comparison, Metric, ReportListItem } from '../api'
+import { Layout } from '../components/Layout'
 import { ComparePage } from './ComparePage'
 
 function report(docId: string, company: string, name: string, calendar: boolean, kpis = 50): ReportListItem {
@@ -58,7 +59,9 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/compare" element={<ComparePage />} />
+        <Route element={<Layout />}>
+          <Route path="/compare" element={<ComparePage />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   )
@@ -98,10 +101,11 @@ describe('ComparePage', () => {
     )
   })
 
-  it('asks again for the companies left ticked', async () => {
+  it('asks again for the companies left ticked in the library', async () => {
     const fetch = stubApi()
     renderAt('/compare?metric=scope3')
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Amazon/ }))
+    await screen.findByRole('table')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Include Amazon/ }))
     expect(fetch).toHaveBeenCalledWith('/api/compare?metric=scope3&docs=nvidia_fy2025_sr')
     expect(fetch).toHaveBeenCalledWith('/api/metrics?docs=nvidia_fy2025_sr')
   })

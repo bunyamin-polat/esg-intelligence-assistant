@@ -4,6 +4,7 @@ import { api, type Comparison, type Metric, type ReportListItem, type Series } f
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { change, day, direction, number, shortName, yearLabel } from '../lib/format'
+import { useScope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
 const MAIN_METRICS: [string, string][] = [
@@ -30,16 +31,17 @@ function lastChange(s: Series): number | null {
   return ((last.value_std - before.value_std) / Math.abs(before.value_std)) * 100
 }
 
+/** One metric of the reports ticked in the library, on one chart and in a table. */
 export function ComparePage() {
   const [params, setParams] = useSearchParams()
-  const reports = useApi(api.reports, 'reports')
-  if (reports.state === 'loading') return <p className="loading">Loading…</p>
-  if (reports.state === 'error') return <p className="error">{reports.message}</p>
-  const processed = reports.data.filter((r) => r.kpis > 0)
+  const scope = useScope()
+  if (scope.state === 'loading') return <p className="loading">Loading…</p>
+  if (scope.state === 'error') return <p className="error">{scope.message}</p>
+  const processed = scope.reports.filter((r) => r.kpis > 0)
   const metric = params.get('metric') ?? 'scope1'
   const view: View = params.get('view') === 'index' ? 'index' : 'log'
-  const docs = params.get('docs')?.split(',').filter((d) => processed.some((r) => r.doc_id === d)) ??
-    processed.map((r) => r.doc_id)
+  const ticked = scope.docIds.filter((d) => processed.some((r) => r.doc_id === d))
+  const docs = ticked.length > 0 ? ticked : processed.map((r) => r.doc_id)
   const set = (key: string, value: string) => {
     const next = new URLSearchParams(params)
     next.set(key, value)
@@ -47,7 +49,7 @@ export function ComparePage() {
   }
   return (
     <CompareView
-      reports={reports.data}
+      reports={scope.reports}
       processed={processed}
       metric={metric}
       view={view}
@@ -77,10 +79,6 @@ function CompareView({
   const metrics: Metric[] = listed.state === 'ready' ? listed.data.filter((m) => m.role === 'kpi') : []
   const coverage = (m: Metric) => `${m.docs_with_values?.length ?? 0} of ${docs.length}`
   const [page, setPage] = useState<PageRef | null>(null)
-  const toggle = (docId: string) => {
-    const next = docs.includes(docId) ? docs.filter((d) => d !== docId) : [...docs, docId]
-    if (next.length > 0) set('docs', next.join(','))
-  }
   const open = (s: Series, year: number) => {
     const v = s.values.find((x) => x.year === year)
     if (v) setPage({ docId: s.doc_id, page: v.page, boxes: v.bbox ? [v.bbox] : [], title: shortName(s) })
@@ -120,25 +118,25 @@ function CompareView({
             </select>
           </div>
         </div>
-        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <legend className="label" style={{ padding: 0, marginBottom: 6 }}>
-            Companies
-          </legend>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {processed.map((r) => (
-              <label key={r.doc_id} className="toggle">
-                <input type="checkbox" checked={docs.includes(r.doc_id)} onChange={() => toggle(r.doc_id)} />
-                <span style={{ width: 10, height: 10, background: STYLE[r.company]?.color ?? 'var(--line)' }} />
-                {r.company_name} · {yearLabel(r.fiscal_year, r.calendar_year)}
-              </label>
-            ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="label">Companies · tick them in the library</span>
+          <ul className="legend">
+            {processed
+              .filter((r) => docs.includes(r.doc_id))
+              .map((r) => (
+                <li key={r.doc_id}>
+                  <span className="swatch" style={{ background: STYLE[r.company]?.color ?? 'var(--line)' }} />
+                  {shortName(r)} · {yearLabel(r.fiscal_year, r.calendar_year)}
+                </li>
+              ))}
+            {docs.length === 1 && processed.length > 1 && <li className="off">tick another report to compare</li>}
             {unprocessed.map((name) => (
-              <span key={name} className="toggle off" title="In the catalogue, not processed yet">
+              <li key={name} className="off" title="In the catalogue, not processed yet">
                 {name} · not processed
-              </span>
+              </li>
             ))}
-          </div>
-        </fieldset>
+          </ul>
+        </div>
       </div>
       {data.state === 'loading' && <p className="loading">Loading…</p>}
       {data.state === 'error' && <p className="error">{data.message}</p>}
