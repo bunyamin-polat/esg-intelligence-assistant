@@ -103,7 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         found = queries.entities(db, doc_id) if doc["entities"] else []
         standards = sorted((e for e in found if e["label"] == "standard"),
                            key=lambda e: (-len(e["mentions"]), e["name"]))  # fmt: skip
-        summary = queries.summary(db, doc_id) if doc["summary"] else None
+        summary = queries.summary(db, doc_id) if doc["has_summary"] else None
         return doc | {
             "kpis_latest": latest_kpis(db, doc_id, doc["fiscal_year"]) if doc["kpis"] else [],
             "summary": summary,
@@ -216,7 +216,7 @@ def documents(settings: Settings) -> list[dict[str, Any]]:
             "publication_year": r.publication_year, "calendar_year": r.company in calendar,
             "coverage": coverage(r.company), "pages": pages.get(r.doc_id),
             "kpis": n.get("kpis", 0), "entities": n.get("entities", 0),
-            "summary": bool(n.get("summary")),
+            "has_summary": bool(n.get("summary")),
             "indexed": (settings.chunk_dir / f"{r.doc_id}.jsonl").exists(),
         })  # fmt: skip
     return sorted(out, key=lambda d: (-d["fiscal_year"], d["company"]))
