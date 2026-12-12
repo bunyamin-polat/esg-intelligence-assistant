@@ -29,3 +29,14 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --prefix web
       - run: make check-web
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t esg-assistant:ci .
+      # Built, not run: only check that the app and the pipeline's stages import in the image.
+      - run: >-
+          docker run --rm esg-assistant:ci python -c
+          "import esg.api.app, esg.pipeline, esg.parsing.parse, esg.indexing.index, docling, torch;
+          print('torch', torch.__version__)"

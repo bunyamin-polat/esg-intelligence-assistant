@@ -18,12 +18,16 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
     GET  /api/jobs/{doc_id}               a report being built: each stage's state
+
+With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
+the Docker image; in development Vite serves it and forwards /api here.
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import os
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -31,7 +35,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from esg import paths, viewer
@@ -71,12 +75,15 @@ class Settings:
         uploads: Path = paths.UPLOADS,
         raw_root: Path = paths.RAW,
         registry: Path = paths.REGISTRY,
+        web_dist: Path | None = None,
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
         self.uploads = uploads
         self.raw_root = raw_root
         self.registry = registry
+        dist = web_dist or os.environ.get("ESG_WEB_DIST")
+        self.web_dist = Path(dist) if dist else None  # the built web app, if the API serves it
 
     def reports(self) -> list[Report]:
         return load_reports(uploads=self.uploads / "manifest.csv")
@@ -293,7 +300,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Busy as e:
             raise HTTPException(409, str(e)) from e
 
+    if dist := app.state.settings.web_dist:
+        serve_web(app, dist)
     return app
+
+
+def serve_web(app: FastAPI, dist: Path) -> None:
+    """Serve the built web app: its files as they are, any other path (a screen of the app,
+    such as /compare) as index.html, so the app's router shows it. Added after the API's routes,
+    so these come first."""
+    root = dist.resolve()
+    if not (root / "index.html").is_file():
+        raise FileNotFoundError(f"no built web app in {dist}: run `npm --prefix web run build`")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(404, f"no such API route: /{path}")
+        file = (root / path).resolve()
+        if path and file.is_file() and root in file.parents:
+            return FileResponse(file)
+        return FileResponse(root / "index.html")
 
 
 def inspect_upload(settings: Settings, data: bytes) -> dict[str, Any]:
