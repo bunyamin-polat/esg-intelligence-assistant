@@ -7,7 +7,7 @@
   (metric · trend · compare · text), KPI keys, companies and fiscal years. The keys are
   constrained to the schema's, the companies to those in scope.
 - retrieve: runs beside route, over the reports in scope, as in the Phase 4 chain.
-- facts: for a KPI question, code adds facts from SQLite (esg.storage.queries.metric_series):
+- facts: for a KPI question, code adds facts from SQLite (esg.storage.queries.company_series):
   each value as the report writes it, with its page and table cell, and the changes, conversions
   to a common unit, rankings and sums computed from them. A year or company with no value is
   stated as missing.
@@ -46,7 +46,7 @@ from esg.qa.answer import (
     report_name,
     report_period,
 )
-from esg.storage.queries import metric_series, written
+from esg.storage.queries import company_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -180,6 +180,10 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
     text += f" · {report_name(doc_id)}, p. {row['page']}"
     if row["boundary"] != "ghg_protocol":
         text += " · on the company's own boundary"
+    for old in row.get("restated") or []:  # an older report stated the year otherwise
+        text += (
+            f" · restated: {report_name(old['doc_id'])} gave {old['written']} (p. {old['page']})"
+        )
     boxes = ((row["page"], tuple(row["bbox"])),) if row.get("bbox") else ()
     return Fact(f"fact:{doc_id}:{metric}:{year}", text, doc_id, (row["element_id"],),
                 (row["page"],), row["row"], boxes)  # fmt: skip
@@ -194,8 +198,10 @@ def change(series: dict[int, dict], a: int, b: int) -> float | None:
 
 def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
     """Facts for a KPI question: values per company and year, their changes, and across
-    reports their ranking and sum in a common unit. A requested year or company with no value is
-    a fact too, so the model can say what is missing."""
+    companies their ranking and sum in a common unit. Each company has one series (D95): a
+    year's value comes from its newest report in scope that gives it, so two reports of one
+    company never count it twice. A requested year or company with no value is a fact too, so
+    the model can say what is missing."""
     if route["intent"] == "text" or not route["metrics"]:
         return []
     docs = [d for d in doc_ids if company(d) in route["companies"]] or list(doc_ids)
@@ -203,27 +209,28 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
     facts: list[Fact] = []
     for metric in route["metrics"]:
         name = schema.metrics[metric].name
-        focus: dict[str, tuple[int, dict]] = {}  # doc -> (year, row) compared across reports
+        focus: dict[str, tuple[int, dict]] = {}  # company -> (year, row) compared across them
         changes: dict[str, tuple[int, int, float]] = {}
-        for d in docs:
-            series = metric_series(db_path, d, metric)
+        found = company_series(db_path, docs, metric)
+        for key in dict.fromkeys(company(d) for d in docs):
+            series = found.get(key, {})
             asked = sorted(set(route["years"]))  # a change runs from the earlier year
             if not series:
-                note = f"{name}, {label(d)}: no value in its report's KPI tables."
-                facts.append(Fact(f"missing:{d}:{metric}", note))
+                note = f"{name}, {label(key)}: no value in its reports' KPI tables."
+                facts.append(Fact(f"missing:{key}:{metric}", note))
                 continue
             have = sorted(series)
-            span = f"{year_label(d, have[0])} to {year_label(d, have[-1])}"
+            span = f"{year_label(key, have[0])} to {year_label(key, have[-1])}"
             for y in asked:
                 if y not in series:
-                    facts.append(Fact(f"missing:{d}:{metric}:{y}",
-                                      f"{name}, {label(d)} {year_label(d, y)}: not given; its"
-                                      f" report's tables cover {span}."))  # fmt: skip
+                    facts.append(Fact(f"missing:{key}:{metric}:{y}",
+                                      f"{name}, {label(key)} {year_label(key, y)}: not given; its"
+                                      f" reports' tables cover {span}."))  # fmt: skip
             years = [y for y in asked if y in series]
             if not years:
                 if asked:
                     continue
-                latest = coverage_year(d)
+                latest = max(coverage_year(d) or 0 for d in docs if company(d) == key)
                 years = [latest if latest in series else have[-1]]
             if (
                 route["intent"] in ("trend", "compare")
@@ -231,21 +238,21 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                 and years[0] - 1 in series
             ):
                 years = [years[0] - 1, years[0]]
-            facts += [value_fact(d, metric, y, series[y]) for y in years]
-            focus[d] = (years[-1], series[years[-1]])
+            facts += [value_fact(series[y]["doc_id"], metric, y, series[y]) for y in years]
+            focus[key] = (years[-1], series[years[-1]])
             if len(years) >= 2 and route["intent"] in ("trend", "compare"):
                 pct = change(series, years[0], years[-1])
                 if pct is not None:
-                    changes[d] = (years[0], years[-1], pct)
+                    changes[key] = (years[0], years[-1], pct)
                     a, b = series[years[0]], series[years[-1]]
                     values = f"{written(a)} to {written(b)} {b['unit_std'] or ''}".strip()
                     own = (b["unit"] or "").replace(" ", "")
                     if a["unit"] == b["unit"] and own and own != b["unit_std"]:
                         values = f"{written(a)} to {written(b)} {b['unit']}"
-                    text = (f"Change in {name}, {label(d)} {year_label(d, years[0])} to"
-                            f" {year_label(d, years[-1])}: {pct:+.1f}% ({values})"
+                    text = (f"Change in {name}, {label(key)} {year_label(key, years[0])} to"
+                            f" {year_label(key, years[-1])}: {pct:+.1f}% ({values})"
                             " · computed by code")  # fmt: skip
-                    facts.append(Fact(f"change:{d}:{metric}:{years[0]}:{years[-1]}", text))
+                    facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text))
         facts += across_reports(name, metric, focus, changes)
     return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row, f.boxes)
             for n, f in enumerate(facts, start=1)]  # fmt: skip

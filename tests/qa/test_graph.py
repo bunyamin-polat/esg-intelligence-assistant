@@ -73,8 +73,8 @@ def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
     route = COMPARE | {"intent": "metric", "years": [2018]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
     assert texts == [
-        "[F1] Scope 1 emissions, NVIDIA 2018: not given; its report's tables cover 2024 to 2025.",
-        "[F2] Scope 1 emissions, Amazon 2018: not given; its report's tables cover 2024 to 2025.",
+        "[F1] Scope 1 emissions, NVIDIA 2018: not given; its reports' tables cover 2024 to 2025.",
+        "[F2] Scope 1 emissions, Amazon 2018: not given; its reports' tables cover 2024 to 2025.",
     ]
 
 
@@ -154,3 +154,30 @@ def test_a_cut_off_answer_gets_one_retry(db: Path) -> None:
     out = graph.answer_question("Will it keep it?", DOCS, CHUNKS, Retriever(), db, ask=model)
     assert out.attempts == 2 and out.answer == "Yes. NVIDIA keeps matching 100%."
     assert "stops mid-sentence" in model.prompts[1]
+
+
+def test_two_reports_of_a_company_make_one_series(tmp_path: Path) -> None:
+    records = [  # NVIDIA's FY25 report restated its FY24 Scope 1 (D95)
+        kpi("nvidia_fy2024_sr", 2024, 14390, "MT CO2e", 14390, "14,390"),
+        kpi("nvidia_fy2025_sr", 2024, 11896, "MT CO2e", 11896, "11,896"),
+        kpi("nvidia_fy2025_sr", 2025, 12952, "MT CO2e", 12952, "12,952"),
+        kpi("amazon_fy2025_sr", 2024, 15.13, "MMT CO2e", 15130000, "15.13", page=46),
+    ]
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    for doc in {r.doc_id for r in records}:
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in records if r.doc_id == doc)
+        (kpi_dir / f"{doc}.jsonl").write_text(lines)
+    path = tmp_path / "esg.db"
+    build(path, kpi_dir, tmp_path / "entities", tmp_path / "summaries")
+    docs = ["nvidia_fy2024_sr", "nvidia_fy2025_sr", "amazon_fy2025_sr"]
+    route = COMPARE | {"intent": "metric", "years": [2024]}
+    texts = [f.text for f in graph.gather_facts(route, docs, path)]
+    nvidia = next(t for t in texts if "NVIDIA 2024" in t)
+    assert "NVIDIA 2024: 11,896 MT CO2e" in nvidia  # the newest report's value
+    assert "· NVIDIA, FY25 Sustainability Report, p. 29" in nvidia
+    assert "restated: NVIDIA, FY24 Sustainability Report gave 14,390 (p. 29)" in nvidia
+    ranking = next(t for t in texts if "Ranking by" in t)
+    assert ranking.count("NVIDIA") == 1  # one company, though two of its reports are in scope
+    total = next(t for t in texts if "Sum of" in t)
+    assert "26,026" not in total and "15,141,896" in total  # 15,130,000 + 11,896, not + 14,390
