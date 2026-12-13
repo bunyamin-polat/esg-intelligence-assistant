@@ -7,7 +7,15 @@ import yaml
 
 from esg.ingestion.manifest import load_reports, parse_report
 from esg.ingestion.register import add_to_registry, read_registry, register_pdf
-from esg.ingestion.upload import Details, add, incoming_file, inspect, receive, year_in
+from esg.ingestion.upload import (
+    Details,
+    add,
+    drop_stale,
+    incoming_file,
+    inspect,
+    receive,
+    year_in,
+)
 
 COMPANIES = {
     "nvidia": {
@@ -141,3 +149,16 @@ def test_keeps_an_incoming_file_under_its_hash(tmp_path: Path) -> None:
     for bad in ("../../etc/passwd", "a" * 64):
         with pytest.raises(ValueError):
             incoming_file(bad, tmp_path)
+
+
+def test_uploads_nobody_confirmed_for_a_day_are_dropped(tmp_path: Path) -> None:
+    import os
+    import time
+
+    old, fresh = tmp_path / ("a" * 64 + ".pdf"), tmp_path / ("b" * 64 + ".pdf")
+    for path in (old, fresh):
+        path.write_bytes(b"%PDF-1.4")
+    day_ago = time.time() - 25 * 3600
+    os.utime(old, (day_ago, day_ago))
+    drop_stale(tmp_path)
+    assert not old.exists() and fresh.exists()

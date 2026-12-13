@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -35,6 +36,7 @@ from esg.ingestion.manifest import (
 from esg.ingestion.register import add_to_registry, read_registry, register_pdf, sha256_file
 
 INCOMING = paths.UPLOADS / "incoming"
+STALE_S = 24 * 3600  # a waiting upload older than a day was never confirmed
 YEARS = range(2000, 2100)
 # Left out of a new company's key: "Acme AG" -> acme.
 LEGAL_FORMS = {"ag", "sa", "se", "nv", "plc", "inc", "corp", "corporation", "co", "ltd", "llc",
@@ -66,9 +68,19 @@ class Inspection:
     notes: list[str] = field(default_factory=list)
 
 
+def drop_stale(incoming: Path = INCOMING, max_age_s: float = STALE_S) -> None:
+    """Delete waiting files older than `max_age_s`: uploads nobody confirmed (the form was
+    cancelled or closed) and parts of uploads that broke off."""
+    now = time.time()
+    for path in [*incoming.glob("*.pdf"), *incoming.glob("*.part")]:
+        if now - path.stat().st_mtime > max_age_s:
+            path.unlink(missing_ok=True)
+
+
 def receive(data: bytes, incoming: Path = INCOMING) -> Path:
     """Keep an uploaded file under its sha256 until the user confirms what it is."""
     incoming.mkdir(parents=True, exist_ok=True)
+    drop_stale(incoming)
     tmp = incoming / f"receiving-{os.getpid()}-{threading.get_ident()}.part"
     tmp.write_bytes(data)
     path = incoming / f"{sha256_file(tmp)}.pdf"
