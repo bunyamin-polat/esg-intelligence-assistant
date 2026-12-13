@@ -77,10 +77,8 @@ def test_finds_the_unit_in_the_unit_column_label_or_group_row() -> None:
     dims = load_schema().dimensions
     assert find_unit(dims["emissions"], "tCO 2 e", "Scope 1", []) == "tCO 2 e"
     assert find_unit(dims["emissions"], "", "Scope 1", ["GHG Emissions (MT CO2e)"]) == "MT CO2e"
-    label = "GHG emissions intensity (Scope 1 and 2 mtCO 2 e/$M revenue)"
-    assert find_unit(dims["emissions_per_revenue"], "", label, []) == "mtCO 2 e/$M revenue"
+    assert find_unit(dims["energy"], "", "Total energy consumption (MWh)", []) == "MWh"
     assert find_unit(dims["water"], "", "Water withdrawal", ["Energy (MWh)"]) is None
-    assert find_unit(dims["ratio"], "", "PUE", []) == ""
 
 
 def test_rules_map_matching_rows_with_values_units_and_footnotes() -> None:
@@ -92,9 +90,8 @@ def test_rules_map_matching_rows_with_values_units_and_footnotes() -> None:
         ("scope2_market", 2024, 40555, "MT CO2e", None),
         ("renewable_electricity_share", 2025, 100, "%", None),
         ("renewable_electricity_share", 2024, 76, "%", None),
-        ("ghg_intensity_revenue", 2025, 0.1, "mtCO 2 e/$M revenue", None),
-        ("ghg_intensity_revenue", 2024, 0.9, "mtCO 2 e/$M revenue", None),
-    ]  # "Fuels purchased" is no schema metric; the merged water row matches no label
+    ]  # "Fuels purchased" and the intensity are no schema metrics; the merged water row
+    # matches no label
     first = found[0]
     assert (first.page, first.row, first.col, first.value_std) == (29, 2, 1, 12952)
     assert first.bbox == (140.0, 140.0, 230.0, 155.0)

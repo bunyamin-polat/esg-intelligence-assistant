@@ -14,7 +14,7 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
     record = asdict(
         Observation(
             doc_id="nvidia_fy2025_sr",
-            metric="scope3_cat2",
+            metric="scope2_location",
             fiscal_year=2025,
             value=570175,
             unit="MT CO2e",
@@ -25,9 +25,9 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
             col=1,
             bbox=(40.0, 300.0, 120.0, 312.0),
             cell_text="570,175",
-            label="Category 2: Capital goods",
+            label="Scope 2 (location-based)",
             method="llm_mapper",
-            combined_with=("scope3_cat11",),
+            combined_with=("scope2_market",),
             flags=("large_change",),
         )
     )
@@ -45,12 +45,12 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
         con.row_factory = sqlite3.Row
         obs = con.execute("SELECT * FROM metric_observations").fetchone()
         doc = con.execute("SELECT * FROM documents WHERE doc_id = ?", (obs["doc_id"],)).fetchone()
-    assert obs["metric_name"] == "Scope 3 category 2: Capital goods" and obs["topic"] == "climate"
+    assert obs["metric_name"] == "Scope 2 emissions, location-based" and obs["topic"] == "climate"
     assert obs["role"] == "kpi"
     assert (obs["value_std"], obs["unit_std"], obs["verified"]) == (570175, "tCO2e", 0)
     assert json.loads(obs["bbox"]) == [40.0, 300.0, 120.0, 312.0]
     assert json.loads(obs["flags"]) == ["large_change"]
-    assert json.loads(obs["combined_with"]) == ["scope3_cat11"]
+    assert json.loads(obs["combined_with"]) == ["scope2_market"]
     assert (doc["company"], doc["coverage_fiscal_year"]) == ("nvidia", 2025)
     assert not db.with_name("esg.db.part").exists()
 
@@ -118,3 +118,4 @@ def test_a_summary_its_bullets_and_targets_are_loaded(tmp_path: Path, summaries_
         assert bullets.fetchall() == [("climate", "state", "[29]"), ("climate", "target", "[12]")]
         target = con.execute("SELECT goal, target_year, status FROM targets").fetchone()
     assert target == ("Reduce absolute scope 1 and 2 emissions 50%", "FY30", "new")
+

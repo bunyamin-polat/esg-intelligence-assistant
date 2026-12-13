@@ -92,7 +92,7 @@ def make_db(tmp_path: Path, entities: list[dict] = ENTITIES, summary: dict | Non
             kpi("scope1", 2025, 12952, 3),
             kpi("scope1", 2024, 11896, 3),
             kpi("scope3", 2025, 6912577, 7),
-            kpi("scope3_cat2", 2025, 570175, 9, combined_with=("scope3_cat11",)),
+            kpi("scope2_location", 2025, 570175, 9, combined_with=("scope2_market",)),
             kpi("scope1_2_market", 2025, 20000, 5),
         ],
         load_schema(),
@@ -136,7 +136,7 @@ def test_shows_the_kpis_and_the_source_of_the_selected_one(db: Path) -> None:
         "Scope 1 emissions",
         "Scope 1 emissions",
         "Scope 3 emissions",
-        "Scope 3 category 2: Capital goods",
+        "Scope 2 emissions, location-based",
     ]
     assert list(table.value["Value"]) == ["12,952", "11,896", "6,912,577", "570,175"]
     details = " ".join(m.value for m in at.markdown)
@@ -156,8 +156,8 @@ def test_a_value_covering_several_metrics_counts_as_a_warning(db: Path) -> None:
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.sidebar.toggle[0].set_value(True).run()  # only values with a warning
     table = at.dataframe[0]  # the KPI tab; the entity table is [1]
-    assert list(table.value["Metric"]) == ["Scope 3 category 2: Capital goods"]
-    assert "Reported together with Scope 3 category 11" in table.value["Warning"][0]
+    assert list(table.value["Metric"]) == ["Scope 2 emissions, location-based"]
+    assert "Reported together with Scope 2 emissions, market-based" in table.value["Warning"][0]
 
 
 def test_filters_by_year(db: Path) -> None:
@@ -205,7 +205,7 @@ def test_the_summary_shows_kpis_bullets_with_pages_targets_and_standards(
     assert list(glance["Metric"]) == [
         "Scope 1 emissions",
         "Scope 3 emissions",
-        "Scope 3 category 2: Capital goods",
+        "Scope 2 emissions, location-based",
     ]  # the report's own year only, KPIs only
     assert list(targets["By"]) == ["FY30"] and list(targets["Status"]) == ["New"]
     text = " ".join(m.value for m in at.markdown)

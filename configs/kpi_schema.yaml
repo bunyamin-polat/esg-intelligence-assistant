@@ -8,7 +8,7 @@
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (only used to validate others)
-version: 1
+version: 2  # 2: ten core metrics (D102)
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Matching ignores spaces and reads subscript digits as digits ("mtCO 2 e" = "mtCO2e"), but it
@@ -69,36 +69,6 @@ dimensions:
     units:
       "%": 1
       percent: 1
-  ratio:
-    unit: ratio
-    units:
-      ratio: 1
-      "": 1
-  # Intensities per revenue. "gCO2e/$" equals "tCO2e/$M". A per-unit other than revenue (e.g.
-  # Amazon's "gCO2e/$GMS", gross merchandise sales) is left unconverted on purpose.
-  emissions_per_revenue:
-    unit: tCO2e/$M
-    units:
-      tCO2e/$M: 1
-      tCO2e/$M revenue: 1
-      MT CO2e/$M revenue: 1
-      mtCO2e/$M revenue: 1
-      tCO2e per million USD revenue: 1
-      gCO2e/$: 1
-      gCO2e/$ revenue: 1
-      grams of CO2e per $ of revenue: 1  # Amazon's label; found from the KPI test set's errors (E12)
-  energy_per_revenue:
-    unit: MWh/$M
-    units:
-      MWh/$M: 1
-      MWh/$M revenue: 1
-      MWh per million USD revenue: 1
-  water_per_energy:
-    unit: L/kWh
-    units:
-      L/kWh: 1
-      liters/kWh: 1
-      liters per kWh: 1
 
 metrics:
   # Climate: greenhouse gas emissions (GHG Protocol)
@@ -142,24 +112,6 @@ metrics:
     labels: [Scope 3, Total Scope 3, Scope 3 emissions, Indirect value chain emissions (Scope 3)]
     dimension: emissions
     gri: "305-3"
-  ghg_intensity_revenue:
-    name: GHG emissions intensity per revenue
-    topic: climate
-    definition: >-
-      GHG emissions divided by revenue. The scopes it covers (often Scope 1 and 2) are stated in
-      the row label or a footnote.
-    labels: [GHG emissions intensity, Carbon intensity, Emissions intensity]
-    dimension: emissions_per_revenue
-    gri: "305-4"
-  carbon_removal_contracted:
-    name: Carbon removal contracted
-    topic: climate
-    definition: >-
-      Carbon removal the company contracted or purchased in the year (not avoided emissions
-      and not offsets from avoided emissions).
-    labels: [Carbon removal contracted, Contracted carbon removal, Carbon removal purchased]
-    dimension: emissions
-    gri: null
 
   # Energy
   energy_consumption:
@@ -176,29 +128,6 @@ metrics:
     labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity, Renewable energy share]
     dimension: percent
     gri: null
-  cfe_share:
-    name: Carbon-free energy share
-    topic: energy
-    definition: >-
-      Share of electricity matched with carbon-free sources (renewable and nuclear), often on
-      an hourly basis (CFE, 24/7 CFE).
-    labels: [Carbon-free energy (CFE), CFE percentage, Global average CFE, 24/7 CFE]
-    dimension: percent
-    gri: null
-  pue:
-    name: Power usage effectiveness (PUE)
-    topic: energy
-    definition: Data center total facility energy divided by IT equipment energy (1.0 is ideal).
-    labels: [PUE, Power usage effectiveness, Fleet-wide PUE, Average annual PUE]
-    dimension: ratio
-    gri: null
-  energy_intensity_revenue:
-    name: Energy intensity per revenue
-    topic: energy
-    definition: Energy consumed within the organization divided by revenue.
-    labels: [Energy intensity, Energy intensity per revenue]
-    dimension: energy_per_revenue
-    gri: "302-3"
   # Water
   water_withdrawal:
     name: Water withdrawal
@@ -214,21 +143,7 @@ metrics:
     labels: [Water consumption, Total water consumption, Water consumed]
     dimension: water
     gri: "303-5"
-  water_discharge:
-    name: Water discharge
-    topic: water
-    definition: Water returned to surface water, groundwater, seawater or third parties.
-    labels: [Water discharge, Total water discharge, Water discharged]
-    dimension: water
-    gri: "303-4"
-  wue:
-    name: Water usage effectiveness (WUE)
-    topic: water
-    definition: Data center water use divided by IT equipment energy, in liters per kWh.
-    labels: [WUE, Water usage effectiveness]
-    dimension: water_per_energy
-    gri: null
-  # Waste and circularity
+  # Waste
   waste_generated:
     name: Waste generated
     topic: waste
@@ -243,32 +158,6 @@ metrics:
     labels: [Landfill diversion rate, Waste diversion rate, Diversion rate, Waste diverted from landfill]
     dimension: percent
     gri: "306-4"
-  recycled_content_share:
-    name: Recycled content share
-    topic: waste
-    definition: Share of recycled or renewable material in products or packaging, by weight.
-    labels: [Recycled content, Recycled or renewable content, Recycled material share]
-    dimension: percent
-    gri: "301-2"
-
-# Scope 3 categories (GHG Protocol). Each becomes a metric `scope3_cat<N>` with dimension
-# emissions, topic climate and GRI 305-3; its labels are "Category N: <name>" and "<name>".
-scope3_categories:
-  1: Purchased goods and services
-  2: Capital goods
-  3: Fuel- and energy-related activities
-  4: Upstream transportation and distribution
-  5: Waste generated in operations
-  6: Business travel
-  7: Employee commuting
-  8: Upstream leased assets
-  9: Downstream transportation and distribution
-  10: Processing of sold products
-  11: Use of sold products
-  12: End-of-life treatment of sold products
-  13: Downstream leased assets
-  14: Franchises
-  15: Investments
 
 # Climate and environmental goals, read from text (Phase 3, step 6).
 targets:

@@ -34,7 +34,7 @@ ALPHABET_LIKE = table(
         ["GHG emissions 194, 195", "Unit", "2024", "2025"],
         ["Operational emissions"],
         ["Scope 1", "tCO 2 e", "71,700", "86,100"],
-        ["Category 1: Purchased goods and services"],
+        ["Scope 3"],
         ["GHGP-aligned", "tCO 2 e", "3,584,000", "4,023,000"],
         ["Ambition-based", "tCO 2 e", "834,000", "1,056,000"],
     ]
@@ -66,7 +66,7 @@ def test_the_prompt_holds_the_metrics_and_the_table(monkeypatch: pytest.MonkeyPa
     llm.extract(llm.MAPPER, "alphabet_fy2025_er", [ALPHABET_LIKE], SCHEMA)
     [prompt] = prompts
     assert "{{" not in prompt
-    assert "- scope3_cat1: Scope 3 category 1" in prompt
+    assert "- scope3: Scope 3 emissions" in prompt
     assert "row 4: c0: GHGP-aligned | c1: tCO 2 e" in prompt
     assert "Report: alphabet_fy2025_er" in prompt and "Page 90" in prompt
 
@@ -76,9 +76,9 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
         rows=[
             {"row": 2, "label": "Scope 1", "metric": "scope1", "unit": "tCO2e",
              "boundary": "ghg_protocol"},
-            {"row": 4, "label": "GHGP-aligned", "metric": "scope3_cat1", "unit": "tCO2e",
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
              "boundary": "ghg_protocol"},
-            {"row": 5, "label": "Ambition-based", "metric": "scope3_cat1", "unit": "tCO2e",
+            {"row": 5, "label": "Ambition-based", "metric": "scope3", "unit": "tCO2e",
              "boundary": "company_specific"},
             {"row": 4, "label": "Scope 2 (market-based)", "metric": "scope2_market",
              "unit": "", "boundary": "ghg_protocol"},  # quotes another row's label
@@ -92,10 +92,10 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
     assert [(o.metric, o.fiscal_year, o.value_std, o.boundary) for o in found] == [
         ("scope1", 2024, 71700, "ghg_protocol"),
         ("scope1", 2025, 86100, "ghg_protocol"),
-        ("scope3_cat1", 2024, 3584000, "ghg_protocol"),
-        ("scope3_cat1", 2025, 4023000, "ghg_protocol"),
-        ("scope3_cat1", 2024, 834000, "company_specific"),
-        ("scope3_cat1", 2025, 1056000, "company_specific"),
+        ("scope3", 2024, 3584000, "ghg_protocol"),
+        ("scope3", 2025, 4023000, "ghg_protocol"),
+        ("scope3", 2024, 834000, "company_specific"),
+        ("scope3", 2025, 1056000, "company_specific"),
     ]
     assert found[3].unit == "tCO 2 e" and (found[3].row, found[3].col) == (4, 3)
     assert (stats["rejected_label"], stats["rejected_no_row"], stats["llm_calls"]) == (1, 1, 1)
@@ -104,7 +104,7 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
 def test_writer_values_are_cited_where_the_table_holds_them(monkeypatch) -> None:
     answer = VALUES(
         values=[
-            {"label": "GHGP-aligned", "metric": "scope3_cat1", "fiscal_year": 2025,
+            {"label": "GHGP-aligned", "metric": "scope3", "fiscal_year": 2025,
              "value": 4023000, "unit": "tCO2e", "boundary": "ghg_protocol"},
             {"label": "Scope 1", "metric": "scope1", "fiscal_year": 2025, "value": 86000,
              "unit": "tCO2e", "boundary": "ghg_protocol"},  # not in the table
@@ -193,12 +193,12 @@ def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) 
 def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) -> None:
     answer = ROWS(
         rows=[
-            {"row": 3, "label": "Category 1: Purchased goods and services",
-             "metric": "scope3_cat1", "unit": "", "boundary": "ghg_protocol"},  # the group row
-            {"row": 4, "label": "GHGP-aligned", "metric": "scope3_cat1", "unit": "tCO2e",
+            {"row": 3, "label": "Scope 3",
+             "metric": "scope3", "unit": "", "boundary": "ghg_protocol"},  # the group row
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
              "boundary": "ghg_protocol"},
         ]
-    )  # fmt: skip  # Alphabet p. 90: the group row carries a schema label but no values
+    )  # fmt: skip  # like Alphabet p. 90: a group row with a schema label but no values
     canned(monkeypatch, answer)
     found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, one_row=True)
     assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]
