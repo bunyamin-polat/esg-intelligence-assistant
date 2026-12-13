@@ -33,6 +33,7 @@ from esg.extraction import schema as kpi_schema
 from esg.extraction.schema import load_schema
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.KPI
 
@@ -120,7 +121,8 @@ def main(
     if todo and llm.is_local(llm.model_config()["model"]) and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
-    for doc_id in todo:
+
+    def work(doc_id: str) -> None:
         records, meta = extract_report(doc_id, clean_dir)
         write_outputs(doc_id, records, meta, out_dir)
         print(
@@ -132,7 +134,9 @@ def main(
                 f"{doc_id}: {meta['stats']['cells_not_read']} cells of mapped rows hold digits"
                 " but no single value, so they were skipped"
             )
-    return 0
+
+    with only_run("kpi"):
+        return each_document(todo, work)
 
 
 if __name__ == "__main__":

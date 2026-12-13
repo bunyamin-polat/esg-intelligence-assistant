@@ -32,6 +32,7 @@ from docling_core.types.doc import ContentLayer, DoclingDocument, PictureItem
 
 from esg import paths
 from esg.ingestion.manifest import load_reports
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "docling"
 
@@ -216,10 +217,12 @@ def main(argv: list[str] | None = None, out_dir: Path = OUT_DIR) -> int:
     sha256 = registry_sha256()
     docling_version = version("docling")
     converter = None
-    for doc_id in select_docs(argv):
+
+    def work(doc_id: str) -> None:
+        nonlocal converter
         if is_up_to_date(Outputs.for_doc(doc_id, out_dir), sha256[doc_id], docling_version):
             print(f"{doc_id}: up to date, skipped")
-            continue
+            return
         if converter is None:
             converter = build_converter()  # models load only when there is work to do
         meta = parse_pdf(reports[doc_id].pdf_path(), doc_id, sha256[doc_id], converter, out_dir)
@@ -227,7 +230,9 @@ def main(argv: list[str] | None = None, out_dir: Path = OUT_DIR) -> int:
             f"{doc_id}: {meta['n_pages']} pages in {meta['seconds']} s, "
             f"peak memory {meta['peak_rss_mb']} MB -> {out_dir}"
         )
-    return 0
+
+    with only_run("parse"):
+        return each_document(select_docs(argv), work)
 
 
 if __name__ == "__main__":

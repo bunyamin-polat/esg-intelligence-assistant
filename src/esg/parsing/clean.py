@@ -43,6 +43,7 @@ from docling_core.types.doc import (
 from esg import paths
 from esg.parsing.parse import OUT_DIR as DOCLING_DIR
 from esg.parsing.parse import select_docs, write_atomic
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "clean"
 
@@ -421,14 +422,17 @@ def write_outputs(result: Result, doc_id: str, out_dir: Path = OUT_DIR) -> None:
 def main(
     argv: list[str] | None = None, docling_dir: Path = DOCLING_DIR, out_dir: Path = OUT_DIR
 ) -> int:
-    for doc_id in select_docs(argv):
+
+    def work(doc_id: str) -> None:
         doc = DoclingDocument.load_from_json(docling_dir / f"{doc_id}.json")
         result = clean_document(doc, doc_id)
         write_outputs(result, doc_id, out_dir)
         kept = Counter(element["type"] for element in result.elements)
         print(f"{doc_id}: kept {dict(sorted(kept.items()))}, {len(result.figures)} data figures")
         print(f"{doc_id}: dropped {dict(sorted(result.dropped.items()))}")
-    return 0
+
+    with only_run("clean"):
+        return each_document(select_docs(argv), work)
 
 
 if __name__ == "__main__":
