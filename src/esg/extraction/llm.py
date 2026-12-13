@@ -27,7 +27,7 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
@@ -580,6 +580,28 @@ def apply_values(
     return out
 
 
+def majority(answers: Sequence[Any], output: type[BaseModel]) -> Any:
+    """One answer from several to the same table: the row mappings (row, metric, boundary) that
+    more than half of them give, each as the first answer gave it. With one answer, that answer;
+    None when no answer parsed."""
+    if len(answers) == 1:
+        return answers[0]
+    parsed = [a for a in answers if a is not None]
+    if not parsed:
+        return None
+
+    def key(m: Any) -> tuple:
+        return (m.row, m.metric, m.boundary)
+
+    counts = Counter(key(m) for a in parsed for m in {key(m): m for m in a.rows}.values())
+    kept: dict[tuple, Any] = {}
+    for a in parsed:
+        for m in a.rows:
+            if counts[key(m)] * 2 > len(answers) and key(m) not in kept:
+                kept[key(m)] = m
+    return output(rows=list(kept.values()))
+
+
 def extract(
     method: str,
     doc_id: str,
@@ -592,13 +614,15 @@ def extract(
     one_row: bool | None = None,
     pdf_fallback: bool | None = None,
     model: str | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> list[Observation]:
     """Ask the model about every table with a year header (only on `pages`, if given). With
     `pdf_fallback`, a table that names no years is first rebuilt from the PDF's words (E4).
-    `prompt`, `one_row`, `pdf_fallback` and `model` override configs/models.yaml, for
-    experiments (E2-E4)."""
+    `prompt`, `one_row`, `pdf_fallback`, `model` and the role settings in `overrides` (such as
+    `providers`, `reasoning_effort`, `votes`) override configs/models.yaml, for experiments
+    (E2-E4, E21)."""
     stats = Counter() if stats is None else stats
-    config = with_call_settings(model_config(), "kpi")
+    config = with_call_settings(model_config(), "kpi") | (overrides or {})
     if model is not None:
         config["model"] = model
     prompt = prompt_file(method, config, prompt)
@@ -620,9 +644,12 @@ def extract(
         if table.get("source") == "pdf_words":
             stats["tables_rebuilt_from_pdf"] += 1
         jobs.append((table, grid, lay, build_prompt(prompt, schema, doc_id, table, grid)))
+    votes = int(config.get("votes", 1)) if method == MAPPER else 1
     start = time.perf_counter()
-    answers = in_parallel(lambda job: ask(job[3], output, config), jobs, parallel_calls("kpi"))
-    stats["llm_calls"] += len(jobs)
+    asked = [job for job in jobs for _ in range(votes)]
+    replies = in_parallel(lambda job: ask(job[3], output, config), asked, parallel_calls("kpi"))
+    answers = [majority(replies[i : i + votes], output) for i in range(0, len(replies), votes)]
+    stats["llm_calls"] += len(asked)
     stats["llm_seconds"] += round(time.perf_counter() - start, 1)  # the calls' wall time
     out = []
     for (table, grid, lay, _), answer in zip(jobs, answers, strict=True):

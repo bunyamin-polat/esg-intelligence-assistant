@@ -344,3 +344,19 @@ def test_a_unit_split_over_two_columns_is_read_whole() -> None:
     rows = [["Waste", "Unit", "", "2023", "2024"], ["Total", "Metric", "tons", "52,100", "1"]]
     grid = Grid.from_table(table(rows))
     assert unit_text(grid, layout(grid), 1) == "Metric tons"
+
+
+def test_several_answers_to_one_table_keep_the_rows_most_give() -> None:
+    def answer(*rows):
+        return ROWS(rows=[{"row": r, "label": f"row {r}", "metric": m, "unit": "t",
+                           "boundary": "ghg_protocol"} for r, m in rows])  # fmt: skip
+
+    one = answer((3, "scope1"), (6, "scope2_market"))
+    two = answer((3, "scope1"))
+    three = answer((3, "scope1"), (6, "scope2_location"))
+    kept = llm.majority([one, two, three], ROWS)
+    assert [(m.row, m.metric) for m in kept.rows] == [(3, "scope1")]  # row 6: no majority
+    assert llm.majority([one, None, one], ROWS).rows == one.rows  # 2 of 3
+    assert llm.majority([one, None, None], ROWS).rows == []  # one answer of three is no majority
+    assert llm.majority([None, None, None], ROWS) is None
+    assert llm.majority([two], ROWS) is two
