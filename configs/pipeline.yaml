@@ -1,12 +1,18 @@
 # Build pipeline stages in run order. Each stage is a module run as `python -m <module>`.
 # `make pipeline` (esg.pipeline) and the Airflow DAG both read this list.
+# A gate checks the catalogue: when it fails, nothing is built. The stages after the gates build
+# each report on its own; one that fails for some reports lets the next stages go on with the
+# others. An upload runs only the stages after the gates, for its one report.
 stages:
   - name: download
     module: esg.ingestion.download
+    gate: true
   - name: register
     module: esg.ingestion.register
+    gate: true
   - name: validate
     module: esg.ingestion.validate
+    gate: true
   - name: parse
     module: esg.parsing.parse
   - name: clean

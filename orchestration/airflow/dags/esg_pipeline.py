@@ -3,8 +3,9 @@
 Each task runs one stage module in the project environment (`uv run python -m ...`), the
 same command `make pipeline` runs; both read the stage order from configs/pipeline.yaml.
 Airflow only orchestrates and shows the runs; the work and its dependencies stay in the
-project. The DAG has no schedule: `make airflow` triggers a run, e.g. after code or data
-changes.
+project. A stage that fails for some reports does not hold back the stages after it (they build
+from the reports that succeeded); the run still ends as failed. The DAG has no schedule:
+`make airflow` triggers a run, e.g. after code or data changes.
 """
 
 from pathlib import Path
@@ -24,14 +25,21 @@ with DAG(
     tags=["esg", "build"],
     doc_md=__doc__,
 ):
-    # Each task waits for the one before it.
-    chain(
-        *(
-            BashOperator(
-                task_id=stage["name"],
-                bash_command=f"uv run python -m {stage['module']}",
-                cwd=str(PROJECT_ROOT),
-            )
-            for stage in STAGES
+    # Each task waits for the one before it. A gate (a catalogue check) must succeed. A stage that
+    # follows another report-building stage also runs when that one failed for some reports
+    # ("one_done": it went on with the others); it does not run when a gate failed before.
+    tasks = [
+        BashOperator(
+            task_id=stage["name"],
+            bash_command=f"uv run python -m {stage['module']}",
+            cwd=str(PROJECT_ROOT),
+            trigger_rule="one_done" if i and not (stage.get("gate") or STAGES[i - 1].get("gate"))
+            else "all_success",
         )
-    )
+        for i, stage in enumerate(STAGES)
+    ]  # fmt: skip
+    chain(*tasks)
+    # The run shows as failed when any stage failed, though the stages after it went on
+    # (Airflow's watcher pattern: a run takes the state of its last task otherwise).
+    tasks >> BashOperator(task_id="any_stage_failed", bash_command="exit 1",
+                          trigger_rule="one_failed")  # fmt: skip

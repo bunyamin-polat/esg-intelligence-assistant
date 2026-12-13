@@ -1,3 +1,4 @@
+import pytest
 from docling_core.types.doc import (
     BoundingBox,
     ContentLayer,
@@ -277,3 +278,12 @@ def test_markdown_marks_each_page() -> None:
     assert markdown.index("<!-- page 2 -->") < markdown.index("## Societal Impact")
     assert markdown.index("<!-- page 3 -->") < markdown.index("Scope 1 emissions by year")
     assert "| Metric | FY25 |" in markdown
+
+
+def test_a_report_without_a_text_layer_is_stopped_with_a_reason() -> None:
+    from esg.parsing.clean import NoTextLayer, require_text
+
+    text = [{"type": "text", "text": "x" * 2200}]
+    require_text(text * 10, n_pages=10, doc_id="real")  # 2,200 characters a page, as in the corpus
+    with pytest.raises(NoTextLayer, match="scanned PDF"):
+        require_text([{"type": "text", "text": "Page 1"}], n_pages=40, doc_id="scan")

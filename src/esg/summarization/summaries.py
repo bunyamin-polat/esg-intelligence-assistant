@@ -43,6 +43,7 @@ from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "summaries"
 CONFIG = paths.ROOT / "configs" / "summary.yaml"
@@ -514,14 +515,17 @@ def main(
     if todo and llm.is_local(config()["model"]["name"]) and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
-    for doc_id in todo:
+
+    def work(doc_id: str) -> None:
         summary, meta = summarize_report(doc_id, clean_dir)
         write_outputs(doc_id, summary, meta, out_dir)
         print(
             f"{doc_id}: {meta['n_bullets']} bullets in {meta['n_topics']} topics,"
             f" {meta['n_targets']} targets in {meta['seconds']} s -> {out_dir}"
         )
-    return 0
+
+    with only_run("summarize"):
+        return each_document(todo, work)
 
 
 if __name__ == "__main__":

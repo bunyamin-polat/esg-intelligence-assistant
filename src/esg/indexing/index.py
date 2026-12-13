@@ -37,6 +37,7 @@ from esg.indexing import retrieval
 from esg.indexing.chunks import Chunk, chunk_elements
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.CHUNKS
 INDEX_DIR = paths.INDEX
@@ -211,14 +212,17 @@ def main(
     if todo and local and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
-    for doc_id in todo:
+
+    def work(doc_id: str) -> None:
         found, meta = index_report(doc_id, collection, clean_dir)
         write_outputs(doc_id, found, meta, out_dir)
         print(
             f"{doc_id}: {meta['n_chunks']} chunks ({meta['n_table_rows']} table rows),"
             f" embedded in {meta['seconds']} s -> {out_dir}"
         )
-    return 0
+
+    with only_run("index"):
+        return each_document(todo, work)
 
 
 if __name__ == "__main__":

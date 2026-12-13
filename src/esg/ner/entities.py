@@ -32,6 +32,7 @@ from esg.ner import extractors, names
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
+from esg.stages import each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "entities"
 ABBREVIATION_GAP = re.compile(r"\s*\(\s*$")
@@ -177,14 +178,17 @@ def main(
     if todo and llm.is_local(config()["models"]["llm"]["name"]) and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
-    for doc_id in todo:
+
+    def work(doc_id: str) -> None:
         found, meta = extract_report(doc_id, clean_dir)
         write_outputs(doc_id, found, meta, out_dir)
         print(
             f"{doc_id}: {meta['n_entities']} entities ({meta['n_mentions']} mentions)"
             f" in {meta['seconds']} s -> {out_dir}"
         )
-    return 0
+
+    with only_run("entities"):
+        return each_document(todo, work)
 
 
 if __name__ == "__main__":

@@ -32,3 +32,9 @@ def make_pdf(tmp_path: Path) -> MakePdf:
         return path
 
     return _make
+
+
+@pytest.fixture(autouse=True)
+def stage_locks_in_tmp(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """Stages take their lock under a temporary folder, not under data/."""
+    monkeypatch.setattr("esg.stages.LOCKS", tmp_path_factory.mktemp("locks"))

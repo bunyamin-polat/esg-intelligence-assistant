@@ -16,32 +16,45 @@ def test_every_configured_stage_is_an_importable_module() -> None:
         assert importlib.util.find_spec(stage.module) is not None, stage.module
 
 
-def test_main_runs_stages_in_order_and_stops_at_a_failure(tmp_path: Path, monkeypatch) -> None:
+def run_main(tmp_path: Path, monkeypatch, failing: str) -> tuple[int, list[str]]:
     config = tmp_path / "pipeline.yaml"
+    names = ("download", "register", "validate", "parse", "kpi", "build_db")
     config.write_text(
         "stages:\n"
-        "  - {name: a, module: m.a}\n"
-        "  - {name: b, module: m.b}\n"
-        "  - {name: c, module: m.c}\n",
+        + "".join(
+            f"  - {{name: {n}, module: m.{n}, gate: {str(n in names[:3]).lower()}}}\n"
+            for n in names
+        ),
         encoding="utf-8",
     )
     calls = []
 
     def fake_run(cmd, cwd):
         calls.append(cmd[-1])
-        return subprocess.CompletedProcess(cmd, returncode=1 if cmd[-1] == "m.b" else 0)
+        return subprocess.CompletedProcess(cmd, returncode=1 if cmd[-1] == f"m.{failing}" else 0)
 
     monkeypatch.setattr(pipeline.subprocess, "run", fake_run)
-    assert pipeline.main(config) == 1
-    assert calls == ["m.a", "m.b"]
+    return pipeline.main(config), calls
+
+
+def test_a_failing_gate_stops_the_run(tmp_path: Path, monkeypatch) -> None:
+    code, calls = run_main(tmp_path, monkeypatch, failing="validate")
+    assert code == 1 and calls == ["m.download", "m.register", "m.validate"]
+
+
+def test_a_stage_with_failed_reports_lets_the_others_build(tmp_path: Path, monkeypatch) -> None:
+    code, calls = run_main(tmp_path, monkeypatch, failing="parse")
+    assert code == 1  # the run says that reports failed ...
+    assert calls[-2:] == ["m.kpi", "m.build_db"]  # ... and builds the database from the rest
 
 
 def fake_stages(tmp_path: Path, monkeypatch, failing: str = "") -> tuple[Path, list]:
     config = tmp_path / "pipeline.yaml"
+    gates = ("download", "register", "validate")
     config.write_text(
         "stages:\n"
-        + "".join(f"  - {{name: {n}, module: m.{n}}}\n" for n in
-                  ("download", "register", "validate", "parse", "kpi", "build_db"))
+        + "".join(f"  - {{name: {n}, module: m.{n}, gate: {str(n in gates).lower()}}}\n"
+                  for n in (*gates, "parse", "kpi", "build_db"))
         ,
         encoding="utf-8",
     )  # fmt: skip
@@ -78,3 +91,11 @@ def test_stops_at_the_stage_that_fails(tmp_path: Path, monkeypatch) -> None:
         pipeline.run_document("x_fy2024_upload", lambda n, s: heard.append((n, s)), config)
     assert heard[-1] == ("kpi", "failed")
     assert [c[0] for c in calls] == ["m.parse", "m.kpi"]
+
+
+def test_the_catalogue_checks_are_the_gates() -> None:
+    assert [s.name for s in pipeline.load_stages() if s.gate] == [
+        "download",
+        "register",
+        "validate",
+    ]

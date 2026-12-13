@@ -57,3 +57,19 @@ def test_stops_with_a_message_when_ollama_is_not_running(dirs, monkeypatch, caps
     assert kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 1
     assert "Ollama is not running" in capsys.readouterr().err
     assert not (out / f"{DOC}.jsonl").exists()
+
+
+def test_a_report_that_fails_does_not_stop_the_others(dirs, monkeypatch, capsys) -> None:
+    clean, out = dirs
+    other = "amd_fy2025_crr"
+    (clean / f"{other}.jsonl").write_text(json.dumps({"type": "text"}) + "\n", encoding="utf-8")
+
+    def extract(method, doc_id, *args, **kwargs):
+        if doc_id == other:
+            raise RuntimeError("the model gave no answer")
+        return found()
+
+    monkeypatch.setattr(llm, "extract", extract)
+    assert kpi.main(["--docs", other, DOC], out_dir=out, clean_dir=clean) == 1
+    assert (out / f"{DOC}.jsonl").exists() and not (out / f"{other}.jsonl").exists()
+    assert f"{other}: failed, RuntimeError: the model gave no answer" in capsys.readouterr().err
