@@ -64,6 +64,10 @@ DATA_FIGURE_CLASSES = frozenset(
     }
 )
 MIN_FIGURE_AREA = 0.02  # share of the page: charts take 11-19 % in the pilot, icons 0.1 %
+# Text per page below which a report has no text layer: the 25 reports of the corpus hold 2,200 to
+# 5,500 characters a page, a scanned PDF almost none. OCR is off (esg.parsing.parse), so such a
+# report is stopped with a reason instead of giving empty outputs.
+MIN_TEXT_PER_PAGE = 100
 # Pictures whose inner text is a label, not content: a brand name, a scribbled name (the
 # caption holds it) or an icon's word.
 LABEL_PICTURE_CLASSES = frozenset({"logo", "signature", "icon"})
@@ -408,6 +412,20 @@ def to_markdown(elements: list[dict[str, Any]]) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+class NoTextLayer(ValueError):
+    """A report whose pages carry almost no text: a scanned PDF."""
+
+
+def require_text(elements: list[dict[str, Any]], n_pages: int, doc_id: str) -> None:
+    """Raise NoTextLayer for a report with fewer than MIN_TEXT_PER_PAGE characters a page."""
+    per_page = sum(len(e.get("text") or "") for e in elements) / max(n_pages, 1)
+    if per_page < MIN_TEXT_PER_PAGE:
+        raise NoTextLayer(
+            f"{doc_id}: {per_page:.0f} characters of text a page; a scanned PDF? Text recognition"
+            " (OCR) is off, so it cannot be read"
+        )
+
+
 def write_outputs(result: Result, doc_id: str, out_dir: Path = OUT_DIR) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -426,6 +444,7 @@ def main(
     def work(doc_id: str) -> None:
         doc = DoclingDocument.load_from_json(docling_dir / f"{doc_id}.json")
         result = clean_document(doc, doc_id)
+        require_text(result.elements, len(doc.pages), doc_id)
         write_outputs(result, doc_id, out_dir)
         kept = Counter(element["type"] for element in result.elements)
         print(f"{doc_id}: kept {dict(sorted(kept.items()))}, {len(result.figures)} data figures")
