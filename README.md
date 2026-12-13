@@ -103,7 +103,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - **Overview:** its period, E/S/G coverage, four KPIs of the year with the change, four highlights from its summary, the standards it names and its targets in one line ("6 targets · 3 achieved · 2 new").
   - **Topics, KPIs, Entities and Targets** each have a tab; entities can be filtered.
 - **Compare:** a KPI of the companies in scope on one chart, by year.
-  - **One line per company:** each year comes from the company's newest report in scope that gives it, since later reports often restate earlier years (in the corpus, 32 of 220 company-years). A restated value is marked ↺, and its tooltip says what the older report gave.
+  - **One line per company:** each year comes from the company's newest report in scope that gives it, since later reports often restate earlier years (in the corpus, 32 of 217 company-years). A restated value is marked ↺, and its tooltip says what the older report gave.
   - **Two views:** the values on a log scale, or each company's change since the first year they all report.
   - **Metrics list:** each metric says in how many of the reports it has a value.
 
@@ -220,19 +220,22 @@ A question over several reports goes to a query graph (LangGraph, `esg.qa.graph`
 - **Facts from the database:** the graph reads the values from the database, with page and table cell. Code puts them in one unit and computes changes, rankings and sums; the model only phrases them.
 - **Number check:** code checks every number of the answer against its sources. On a miss the model answers once more, and a miss that stays is marked.
 
-On 16 questions across the NVIDIA, Alphabet and Amazon reports, with answers computed from their hand-checked KPI tables (E17b, three runs):
+On 17 questions across the five companies' latest reports (compare, trend, total and a future year no report holds), whose values come from the KPI store and were each confirmed on their table by a jury of three model families:
 
-| | Correct, as written | Correct, paraphrased | Seconds per question |
+| | Correct | False "no answer" | Seconds per question |
 | --- | --- | --- | --- |
-| Retrieval chain over the three reports | 0.61 | 0.36 | 4.3 |
-| **Query graph** | **0.99** | **1.00** | **4.4** |
+| Retrieval chain over the five reports | 0.57 | 0.27 | 7.8 |
+| **Query graph** | **1.00** | **0.00** | **3.6** |
+
+Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
 
 On one report the chain is as accurate and two to three times faster, so it keeps those questions (`esg.qa.ask`).
 
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
 uv run python -m esg.eval.corpus --runs 3            # chain and graph on questions across reports
-uv run python -m esg.qa.graph "Which of NVIDIA, Alphabet and Amazon emitted the most Scope 1?"
+uv run python -m esg.eval.corpus_draft --verify      # redraft that set from the KPI store, jury-checked
+uv run python -m esg.qa.graph "Which of NVIDIA, AMD and Amazon emitted the most Scope 1?"
 make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
 ```
 
