@@ -4,7 +4,7 @@ Source-grounded analysis of corporate sustainability reports. Extract ESG metric
 
 [![CI](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml)
 
-> **Status: early development.** The report catalogue, the ingestion pipeline, document parsing and KPI extraction (on the pilot report) are in place. Retrieval, Q&A and the app are in progress; see the [roadmap](#roadmap).
+> **Status:** the 25 reports of the corpus are built end to end (KPIs, entities, summaries, search index), the web app asks, compares and shows them, and reports from other companies can be uploaded. Next: deployment on Google Cloud Run; see the [roadmap](#roadmap).
 
 ## Why
 
@@ -15,13 +15,13 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | | Feature | Status |
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Available (web app; about 10–25 s a page to build) |
-| 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts, summaries and corpus-wide Q&A | Available in the web app for the processed reports; the whole corpus is next |
-| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (three FY2025 reports, evaluated) |
-| 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (pilot report; checked on each company's latest report) |
-| 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (pilot report) |
-| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (pilot report, evaluated) |
-| 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | Available (pilot report, evaluated) |
-| 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | Available (pilot report, evaluated) |
+| 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts (one line per company, restated values marked), summaries and corpus-wide Q&A | Available (25 reports) |
+| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; the query graph evaluated on three FY2025 reports) |
+| 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (25 reports and uploads) |
+| 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (25 reports; tested on three reports from outside the corpus) |
+| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (all reports; evaluated on the pilot) |
+| 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | Available (all reports; evaluated on five reports) |
+| 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | Available (all reports; evaluated on the pilot) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
 
 ## How it works
@@ -51,18 +51,18 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. The LLM stages (KPIs, entities, answers) and the embeddings run through [OpenRouter](https://openrouter.ai): copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` (a key with a credit limit; a full pilot run costs a few cents). To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. The LLM stages (KPIs, entities, answers) and the embeddings run through [OpenRouter](https://openrouter.ai): copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` (a key with a credit limit; building all 25 reports took about 3 hours and $7, one report takes 10–30 minutes and $0.1–0.6). To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
 
 ```bash
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
 make setup      # create the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
-make pipeline   # download, register and validate the 25 reports; parse, clean and extract the pilot's KPIs into SQLite
+make pipeline   # download, register and validate the 25 reports, then build them into SQLite and the search index
 make help       # list every command
 ```
 
-`make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml) in order. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
+`make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml) in order. A report that fails at a stage (a broken or scanned PDF, an answer the model never gives) is reported and skipped; the others go on, the database is built from those that succeeded, and the run ends with an error naming the stages that failed. Two runs of the same stage cannot write its files at once. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
 
 Parsed reports land in `data/processed/`: `docling/` holds Docling's lossless output, `clean/` the kept elements as JSONL (one element per line with its page, bounding box and section), the data figures, and a Markdown view with page markers for reading.
 
@@ -103,13 +103,15 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - **Overview:** its period, E/S/G coverage, four KPIs of the year with the change, four highlights from its summary, the standards it names and its targets in one line ("6 targets · 3 achieved · 2 new").
   - **Topics, KPIs, Entities and Targets** each have a tab; entities can be filtered.
 - **Compare:** a KPI of the companies in scope on one chart, by year.
+  - **One line per company:** each year comes from the company's newest report in scope that gives it, since later reports often restate earlier years (in the corpus, 32 of 220 company-years). A restated value is marked ↺, and its tooltip says what the older report gave.
   - **Two views:** the values on a log scale, or each company's change since the first year they all report.
   - **Metrics list:** each metric says in how many of the reports it has a value.
 
   Selecting a point or a value opens its cell on the page.
 - **Add a report:** upload a PDF.
   - The app first checks whether the report is already in the library (same file, or the same text on its first pages).
-  - It suggests the company, year, period and title from the cover; the user confirms them.
+  - It suggests the company, year, period and title from the cover; the user confirms them. The year is the latest one the cover names whose period ended before the report came out, so a title year that is the publication year ("2026 Environmental Report") or a goal year is not taken.
+  - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
   - The pipeline's own stages then build it in the background, one report at a time, and the screen follows each stage. It takes about 10–25 seconds a page.
   - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
 
@@ -136,7 +138,7 @@ CI builds the image on every push and checks that the app and the pipeline's sta
 Each report table goes through three steps:
 
 1. **The LLM names the metrics.** It is told which row reports which metric, reading group rows the way a person does ("Market-based" under "Scope 2 emissions" is Scope 2, market-based). It never writes a number.
-2. **Code reads the values.** Every number, year and unit comes from the cell, and units are converted through the table in [`configs/kpi_schema.yaml`](configs/kpi_schema.yaml). A table the parser broke is rebuilt from the PDF's own words.
+2. **Code reads the values.** Every number, year and unit comes from the cell, and units are converted through the table in [`configs/kpi_schema.yaml`](configs/kpi_schema.yaml). Units are read by rules, not by a list of each company's spellings: case, spacing, plurals, "CO2-e" and scale words ("billions of gallons") do not matter, while case is kept where it changes a unit ("Mt" megatonnes, "MT" metric tons). A table the parser broke is rebuilt from the PDF's own words. A footnote mark set small after its number ("3.31¹") stays apart from it, and a table that starts a new section under its own year header reads that section by it. Where a table cannot be read safely, such as column groups that repeat each year, no value is given rather than a wrong one.
 3. **Code checks the values.** Totals must add up, shares must stay within 0–100 %, and large jumps from one year to the next are flagged. A flagged value is kept and shown with its warning.
 
 The method was chosen by experiment. Each candidate was scored against hand-checked gold values: two development sets (NVIDIA FY2025, Alphabet's GHG table) and a held-out test set (Amazon's carbon footprint table), measured once after the method was frozen:
@@ -157,6 +159,20 @@ The method was chosen with Qwen3 30B-A3B. The model was then compared the same w
 | Qwen3 4B Instruct | 0.65 | 92 s | – |
 
 Qwen3.8 27B keeps the development score, and on the test table it no longer takes Amazon's total footprint for Scope 1 + 2. It is about three times slower, which suits a pipeline that runs offline. Its remaining test errors are 7 intensity values whose unit phrasing is not in the schema. The smaller and mixture-of-experts candidates skip whole tables, such as NVIDIA's energy, waste and water tables. The gold sets, the metric and every experiment are described in [`docs/evaluation.md`](docs/evaluation.md).
+
+The KPIs are ten core metrics. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
+
+### Reports it was not built on
+
+The reading rules were made general by uploading reports the code had never seen. Each problem was fixed by a rule rather than a company-specific entry, and every fix was measured on all 25 corpus reports so that no corpus value changed by accident:
+
+| Uploaded report | What went wrong | Rule added |
+| --- | --- | --- |
+| Nestlé 2023 (food) | "3.31¹" read as 3.311; the renewable share of all energy taken for renewable electricity; "Million tonnes" unknown; a "Total" row read from another column group | footnote marks by the size and height of their ink; a sharper metric definition; emissions in a mass unit are CO2e; column groups are not read |
+| Alphabet FY2025 (environment only) | water rows read with another section's columns; "Metric \| tons" split over two cells | each section by its own year header; a split unit joined |
+| Intel 2021 | "(billions of gallons)" read as gallons, a billion times too small | a unit never loses its scale word |
+
+On Alphabet's GHG table, checked by hand earlier, the upload read 35 of 35 values right.
 
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
@@ -277,7 +293,7 @@ Five companies of the AI infrastructure chain, from the chips that compute to th
 | Equinix | data centres | Sustainability Report | 2021–2025 (calendar year) |
 | Amazon | cloud | Sustainability Report | 2021–2025 (calendar year) |
 
-Each company's 2020 report is kept out of the catalogue to try the upload. Alphabet's 2026 Environmental Report (FY2025), processed before the corpus changed, stays as an extra report until the questions across reports are rebuilt.
+Each company's 2020 report is kept out of the catalogue to try the upload. Alphabet's 2026 Environmental Report (FY2025), an environment-only report from before the corpus changed, is kept to try the upload.
 
 Each report records the fiscal year it covers and the year it was published as separate fields, since a report's title year often differs from both. The reports remain the property of their publishers; the pipeline downloads them from the official URLs and the repository does not redistribute them.
 
@@ -301,6 +317,7 @@ Each report records the fiscal year it covers and the year it was published as s
 │   ├── qa/           answer chain, query graph (LangGraph) and the entry point
 │   ├── api/          FastAPI backend for the web app
 │   ├── eval/         scoring against the gold sets
+│   ├── stages.py     each report on its own, one run of a stage at a time
 │   └── viewer.py     page rendering with highlight boxes
 ├── tests/            unit tests
 ├── prompts/          versioned LLM prompts
@@ -328,7 +345,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Data pipeline | Apache Airflow, httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
 | LLM and storage | Qwen3.8 27B through OpenRouter (local Ollama as fallback), LangChain structured output, Pydantic, SQLite, MLflow |
-| Retrieval | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`), weighted reciprocal rank fusion; LangGraph *(planned)* |
+| Retrieval and Q&A | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`), weighted reciprocal rank fusion, a query graph in LangGraph |
 | App | React, Vite, TypeScript (web UI); FastAPI (backend); pypdfium2 (page rendering) |
 | Operations | Docker; Google Cloud Run *(planned)* |
 
@@ -341,6 +358,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [x] Entity extraction and summarization
 - [x] Query graph with LangGraph
 - [x] Web app (React + FastAPI): ask, compare, report view, upload, Docker image
+- [x] Scale-up to 25 reports: one series per company, tested on reports from outside the corpus
 - [ ] Deployment on Google Cloud Run
 
 ## License
