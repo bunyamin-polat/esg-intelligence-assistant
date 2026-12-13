@@ -8,11 +8,13 @@
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (only used to validate others)
-version: 2  # 2: ten core metrics (D102)
+version: 3  # 2: ten core metrics (D102); 3: units read by a grammar, no per-company spellings
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
-# Matching ignores spaces and reads subscript digits as digits ("mtCO 2 e" = "mtCO2e"), but it
-# is case-sensitive: "MT CO2e" and "mt CO2e" are metric tons, "Mt CO2e" is megatonnes.
+# Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
+# case, a plural, subscript digits, "CO2-e" or "CO2 eq" do not matter, and a scale word before a
+# listed unit multiplies it ("Thousand m 3" = 1,000 m3). Case matters only where it changes the
+# unit: "Mt CO2e" is megatonnes, "MT CO2e" and "mt CO2e" metric tons; "mL" is no megalitre.
 dimensions:
   emissions:
     unit: tCO2e
@@ -21,14 +23,12 @@ dimensions:
       t CO2e: 1
       MT CO2e: 1
       mt CO2e: 1
-      MTCO2-e: 1  # Micron
       metric tons CO2e: 1
       metric tons of CO2e: 1
       tonnes CO2e: 1
       ktCO2e: 1000
       thousand metric tons CO2e: 1000
       MMT CO2e: 1000000
-      mmt CO2e: 1000000  # Amazon: million metric tons
       Mt CO2e: 1000000
       million metric tons CO2e: 1000000
   energy:
@@ -52,14 +52,12 @@ dimensions:
       liters: 0.001
       gallons: 0.003785411784
       thousand gallons: 3.785411784
-      Thousand m3: 1000  # Micron
       million gallons: 3785.411784
   mass:
     unit: t
     units:
       t: 1
       metric tons: 1
-      Metric ton: 1  # Micron
       MT: 1
       tonnes: 1
       kg: 0.001

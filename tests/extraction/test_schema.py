@@ -70,3 +70,32 @@ def test_rejects_an_unknown_dimension(tmp_path: Path) -> None:
 
     with pytest.raises(ValidationError, match="energy_consumption: unknown dimension"):
         load_schema(broken_copy(tmp_path, unknown))
+
+
+@pytest.mark.parametrize(
+    ("unit", "dimension", "expected"),
+    [  # spellings no corpus report uses, read by the grammar, not by a list entry
+        ("tCO2-eq", "emissions", 1),
+        ("Metric Tons CO2e", "emissions", 1),
+        ("thousand metric tons CO2e", "emissions", 1_000),
+        ("Million Gallons", "water", 3785.411784),
+        ("Thousand m 3", "water", 1_000),
+        ("Percent", "percent", 1),
+        ("Mt CO2e", "emissions", 1_000_000),  # megatonnes: case kept where it changes the unit
+        ("MT CO2e", "emissions", 1),
+        ("mt CO2e", "emissions", 1),
+        ("mL", "water", None),  # a millilitre is no megalitre
+        ("Mtons", "emissions", None),  # unclear: no unit rather than a guess
+    ],
+)
+def test_units_are_read_in_any_spelling_that_means_the_same(unit, dimension, expected) -> None:
+    factor = load_schema().dimensions[dimension].factor(unit)
+    assert factor == (pytest.approx(expected) if expected is not None else None)
+
+
+def test_rejects_two_spellings_that_read_alike_with_other_factors(tmp_path: Path) -> None:
+    def clash(raw: dict) -> None:
+        raw["dimensions"]["water"]["units"]["M3"] = 1000  # reads like "m3", factor 1
+
+    with pytest.raises(ValidationError, match="read alike"):
+        load_schema(broken_copy(tmp_path, clash))
