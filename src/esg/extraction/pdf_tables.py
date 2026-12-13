@@ -5,8 +5,12 @@ in one cell, so no row names the years and `tables.layout` finds nothing. The PD
 every word at its place. `rebuild()` reads the words inside the table's box, groups them into
 lines by their height on the page, takes the columns from the line that names the years and
 puts each number under the nearest year column; the words left of the first year column form
-the row label. A footnote marker set in a smaller font right after a number ("12,952¹") stays
-apart from it ("12,952 1"), so it is not read as digits of the value.
+the row label. A piece of a table the parser cut up (AMD's data pages) has no such line
+inside its box: then the nearest line above it, within its width, heads it, if that line names
+one year per value column and a row has numbers under two of them.
+
+A footnote marker set in a smaller font right after a number ("12,952¹") stays apart from it
+("12,952 1"), so it is not read as digits of the value.
 
 The result is a table record in the clean stage's format (cells with row, column, text and a
 box), marked `source: pdf_words`, so every mapper reads it like any other table and the app
@@ -22,6 +26,7 @@ from typing import Any
 import pypdfium2 as pdfium
 
 from esg.extraction.tables import Grid, Layout, layout, year_of
+from esg.extraction.values import parse_value
 
 SUPERSCRIPT = 0.8  # a character this much smaller than the one before starts a new word
 
@@ -104,33 +109,56 @@ def box(words: list[Word]) -> list[float]:
     ]
 
 
+def header_above(table: dict[str, Any], pdf_path: Path) -> list[Word] | None:
+    """The nearest line above the table, on its page and within its width, that names two
+    years: the header of a table the parser cut into pieces, of which this is a later one
+    (AMD's data pages: one "Year-end 2022 2023 2024" line over several pieces)."""
+    left, top, right, _ = table["bbox"]
+    lines = lines_of(words_in(pdf_path, table["page"], [left, 0, right, top]))
+    named = [line for line in lines if len(years_in(line)) >= 2]
+    return named[-1] if named else None
+
+
 def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
-    """The table rebuilt from the PDF's words, or None when no line names two years."""
+    """The table rebuilt from the PDF's words, or None when neither a line inside it nor the
+    nearest line above it names two years, or when no row has numbers under two of them."""
     lines = lines_of(words_in(pdf_path, table["page"], table["bbox"]))
     header = next((i for i, line in enumerate(lines) if len(years_in(line)) >= 2), None)
-    if header is None:
-        return None
-    columns = years_in(lines[header])  # (x center, word) per year, left to right
+    if header is not None:
+        header_line, body = lines[header], lines[header + 1 :]
+    else:
+        above = header_above(table, pdf_path)
+        # a line above heads these rows only if it names a year for each of their value columns
+        if above is None or len(years_in(above)) != Grid.from_table(table).n_cols - 1:
+            return None
+        header_line, body = above, lines
+    columns = years_in(header_line)  # (x center, word) per year, left to right
     centers = [x for x, _ in columns]
     half = min(b - a for a, b in zip(centers, centers[1:], strict=False)) / 2
     first_left = centers[0] - half
     cells = [{"row": 0, "col": c + 1, "text": w.text, "bbox": box([w])} for c, (_, w) in
              enumerate(columns)]  # fmt: skip
-    label_words = [w for w in lines[header] if w.right <= first_left]
+    label_words = [w for w in header_line if w.right <= first_left]
     if label_words:
         cells.append({"row": 0, "col": 0, "text": " ".join(w.text for w in label_words),
                       "bbox": box(label_words)})  # fmt: skip
-    for row, line in enumerate(lines[header + 1 :], start=1):
+    numbered_rows = 0  # rows with a number under at least two year columns
+    for row, line in enumerate(body, start=1):
         label = [w for w in line if w.right <= first_left]
         if label:
             cells.append({"row": row, "col": 0, "text": " ".join(w.text for w in label),
                           "bbox": box(label)})  # fmt: skip
+        numbers = 0
         for c, center in enumerate(centers):
             in_column = [w for w in line if abs(w.center - center) <= half and w not in label]
             if in_column:
-                cells.append({"row": row, "col": c + 1,
-                              "text": " ".join(w.text for w in in_column),
+                text = " ".join(w.text for w in in_column)
+                numbers += parse_value(text) is not None
+                cells.append({"row": row, "col": c + 1, "text": text,
                               "bbox": box(in_column)})  # fmt: skip
+        numbered_rows += numbers >= 2
+    if header is None and not numbered_rows:  # a line above that is no header of these rows
+        return None
     return {
         **{k: table[k] for k in ("doc_id", "element_id", "page", "section_path") if k in table},
         "type": "table",

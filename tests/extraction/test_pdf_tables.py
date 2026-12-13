@@ -96,3 +96,21 @@ def test_the_mapper_reads_a_rebuilt_table(water_pdf, monkeypatch: pytest.MonkeyP
     ]
     assert stats["tables_rebuilt_from_pdf"] == 1
     assert llm.extract(llm.MAPPER, "r", [broken_table()], schema, pdf_fallback=False) == []
+
+
+def piece(n_columns: int) -> dict:
+    """A later piece of a table the parser cut up: its rows only, the year header above it."""
+    cells = [{"row": 0, "col": c, "text": "x"} for c in range(n_columns)]
+    box = [30.0, 110.0, 600.0, 150.0]  # below the header line at y 100
+    return {"type": "table", "page": 1, "element_id": "#/tables/5", "bbox": box, "cells": cells}
+
+
+def test_a_piece_without_a_header_takes_the_year_line_above_it(water_pdf: Path) -> None:
+    table, grid, lay = readable(piece(4), water_pdf)  # a label and three value columns
+    assert table["source"] == "pdf_words" and lay.years == {1: 2025, 2: 2024, 3: 2023}
+    rows = {grid.text(r, 0): [grid.text(r, c) for c in (1, 2, 3)] for r in grid.rows}
+    assert rows["Water withdrawal"] == ["409,814", "382,636", "376,656"]
+
+
+def test_a_year_line_above_with_another_number_of_columns_is_no_header(water_pdf: Path) -> None:
+    assert readable(piece(6), water_pdf) is None  # five value columns, three years: other rows

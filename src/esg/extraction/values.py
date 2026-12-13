@@ -1,7 +1,8 @@
 """Read a number from a table cell as reports write it.
 
 A cell holds one value, optionally with a qualifier ("<1%"), a percent sign and a footnote
-marker set after a space ("12,952 1", "Beef B", "-167,000 11"). Anything else, such as two
+marker set after a space: a number, a letter or a small Roman numeral ("12,952 1", "Beef B",
+"-167,000 11", NVIDIA's "142,909 a", AMD's "9,475,854 lxviii"). Anything else, such as two
 values merged into one cell by the parser ("409,814 141,772"), a year or plain text, is not a
 value: the caller gets None and can flag the cell instead of guessing.
 """
@@ -18,7 +19,7 @@ VALUE = re.compile(
     \$?
     (?P<number>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)
     \s*(?P<percent>%)?
-    (?:\s+(?P<footnote>\d{1,3}|[A-Z]|[*†‡§¶]+))?
+    (?:\s+(?P<footnote>\d{1,3}|[A-Za-z]|[ivxlc]{2,7}|[*†‡§¶]+))?
     $""",
     re.VERBOSE,
 )

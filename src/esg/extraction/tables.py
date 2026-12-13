@@ -7,9 +7,9 @@ mark, glued or apart ("FY244" is FY24 with note 4, "FY25 4,5", "FY25⁵"); a bar
 value cell such as "2025 1" is never taken for a header.
 
 `find_unit()` looks for the unit of a row where reports put it: a Unit column (Alphabet),
-parentheses in the row label ("Renewable electricity percentage (%)") or in a group row above
-("GHG Emissions (MT CO2e)", NVIDIA). Only units the metric's dimension knows are accepted, so a
-word in parentheses is never taken for a unit.
+parentheses in the row label ("Renewable electricity percentage (%)"), in a group row above
+("GHG Emissions (MT CO2e)", NVIDIA) or in the header row's label ("Energy (MWh)"). Only units
+the metric's dimension knows are accepted, so a word in parentheses is never taken for a unit.
 """
 
 from __future__ import annotations
@@ -96,9 +96,12 @@ def is_group_row(grid: Grid, lay: Layout, row: int) -> bool:
 
 
 def group_rows_above(grid: Grid, lay: Layout, row: int) -> list[str]:
-    """Labels of the group rows between the header and `row`, nearest first."""
+    """Labels of the group rows between the header and `row`, nearest first, then the header
+    row's own label, which heads the whole table ("Energy (MWh)", NVIDIA FY23)."""
     above = [r for r in grid.rows if lay.header_row < r < row]
-    return [grid.text(r, 0) for r in reversed(above) if is_group_row(grid, lay, r)]
+    groups = [grid.text(r, 0) for r in reversed(above) if is_group_row(grid, lay, r)]
+    title = grid.text(lay.header_row, 0)
+    return [*groups, title] if title else groups
 
 
 def unit_candidates(text: str) -> list[str]:
