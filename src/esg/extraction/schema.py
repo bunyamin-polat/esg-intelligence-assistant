@@ -47,12 +47,15 @@ CASED = [
 CO2E = re.compile(r"CO2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO2 eq
 PLURAL = re.compile(r"\b(ton|tonne|meter|metre|liter|litre|gallon)s\b")
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}  # a word before a known unit
+# "billions of gallons", "millions of" -> "billion gallons": the scale, said another way
+SCALE_OF = re.compile(r"\b(thousand|million|billion)s?(?:\s+of)?\b", re.IGNORECASE)
 
 
 def unit_form(unit: str) -> str:
     """A unit without what does not change it: spacing, case, a plural, the way "CO2e" is
-    written ("MTCO2-e" = "mt CO2e", "Metric ton" = "metric tons", "tCO₂-eq" = "tCO2e")."""
-    text = CO2E.sub("CO2e", unit.translate(DIGITS))
+    written ("MTCO2-e" = "mt CO2e", "Metric ton" = "metric tons", "tCO₂-eq" = "tCO2e"), the
+    way a scale is said ("billions of gallons" = "billion gallons")."""
+    text = SCALE_OF.sub(r"\1", CO2E.sub("CO2e", unit.translate(DIGITS)))
     for pattern, word in CASED:
         text = pattern.sub(word, text)
     return re.sub(r"\s+", "", PLURAL.sub(r"\1", text.casefold()))

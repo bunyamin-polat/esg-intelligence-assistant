@@ -154,3 +154,13 @@ def test_a_header_with_column_groups_is_no_header() -> None:
         {"row": 0, "col": 3, "text": "FY24"},
     ]}  # fmt: skip
     assert layout(Grid.from_table(spanning)).years == {1: 2025, 3: 2024}
+
+
+def test_a_unit_never_loses_its_scale_word() -> None:
+    from esg.extraction.tables import unit_candidates
+
+    label = "Total water withdrawn (billions of gallons) 3"  # Intel 2021
+    assert unit_candidates(label) == ["billions of gallons"]  # never "gallons" alone
+    water = load_schema().dimensions["water"]
+    assert find_unit(water, "", label, []) == "billions of gallons"
+    assert find_unit(water, "", "Water (in billions)", []) is None  # a scale with no unit
