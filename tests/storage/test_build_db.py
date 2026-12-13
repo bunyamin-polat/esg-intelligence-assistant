@@ -119,3 +119,14 @@ def test_a_summary_its_bullets_and_targets_are_loaded(tmp_path: Path, summaries_
         target = con.execute("SELECT goal, target_year, status FROM targets").fetchone()
     assert target == ("Reduce absolute scope 1 and 2 emissions 50%", "FY30", "new")
 
+
+def test_values_of_a_metric_the_schema_dropped_are_skipped(tmp_path: Path, capsys) -> None:
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    old = {"doc_id": "nvidia_fy2025_sr", "metric": "scope3_cat6"}  # written before D102
+    (kpi_dir / "nvidia_fy2025_sr.jsonl").write_text(json.dumps(old) + "\n", encoding="utf-8")
+    counts = build(
+        tmp_path / "esg.db", kpi_dir, tmp_path / "no_entities", tmp_path / "no_summaries"
+    )
+    assert counts["metric_observations"] == 0
+    assert "skipped 1 values" in capsys.readouterr().err
