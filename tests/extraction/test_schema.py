@@ -88,6 +88,7 @@ def test_rejects_an_unknown_dimension(tmp_path: Path) -> None:
         ("Mtons", "emissions", None),  # unclear: no unit rather than a guess
         ("Million tonnes", "emissions", 1_000_000),  # a mass alone: emissions are CO2e
         ("t", "emissions", 1),
+        ("billions of gallons", "water", 3_785_411.784),  # Intel: the scale said in words
     ],
 )
 def test_units_are_read_in_any_spelling_that_means_the_same(unit, dimension, expected) -> None:

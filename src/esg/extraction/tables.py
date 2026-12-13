@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from esg.extraction.schema import Dimension, label_key, unit_key
+from esg.extraction.schema import SCALE_OF, Dimension, label_key, unit_key
 from esg.extraction.values import parse_value
 
 FOOTNOTE = r"(?:\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\d⁰¹²³⁴⁵⁶⁷⁸⁹,]{0,4})?"
@@ -117,11 +117,16 @@ def group_rows_above(grid: Grid, lay: Layout, row: int) -> list[str]:
 
 def unit_candidates(text: str) -> list[str]:
     """Each parenthesized part of `text` and its word suffixes, longest first:
-    "(Scope 1 and 2 mtCO2e/$M revenue)" -> ..., "mtCO2e/$M revenue", "revenue"."""
+    "(Scope 1 and 2 mtCO2e/$M revenue)" -> ..., "mtCO2e/$M revenue", "revenue". A suffix never
+    leaves out a scale word: "(billions of gallons)" gives no "gallons", which would make the
+    value a billion times too small; the whole is read as billion gallons or not at all."""
     out = []
     for part in PARENS.findall(text):
         words = part.split()
-        out.extend(" ".join(words[i:]) for i in range(len(words)))
+        for i in range(len(words)):
+            out.append(" ".join(words[i:]))
+            if SCALE_OF.fullmatch(words[i]):
+                break
     return out
 
 
