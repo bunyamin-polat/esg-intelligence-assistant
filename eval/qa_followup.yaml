@@ -1,0 +1,124 @@
+# Follow-up questions for experiment E22 (python -m esg.eval.followup): does the follow-up step
+# (esg.qa.followup) write a question that stands on its own, and leave a question that already
+# does as it is? Each case is a conversation (its last turns), the reports in scope and the
+# newest question. `kind: follow_up` is judged by a jury of three model families (right when
+# two of three agree that the written question asks what the asker meant, names what it refers
+# to and adds nothing); `kind: standalone` must come back unchanged, checked by code.
+# The conversations' answers are short and written from the reports' values; `meant` says, for
+# people, what the follow-up refers to; the jury does not see it.
+name: qa_followup
+cases:
+- id: f01
+  kind: follow_up
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What were NVIDIA's Scope 1 emissions?", answer: "NVIDIA reported 12,952 MT CO2e of Scope 1 emissions in FY2025 (p. 29)."}
+  question: and the year before?
+  meant: NVIDIA's Scope 1 emissions in FY2024
+- id: f02
+  kind: follow_up
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What were NVIDIA's Scope 1 emissions?", answer: "NVIDIA reported 12,952 MT CO2e of Scope 1 emissions in FY2025 (p. 29)."}
+  question: How does that compare with Scope 2?
+  meant: NVIDIA's Scope 1 against its Scope 2 emissions in FY2025
+- id: f03
+  kind: follow_up
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "How does NVIDIA reduce the water it uses?", answer: "NVIDIA uses low-flow fixtures, recycled water for toilet flushing and reclaimed water in cooling towers (p. 13)."}
+  question: How much water did it withdraw this year?
+  meant: NVIDIA's water withdrawal in FY2025
+- id: f04
+  kind: follow_up
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What are NVIDIA's climate targets?", answer: "NVIDIA set a target of 100% renewable electricity for offices and data centers under its operational control by FY2025 (p. 11)."}
+  question: Did it meet it?
+  meant: whether NVIDIA met its renewable electricity target
+- id: f05
+  kind: follow_up
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "Which of NVIDIA and Amazon reported higher Scope 1 emissions in 2025?", answer: "Amazon: 15.37 MMT CO2e in 2025; NVIDIA: 12,952 MT CO2e in FY2025. Amazon's are higher."}
+  question: And for Scope 3?
+  meant: which of NVIDIA and Amazon reported higher Scope 3 emissions in 2025
+- id: f06
+  kind: follow_up
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "What was Amazon's renewable electricity share in 2025?", answer: "Amazon matched 100% of the electricity it used with renewable energy in 2025."}
+  question: What about NVIDIA?
+  meant: NVIDIA's renewable electricity share in FY2025
+- id: f07
+  kind: follow_up
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "What were Amazon's Scope 1 emissions in 2025?", answer: "15.37 MMT CO2e in 2025 (p. 46)."}
+  - {question: "And NVIDIA's?", answer: "NVIDIA reported 12,952 MT CO2e of Scope 1 emissions in FY2025 (p. 29)."}
+  question: Which of the two grew faster since 2023?
+  meant: whether Amazon's or NVIDIA's Scope 1 emissions grew faster since 2023
+- id: f08
+  kind: follow_up
+  scope: [micron_fy2025_sr]
+  history:
+  - {question: "What is Micron's water target?", answer: "Micron aims for 75% water conservation through reuse, recycling and restoration by 2030."}
+  question: How far along are they?
+  meant: Micron's progress toward its 2030 water conservation target
+- id: f09
+  kind: follow_up
+  scope: [micron_fy2025_sr]
+  history:
+  - {question: "How much waste did Micron generate in FY2025?", answer: "Micron reported its total waste generated for FY2025 in its waste table."}
+  question: and how much of it was diverted from landfill?
+  meant: the share of Micron's FY2025 waste diverted from landfill
+- id: f10
+  kind: follow_up
+  scope: [equinix_fy2024_sr]
+  history:
+  - {question: "What were Equinix's market-based Scope 2 emissions in 2024?", answer: "253,300 mtCO2e in 2024 (p. 7)."}
+  question: and location-based?
+  meant: Equinix's location-based Scope 2 emissions in 2024
+- id: f11
+  kind: follow_up
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "How did Amazon's carbon intensity change over the years?", answer: "It fell from 182.4 g CO2e per $ of revenue in 2019 to 112.8 in 2025."}
+  question: What was it this year?
+  meant: Amazon's carbon intensity in 2025
+- id: s01
+  kind: standalone
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "What were NVIDIA's Scope 1 emissions?", answer: "NVIDIA reported 12,952 MT CO2e in FY2025."}
+  question: What were Amazon's Scope 3 emissions in 2025?
+- id: s02
+  kind: standalone
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "How does NVIDIA reduce the water it uses?", answer: "Low-flow fixtures, recycled and reclaimed water (p. 13)."}
+  question: Which reporting standards does NVIDIA's report follow?
+- id: s03
+  kind: standalone
+  scope: [micron_fy2025_sr]
+  history:
+  - {question: "How much waste did Micron generate in FY2025?", answer: "Micron reported its total waste generated for FY2025 in its waste table."}
+  question: How did Micron's Scope 1 emissions change from 2021 to 2025?
+- id: s04
+  kind: standalone
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history:
+  - {question: "What was Amazon's renewable electricity share in 2025?", answer: "100% in 2025."}
+  question: Which of NVIDIA and Amazon had the higher renewable electricity share in 2025?
+- id: s05
+  kind: standalone
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What are NVIDIA's climate targets?", answer: "100% renewable electricity by FY2025 for operations under its control."}
+  question: Does NVIDIA's report mention the GHG Protocol?
+- id: s06
+  kind: standalone
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What were NVIDIA's Scope 1 emissions?", answer: "12,952 MT CO2e in FY2025."}
+  question: NVIDIA'nın FY2025 su çekimi ne kadar?
