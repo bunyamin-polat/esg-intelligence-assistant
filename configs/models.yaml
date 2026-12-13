@@ -6,6 +6,12 @@
 kpi_mapper:
   model: openrouter:qwen/qwen3.8-27b  # E3 (D66) chose Qwen3.8 27B; E12: same F1 local and API
   quantizations: [fp8]  # API: only providers that serve the model at 8-bit precision
+  # E21: the same table mapped by whichever of ~15 providers took the call gave different values
+  # (T131: about 33 of 475 between two runs). Pinned to one provider with thinking off, 8 tables
+  # that varied gave the same values in 5 of 5 runs, and the dev sets stayed at F1 1.000; Wafer,
+  # next, serves a call when DeepInfra is down and takes an answer asked again
+  providers: [deepinfra/fp8, wafer/fp8]
+  reasoning_effort: none  # API: no thinking; with it on, answers varied and looped to their bound
   temperature: 0
   num_ctx: 16384
   reasoning: false  # thinking mode off: the output is a JSON object, not an essay
