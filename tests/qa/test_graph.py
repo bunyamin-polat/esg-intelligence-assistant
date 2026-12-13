@@ -181,3 +181,8 @@ def test_two_reports_of_a_company_make_one_series(tmp_path: Path) -> None:
     assert ranking.count("NVIDIA") == 1  # one company, though two of its reports are in scope
     total = next(t for t in texts if "Sum of" in t)
     assert "26,026" not in total and "15,141,896" in total  # 15,130,000 + 11,896, not + 14,390
+
+
+def test_an_answer_may_write_a_number_the_source_groups_with_spaces() -> None:
+    source = "Total waste 1 811 947 1 564 810"
+    assert graph.unsupported("Waste fell to 1,564,810 t.", source, "Waste?") == []

@@ -36,11 +36,13 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, create_model
 
+from esg import numbers as numbers_module
 from esg import paths
 from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name
+from esg.numbers import grouped
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
 from esg.stages import each_document, only_run
@@ -180,8 +182,9 @@ def plain(text: str) -> str:
 
 
 def unverified(text: str, source: str) -> list[str]:
-    """The numbers of `text` that `source` does not write, each once, in order."""
-    found = set(numbers(source))
+    """The numbers of `text` that `source` does not write, each once, in order. The source
+    also writes the numbers it groups with spaces ("76 824 313" is 76,824,313)."""
+    found = set(numbers(source)) | set(grouped(source))
     return list(dict.fromkeys(n for n in numbers(text) if n not in found))
 
 
@@ -460,7 +463,9 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
         "prompts": hashlib.sha256("".join(sha256(p) for p in prompts).encode()).hexdigest(),
-        "code": sha256(Path(__file__)),
+        "code": hashlib.sha256(
+            (sha256(Path(__file__)) + sha256(Path(numbers_module.__file__))).encode()
+        ).hexdigest(),
     }
 
 
