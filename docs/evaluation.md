@@ -620,3 +620,27 @@ Rule, fixed before the run: an API model replaces the local Qwen for a task if i
 
 **Chosen:** Qwen3.8 27B through the API for every LLM role, pinned to providers that serve it at 8-bit precision (`quantizations: [fp8]`). Pinned, it averages NER exact F1 0.886 over three runs (E13b below the retrieval tables). It is the same open model the experiments chose. Its scores match the local model's, it runs about ten times faster and a full evaluation costs about ten cents. The local model stays the offline fallback: name it `qwen3.8:27b` in `configs/`.
 
+
+## Stable KPI runs (E21)
+
+Two builds of the corpus with nearly the same code differed in about 33 of 475 KPI values. Amazon's Scope 2 row, which names no method, was read in one build and left out in the next; three energy tables were lost when the model looped until its token bound twice. Mapped again three times, the same tables gave different answers. The cause was not the prompt: OpenRouter sends each call to whichever of about 15 providers is free, each running the 8-bit model on its own kernels, and the model thinks before it answers (`reasoning_effort: low`), which temperature 0 and a seed do not make repeatable on every provider.
+
+`esg.eval.stability` maps the tables of [`eval/kpi_stability.yaml`](../eval/kpi_stability.yaml), the eight that varied, five times each and counts how many runs give each table's most common set of values. The settings that stayed stable were then scored on the gold sets.
+
+| Setting | Agreement | Tables stable in 5 of 5 runs | Time | Cost | Answers looping to the bound |
+| --- | --- | --- | --- | --- | --- |
+| Any 8-bit provider, thinking low (before) | 0.750 | 2 of 8 | 429 s | $0.134 | 6 |
+| Any provider, thinking off | 0.800 | 3 of 8 | 56 s | $0.022 | 0 |
+| DeepInfra only, thinking low | 0.825 | 4 of 8 | 2,878 s | $0.355 | 10 |
+| Majority of 3 answers per table, thinking low | 0.875 | 4 of 8 | 786 s | $0.328 | 20 |
+| **DeepInfra only, thinking off** | **1.000** | **8 of 8** | 144 s | $0.023 | 0 |
+| Wafer only, thinking off | 0.950 | 7 of 8 | 30 s | $0.021 | 0 |
+
+Thinking is what varies and what loops; a pinned provider alone does not settle it. Pinned with thinking off, NVIDIA's dev set scored F1 1.000 in three of three runs (before: 0.967 on average, one run 0.900).
+
+Alphabet's GHG table, the hardest of the gold sets, showed what thinking had done: without it the model took a "GHGP-aligned" row under a Scope 3 category for the Scope 3 total, 28 of 35 values right in every run. A rule in code fixes it for any table: of several rows mapped to one metric, the one whose label or group row is a schema label of the metric wins, so the "GHGP-aligned" row under "Total scope 3" is the total. With it, 35 of 35 in three runs, on DeepInfra and on Wafer.
+
+**Chosen:** the KPI mapper runs on DeepInfra with thinking off; Wafer takes a call when DeepInfra is down and takes an answer asked again (`providers` in [`configs/models.yaml`](../configs/models.yaml)). Measured once on the held-out Amazon table: F1 1.000, 21 of 21, its Scope 2 row included.
+
+- **Scope 2 with no method named.** Amazon's table gives one Scope 2 row and its methods page says it is market-based. The mapper now reads such a row as market-based every time; code flags any Scope 2 value whose row, group rows and table title name no method (`method_not_stated`), and the app shows the warning.
+- **Still wrong:** on Nestlé's summary table, "Energy consumed that is renewable energy (%)" is read as the renewable electricity share. The same report gives the electricity share on another page, so both values carry `conflicting_values`. A prompt rule on shares of energy and electricity was tried and dropped: it made that table vary (3 of 5 runs) and still missed Equinix's "% Renewable Energy", which its table shows to be a share of electricity.
