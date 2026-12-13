@@ -38,3 +38,12 @@ def make_pdf(tmp_path: Path) -> MakePdf:
 def stage_locks_in_tmp(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
     """Stages take their lock under a temporary folder, not under data/."""
     monkeypatch.setattr("esg.stages.LOCKS", tmp_path_factory.mktemp("locks"))
+
+
+@pytest.fixture(autouse=True)
+def no_app_uploads(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """Tests see the curated catalogue only, never the reports uploaded through the app."""
+    empty = tmp_path_factory.mktemp("uploads")
+    monkeypatch.setattr("esg.paths.UPLOADS", empty)
+    monkeypatch.setattr("esg.paths.UPLOAD_MANIFEST", empty / "manifest.csv")
+    monkeypatch.setattr("esg.paths.UPLOAD_COMPANIES", empty / "companies.yaml")
