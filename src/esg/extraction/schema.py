@@ -37,15 +37,49 @@ def unit_key(unit: str) -> str:
     return re.sub(r"\s+", "", unit.translate(DIGITS))
 
 
+# Where case changes a unit, it is spelt out before case is dropped: "Mt" and "Gt" are mega-
+# and gigatonnes (while "MT" and "mt" are metric tons), "mL" is a millilitre ("ML" a megalitre).
+CASED = [
+    (re.compile(r"(?<![A-Za-z])Mt(?![a-z])"), "megatonne "),
+    (re.compile(r"(?<![A-Za-z])Gt(?![a-z])"), "gigatonne "),
+    (re.compile(r"(?<![A-Za-z])mL(?![a-z])"), "millilitre "),
+]
+CO2E = re.compile(r"CO2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO2 eq
+PLURAL = re.compile(r"\b(ton|tonne|meter|metre|liter|litre|gallon)s\b")
+SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}  # a word before a known unit
+
+
+def unit_form(unit: str) -> str:
+    """A unit without what does not change it: spacing, case, a plural, the way "CO2e" is
+    written ("MTCO2-e" = "mt CO2e", "Metric ton" = "metric tons", "tCO₂-eq" = "tCO2e")."""
+    text = CO2E.sub("CO2e", unit.translate(DIGITS))
+    for pattern, word in CASED:
+        text = pattern.sub(word, text)
+    return re.sub(r"\s+", "", PLURAL.sub(r"\1", text.casefold()))
+
+
 class Dimension(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     unit: str  # the standard unit, used for storage and comparison
     units: dict[str, float]  # unit as written -> factor to the standard unit
 
+    def forms(self) -> dict[str, float]:
+        """`unit_form` of every unit the dimension lists -> its factor."""
+        return {unit_form(u): f for u, f in self.units.items()}
+
     def factor(self, unit: str) -> float | None:
-        key = unit_key(unit)
-        return next((f for u, f in self.units.items() if unit_key(u) == key), None)
+        """The factor from `unit` to the standard unit, or None for a unit the dimension does
+        not know: the listed units in any spelling `unit_form` allows, each also after a scale
+        word ("Thousand m 3" = 1,000 m3). Nothing is guessed beyond that."""
+        form, known = unit_form(unit), self.forms()
+        if form in known:
+            return known[form]
+        for word, scale in SCALES.items():
+            rest = form.removeprefix(word)
+            if rest != form and rest in known:
+                return scale * known[rest]
+        return None
 
 
 class Metric(BaseModel):
@@ -75,6 +109,11 @@ class Schema(BaseModel):
         for key, dim in self.dimensions.items():
             if dim.factor(dim.unit) != 1:
                 raise ValueError(f"dimension {key}: standard unit {dim.unit!r} needs factor 1")
+            seen: dict[str, tuple[str, float]] = {}
+            for unit, factor in dim.units.items():  # two spellings that read alike must agree
+                other, other_factor = seen.setdefault(unit_form(unit), (unit, factor))
+                if other_factor != factor:
+                    raise ValueError(f"dimension {key}: {other!r} and {unit!r} read alike")
         owner: dict[str, str] = {}
         for metric in self.metrics.values():
             if metric.dimension not in self.dimensions:
