@@ -148,16 +148,29 @@ export interface SeriesValue {
   bbox: number[] | null
   flags: string[]
   written: string
+  doc_id: string // the report the value comes from: the company's newest that gives the year
+  report_year: number
+  restated: Restated[] // older reports that gave this year another value
 }
 
-export interface Series {
+export interface Restated {
   doc_id: string
+  report_year: number
+  value_std: number
+  written: string
+  page: number
+}
+
+/** One company's series (D95): each year from its newest report in scope that gives it. */
+export interface Series {
+  doc_id: string // the company's newest report in scope
   company: string
   company_name: string
   fiscal_year: number
   period_start: string
   period_end: string
   calendar_year: boolean
+  doc_ids: string[]
   values: SeriesValue[]
 }
 
