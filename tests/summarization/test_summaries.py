@@ -185,3 +185,29 @@ def test_batches_and_topics_written_in_parallel_give_the_same_summary(monkeypatc
 def test_a_source_that_groups_thousands_with_spaces_writes_the_number() -> None:
     source = "Energy consumption (gigajoules) 82 779 476 80 131 120 76 824 313"
     assert stage.unverified("Energy use was 76,824,313 GJ in 2023.", source) == ["2023"]
+
+
+def test_a_changed_number_check_runs_again_without_the_model(tmp_path, monkeypatch) -> None:
+    clean = tmp_path / "clean"
+    clean.mkdir()
+    (clean / f"{DOC}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ELEMENTS))
+    model = FakeModel({"Summary": [{"sections": [], "targets": [TARGET]}]})
+    monkeypatch.setattr(stage.llm, "ask", model)
+    summary, meta = stage.summarize_report(DOC, clean, settings("whole"))
+    out = tmp_path / "summaries"
+    summary["targets"][0]["unverified"] = ["50"]  # as an older check found it
+    stage.write_outputs(DOC, summary, meta, out)
+    assert stage.is_up_to_date(DOC, out, clean) and stage.is_checked(DOC, out)
+
+    def no_model(*args, **kwargs):
+        raise AssertionError("the model was asked")
+
+    monkeypatch.setattr(stage.llm, "ask", no_model)
+    monkeypatch.setattr(stage.check, "fingerprint", lambda: "a newer check")
+    assert not stage.is_checked(DOC, out)
+    assert stage.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 0
+    stored = stage.read_summary(DOC, out)
+    assert stored["targets"][0]["unverified"] == []  # page 12 writes 50 and FY30
+    assert stored["targets"][0]["goal"] == TARGET["goal"]  # the model's text is kept
+    assert stage.is_checked(DOC, out)
+    assert stage.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 0  # now up to date

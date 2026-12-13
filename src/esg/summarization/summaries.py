@@ -11,14 +11,16 @@ base and target year, status, progress, pages). Two methods, compared in E11:
 
 Code checks what the model wrote. A cited page must be one the model read (one cited by a note
 in map_reduce); a bullet left citing no page is dropped. Every number of a bullet or target must
-appear on a page it cites; those that do not are listed in its `unverified`. The header, the
-KPIs and the standards of the summary come from SQLite in the app, not from here. It writes:
+appear on a page it cites; those that do not are listed in its `unverified` (`check`). The
+header, the KPIs and the standards of the summary come from SQLite in the app, not from here.
+It writes:
 
 - `data/processed/summaries/<doc_id>.json`: the topics' bullets and the targets
 - `data/processed/summaries/<doc_id>.meta.json`, last: fingerprints of the inputs, method,
   model, counts, tokens and cost, duration
 
 A report is skipped when its meta records the same clean output, settings, prompts and code.
+When only the number check changed, it runs again on the stored summary, without the model.
 """
 
 from __future__ import annotations
@@ -36,24 +38,22 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, create_model
 
-from esg import numbers as numbers_module
 from esg import paths
 from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name
-from esg.numbers import grouped
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
-from esg.stages import each_document, only_run
+from esg.stages import code_fingerprint, each_document, only_run
+from esg.summarization import check
+from esg.summarization.check import TARGET_TEXT, numbers, unverified
 
 OUT_DIR = paths.PROCESSED / "summaries"
 CONFIG = paths.ROOT / "configs" / "summary.yaml"
 PROMPTS = paths.ROOT / "prompts"
 READ = ("section_header", "text", "list_item", "table", "caption", "footnote")  # not figure text
 STATUS = ("achieved", "on_track", "not_met", "new", "not_stated")
-NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-THOUSANDS = re.compile(r",(?=\d{3}\b)")
 PAGE_REF = re.compile(r"\s*[(\[]\s*(?:p\.|pp\.|page)\s*\d+(?:\s*[,;–-]\s*(?:p\.\s*)?\d+)*\s*[)\]]")
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
@@ -171,21 +171,9 @@ def whole_model(topics: tuple[str, ...]) -> type[BaseModel]:
 # --- Checks -----------------------------------------------------------------------------------
 
 
-def numbers(text: str) -> list[str]:
-    """The numbers a text writes, without thousands separators: "36,000 (FY25)" -> 36000, 25."""
-    return [THOUSANDS.sub("", n) for n in NUMBER.findall(text)]
-
-
 def plain(text: str) -> str:
     """The text in one line, without the page references a model writes into it, "(p. 29)"."""
     return " ".join(PAGE_REF.sub("", text).split())
-
-
-def unverified(text: str, source: str) -> list[str]:
-    """The numbers of `text` that `source` does not write, each once, in order. The source
-    also writes the numbers it groups with spaces ("76 824 313" is 76,824,313)."""
-    found = set(numbers(source)) | set(grouped(source))
-    return list(dict.fromkeys(n for n in numbers(text) if n not in found))
 
 
 def cited(
@@ -210,9 +198,6 @@ def check_bullet(
     stats["bullet_numbers"] += len(numbers(text))
     stats["bullet_numbers_unverified"] += len(missing)
     return {"text": text, "pages": kept, "unverified": missing}
-
-
-TARGET_TEXT = ("goal", "target_value", "base_year", "target_year", "progress")
 
 
 def check_target(
@@ -456,16 +441,15 @@ def sha256(path: Path) -> str:
 
 
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
-    """Fingerprints of everything a summary depends on."""
+    """Fingerprints of everything the model's summary depends on. The number check has its
+    own (`check.fingerprint`)."""
     settings = config()
     prompts = [PROMPTS / name for name in settings["prompts"].values()]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
         "prompts": hashlib.sha256("".join(sha256(p) for p in prompts).encode()).hexdigest(),
-        "code": hashlib.sha256(
-            (sha256(Path(__file__)) + sha256(Path(numbers_module.__file__))).encode()
-        ).hexdigest(),
+        "code": code_fingerprint(sys.modules[__name__]),
     }
 
 
@@ -474,6 +458,25 @@ def is_up_to_date(doc_id: str, out_dir: Path, clean_dir: Path = CLEAN_DIR) -> bo
     if not meta.exists() or not (out_dir / f"{doc_id}.json").exists():
         return False
     return json.loads(meta.read_text(encoding="utf-8"))["inputs"] == inputs(doc_id, clean_dir)
+
+
+def is_checked(doc_id: str, out_dir: Path) -> bool:
+    """Whether the stored summary's numbers were checked by the current check."""
+    meta = out_dir / f"{doc_id}.meta.json"
+    return json.loads(meta.read_text(encoding="utf-8")).get("check") == check.fingerprint()
+
+
+def recheck_report(doc_id: str, out_dir: Path = OUT_DIR, clean_dir: Path = CLEAN_DIR) -> dict:
+    """Run the number check again on a stored summary and rewrite it; returns the new meta."""
+    summary = read_summary(doc_id, out_dir)
+    meta = json.loads((out_dir / f"{doc_id}.meta.json").read_text(encoding="utf-8"))
+    if summary is None:
+        raise FileNotFoundError(f"{doc_id}: no summary to check")
+    summary, stats = check.recheck(summary, page_texts(read_elements(doc_id, clean_dir)))
+    meta["stats"] = meta.get("stats", {}) | dict(stats)
+    meta["check"] = check.fingerprint()
+    write_outputs(doc_id, summary, meta, out_dir)
+    return meta
 
 
 def summarize_report(
@@ -487,6 +490,7 @@ def summarize_report(
     meta = {
         "doc_id": doc_id,
         "inputs": inputs(doc_id, clean_dir),
+        "check": check.fingerprint(),
         "method": settings["method"],
         "model": settings["model"]["name"],
         "n_topics": len(summary["topics"]),
@@ -515,13 +519,21 @@ def main(
 ) -> int:
     docs = select_docs(argv)
     todo = [d for d in docs if not is_up_to_date(d, out_dir, clean_dir)]
-    for doc_id in sorted(set(docs) - set(todo)):
+    to_check = [d for d in docs if d not in todo and not is_checked(d, out_dir)]
+    for doc_id in sorted(set(docs) - set(todo) - set(to_check)):
         print(f"{doc_id}: up to date, skipped")
     if todo and llm.is_local(config()["model"]["name"]) and not ollama_running():
         print("Ollama is not running: start it with `brew services start ollama`", file=sys.stderr)
         return 1
 
     def work(doc_id: str) -> None:
+        if doc_id in to_check:
+            stats = recheck_report(doc_id, out_dir, clean_dir)["stats"]
+            print(
+                f"{doc_id}: numbers checked again, {stats.get('bullet_numbers_unverified', 0)}"
+                f" of {stats.get('bullet_numbers', 0)} in bullets not on their pages -> {out_dir}"
+            )
+            return
         summary, meta = summarize_report(doc_id, clean_dir)
         write_outputs(doc_id, summary, meta, out_dir)
         print(
@@ -530,7 +542,7 @@ def main(
         )
 
     with only_run("summarize"):
-        return each_document(todo, work)
+        return each_document(todo + to_check, work)
 
 
 if __name__ == "__main__":

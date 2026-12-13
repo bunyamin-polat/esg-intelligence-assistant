@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline validate-data eval-kpi eval-retrieval eval-qa eval api web docker-build docker-run airflow airflow-stop mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ check: lint test  ## Everything CI runs
 # --- Pipeline ---------------------------------------------------------------
 pipeline:  ## Run the stages in configs/pipeline.yaml in order, without Airflow
 	uv run python -m esg.pipeline
+
+restamp:  ## Accept a code change that leaves a stage's outputs as they are: make restamp STAGE=entities
+	uv run python -m esg.restamp $(STAGE)
 
 validate-data:  ## Check manifest, PDFs and registry (errors fail, warnings are listed)
 	uv run python -m esg.ingestion.validate
