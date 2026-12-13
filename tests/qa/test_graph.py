@@ -144,3 +144,13 @@ def test_a_report_period_in_the_answer_counts_as_read(db: Path) -> None:
             "found": True, "citations": ["F2"]}  # fmt: skip
     out = graph.answer_question("When?", DOCS, CHUNKS, Retriever(), db, ask=Model(COMPARE, [said]))
     assert out.verified and out.attempts == 1
+
+
+def test_a_cut_off_answer_gets_one_retry(db: Path) -> None:
+    model = Model(COMPARE, [
+        {"answer": "Yes. NVIDIA states in its report that it", "found": True, "citations": ["C1"]},
+        {"answer": "Yes. NVIDIA keeps matching 100%.", "found": True, "citations": ["C1"]},
+    ])  # fmt: skip
+    out = graph.answer_question("Will it keep it?", DOCS, CHUNKS, Retriever(), db, ask=model)
+    assert out.attempts == 2 and out.answer == "Yes. NVIDIA keeps matching 100%."
+    assert "stops mid-sentence" in model.prompts[1]

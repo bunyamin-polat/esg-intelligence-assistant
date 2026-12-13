@@ -122,7 +122,7 @@ def test_a_question_over_several_reports_uses_the_corpus_prompt(monkeypatch) -> 
 
     def ask(prompt, output, config):
         prompts.append(prompt)
-        return output(answer="a", found=True, citations=["C1"])
+        return output(answer="An answer.", found=True, citations=["C1"])
 
     monkeypatch.setattr(qa.llm, "ask", ask)
     chunks = [Chunk("amazon_fy2025_sr:s:0", "amazon_fy2025_sr", "section", "x", (46,), ("e",), ())]
@@ -134,3 +134,26 @@ def test_a_question_over_several_reports_uses_the_corpus_prompt(monkeypatch) -> 
     assert "several corporate sustainability reports" in prompts[0]
     assert "(Amazon, 2025 Sustainability Report, p. 46)" in prompts[0]
     assert "one corporate sustainability report" in prompts[1] and "[C1] (p. 46)" in prompts[1]
+
+
+@pytest.mark.parametrize(
+    ("text", "cut"),
+    [
+        ("Scope 1 was 12,952 MT CO2e in FY25.", False),
+        ('It says "we will maintain 100% renewable electricity."', False),
+        ("Yes. NVIDIA states in its FY25 Sustainability Report that it", True),  # q39
+        ("", False),
+    ],
+)
+def test_an_answer_that_stops_mid_sentence_is_cut_off(text: str, cut: bool) -> None:
+    assert qa.cut_off(text) is cut
+
+
+def test_a_cut_off_answer_is_asked_once_more(monkeypatch) -> None:
+    replies = [
+        {"answer": "Yes. NVIDIA states that it", "found": True, "citations": ["C1"]},
+        {"answer": "Yes. NVIDIA will keep matching 100%.", "found": True, "citations": ["C1"]},
+    ]
+    monkeypatch.setattr(qa.llm, "ask", lambda prompt, output, config: output(**replies.pop(0)))
+    a = qa.answer_question("q", "r", CHUNKS, FakeRetriever(["r:section:0"]), mode="retrieved")
+    assert a.answer == "Yes. NVIDIA will keep matching 100%." and replies == []
