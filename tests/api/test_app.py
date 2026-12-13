@@ -121,6 +121,32 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
 
 
+def test_a_follow_up_is_answered_as_it_was_understood(client, monkeypatch) -> None:
+    from esg.qa import ask, followup
+
+    asked = {}
+
+    def understood(question, history, doc_ids):
+        asked["history"] = history
+        return "What were NVIDIA's Scope 1 emissions in 2025?" if history else question
+
+    def answer(question, docs, chunks, retriever):
+        asked["question"] = question
+        return GraphAnswer(question, "12,952 MT CO2e.", True, None, None, (), (), "", 1.0)
+
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(followup, "standalone", understood)
+    monkeypatch.setattr(ask, "answer", answer)
+    turn = {"question": "NVIDIA's Scope 1?", "answer": "12,952 MT CO2e in FY25."}
+    body = {"question": "and this year?", "doc_ids": [NVIDIA], "history": [turn]}
+    out = client.post("/api/ask", json=body).json()
+    assert out["understood_as"] == "What were NVIDIA's Scope 1 emissions in 2025?"
+    assert asked["question"] == out["understood_as"]
+    assert asked["history"][0].question == "NVIDIA's Scope 1?"
+    alone = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [NVIDIA]}).json()
+    assert alone["understood_as"] is None  # asked as written
+
+
 def test_the_metrics_say_which_reports_give_a_value(client) -> None:
     metrics = {m["key"]: m for m in client.get("/api/metrics").json()}
     assert metrics["scope1"]["unit"] == "tCO2e" and "docs_with_values" not in metrics["scope1"]
