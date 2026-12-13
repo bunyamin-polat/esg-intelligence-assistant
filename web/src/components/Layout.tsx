@@ -23,11 +23,19 @@ export function Layout() {
         <Library />
         <div className="content">
           <header className="contentbar">
-            <nav aria-label="Main" className="tabsnav">
+            <nav aria-label="Main" className="mainnav">
               <NavLink to="/" end>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" />
+                </svg>
                 Ask
               </NavLink>
-              <NavLink to="/compare">Compare</NavLink>
+              <NavLink to="/compare">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M3 3v18h18M7 15l4-5 4 3 5-7" />
+                </svg>
+                Compare
+              </NavLink>
             </nav>
             <span className="muted" style={{ fontSize: 12 }}>
               Values as reported by the companies, each with its page
