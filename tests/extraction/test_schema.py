@@ -31,6 +31,8 @@ def test_loads_the_project_schema_with_its_ten_core_metrics() -> None:
         (0.1, "mtCO 2 e", "scope1", 0.1),  # spaces left by a PDF subscript
         (16.1, "MMT CO2e", "scope3", 16_100_000),
         (16.1, "Mt CO₂e", "scope3", 16_100_000),  # megatonnes, not metric tons
+        (12.11, "mmt CO₂e", "scope1", 12_110_000),  # Amazon FY21: million metric tons
+        (1_791_764, "MTCO2-e", "scope1", 1_791_764),  # Micron
         (821_200, "MWh", "energy_consumption", 821_200),
         (2.5, "GWh", "energy_consumption", 2_500),
         (409_814, "m³", "water_withdrawal", 409_814),
