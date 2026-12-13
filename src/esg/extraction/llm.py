@@ -199,6 +199,26 @@ def openrouter_http() -> httpx.Client:
     return httpx.Client(event_hooks={"response": [note_provider]})
 
 
+def routing(config: dict[str, Any]) -> dict[str, Any]:
+    """Which OpenRouter providers may serve a call: those that support the parameters asked for
+    (the JSON schema); if the config names them, those at its `quantizations`; and if it names
+    `providers`, only those, in that order, with no fallback to others (E21: the same table
+    mapped by different providers gave different answers, T131)."""
+    out: dict[str, Any] = {"require_parameters": True}
+    if config.get("quantizations"):
+        out["quantizations"] = config["quantizations"]
+    if config.get("providers"):
+        out |= {"order": list(config["providers"]), "allow_fallbacks": False}
+    return out
+
+
+def next_provider(config: dict[str, Any]) -> dict[str, Any]:
+    """The config with its first pinned provider moved last, so a call asked again goes to the
+    next one; unchanged when it pins none or one."""
+    pinned = list(config.get("providers") or [])
+    return config | {"providers": pinned[1:] + pinned[:1]} if len(pinned) > 1 else config
+
+
 def chat_model(config: dict[str, Any]) -> Any:
     """The LangChain chat model a config names: OpenRouter for `openrouter:<id>`, else Ollama.
     `num_predict` bounds the answer's tokens: a model caught repeating itself inside a JSON
@@ -227,18 +247,11 @@ def chat_model(config: dict[str, Any]) -> Any:
             max_retries=0,  # `ask` retries, so each attempt is seen
             http_client=openrouter_http(),
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
-            # OpenRouter report each call's cost; `provider` sends the call only to providers
-            # that support the parameters asked for (the JSON schema) and, if the config names
-            # them, run the model at those quantizations
+            # OpenRouter report each call's cost
             extra_body={
                 "reasoning": {"effort": config.get("reasoning_effort", "low")},
                 "usage": {"include": True},
-                "provider": {"require_parameters": True}
-                | (
-                    {"quantizations": config["quantizations"]}
-                    if config.get("quantizations")
-                    else {}
-                ),
+                "provider": routing(config),
             },
         )
     from langchain_ollama import ChatOllama  # imported here: only the LLM runs need it
@@ -301,12 +314,16 @@ def usage_metrics() -> dict[str, float]:
         return {f"usage_{k}": float(v) for k, v in USAGE.items()}
 
 
+def structured(config: dict[str, Any], output: type[BaseModel], method: str) -> Any:
+    return chat_model(config).with_structured_output(output, method=method, include_raw=True)
+
+
 def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
     """The model's answer parsed into `output`, or None when it does not parse."""
     # "json_schema" constrains the answer to the schema; "function_calling" asks for a tool call
     # instead, for a model whose providers do not take a JSON schema
     method = config.get("structured_method", "json_schema")
-    chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
+    chain = structured(config, output, method)
     attempts = int(config.get("retries", RETRIES)) + 1
     reasked = False  # an answer that does not parse is asked once more
     for attempt in range(1, attempts + 1):
@@ -327,6 +344,8 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
             if unparsed(e):
                 if not reasked and attempt < attempts:
                     reasked = reask(config, "cut at its bound or off its schema")
+                    config = next_provider(config)
+                    chain = structured(config, output, method)
                     continue
                 return None
             raise
@@ -338,6 +357,8 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
         record_usage(reply.get("raw"))
         if reply.get("parsed") is None and not reasked and attempt < attempts:
             reasked = reask(config, "that did not parse")
+            config = next_provider(config)
+            chain = structured(config, output, method)
             continue
         return reply.get("parsed")
     raise AssertionError("unreachable: the last attempt returns or raises")
@@ -346,7 +367,7 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
 def reask(config: dict[str, Any], why: str) -> bool:
     """Note that an answer is asked again: one that ran on to its token bound or ignored its
     schema is usually the model looping on one provider; asked again, the call often goes to
-    another (T124: 3 of about 250 KPI answers)."""
+    another (T124: 3 of about 250 KPI answers), or to the next pinned one (`next_provider`)."""
     add_usage(reasked=1)
     print(f"llm: {config.get('model')}: an answer {why}; asking once more", file=sys.stderr)
     return True

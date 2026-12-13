@@ -242,3 +242,39 @@ def test_an_answer_that_ran_to_its_bound_is_asked_once_more(monkeypatch) -> None
     monkeypatch.setattr(llm, "chat_model", lambda config: FirstCut())
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
     assert llm.ask("prompt", object, {}) == "the answer" and FirstCut.calls == 2
+
+
+def test_pinned_providers_serve_the_call_without_fallback(monkeypatch) -> None:
+    assert llm.routing({"quantizations": ["fp8"]}) == {
+        "require_parameters": True,
+        "quantizations": ["fp8"],
+    }  # any provider at that precision
+    pinned = llm.routing({"quantizations": ["fp8"], "providers": ["a/fp8", "b/fp8"]})
+    assert pinned["order"] == ["a/fp8", "b/fp8"] and pinned["allow_fallbacks"] is False
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    model = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b", "providers": ["a"]})
+    assert model.extra_body["provider"]["order"] == ["a"]
+
+
+def test_an_answer_asked_again_goes_to_the_next_pinned_provider(monkeypatch) -> None:
+    import openai
+
+    asked = []
+
+    class Model:
+        def __init__(self, config):
+            self.providers = config.get("providers")
+
+        def with_structured_output(self, *args, **kwargs):
+            return self
+
+        def invoke(self, prompt):
+            asked.append(self.providers)
+            if len(asked) == 1:
+                raise openai.LengthFinishReasonError(completion=SimpleNamespace(usage=None))
+            return {"raw": None, "parsed": "the answer"}
+
+    monkeypatch.setattr(llm, "chat_model", Model)
+    assert llm.ask("prompt", object, {"providers": ["a", "b"]}) == "the answer"
+    assert asked == [["a", "b"], ["b", "a"]]
+    assert llm.next_provider({"providers": ["a"]}) == {"providers": ["a"]}
