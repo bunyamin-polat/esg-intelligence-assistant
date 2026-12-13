@@ -71,14 +71,25 @@ class Layout:
 def layout(grid: Grid) -> Layout | None:
     """The first row that names at least two different years in order (rising or falling, as a
     time axis does), with its year columns. Years out of order are a sentence the PDF fallback
-    read as a line ("by CY30 from the CY20 baseline"), not a header."""
+    read as a line ("by CY30 from the CY20 baseline"), not a header. A row that names a year in
+    two cells heads column groups ("Hazardous: 2022 2023 | Total: 2022 2023"): which group a
+    row's value belongs to is not known, so it is no header and the table is not read."""
     for row in grid.rows:
         years: dict[int, int] = {}
+        cells: dict[int, int] = {}  # year -> the header cell that names it
+        grouped = False
         for col in range(grid.n_cols):
             year = year_of(grid.text(row, col))
-            if year is not None and year not in years.values():  # a spanning header: once
-                years[col] = year
+            if year is None:
+                continue
+            cell = id(grid.cell(row, col))
+            if year not in years.values():
+                years[col], cells[year] = year, cell
+            elif cells[year] != cell:  # not one cell spanning columns: the year again
+                grouped = True
         found = list(years.values())
+        if grouped:
+            continue
         if len(found) >= 2 and found in (sorted(found), sorted(found, reverse=True)):
             unit_col = next(
                 (c for c in range(grid.n_cols) if UNIT_HEADER.fullmatch(grid.text(row, c).strip())),

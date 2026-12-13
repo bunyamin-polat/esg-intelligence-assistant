@@ -2,6 +2,7 @@
 
 import threading
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -269,3 +270,38 @@ def test_the_kpi_stage_asks_its_tables_at_once_with_its_timeout(monkeypatch, tmp
     tables = [ALPHABET_LIKE | {"page": page} for page in (90, 91, 92)]
     llm.extract(llm.MAPPER, "r", tables, SCHEMA)
     assert timeouts == [120, 120, 120]
+
+
+def test_a_value_glued_to_its_footnote_is_read_as_the_pdf_sets_it(monkeypatch) -> None:
+    from esg.extraction import pdf_tables
+
+    glued = table(
+        [["GHG emissions", "Unit", "2022", "2023"], ["Scope 1", "Million tonnes", "3.271", "3.16"]]
+    )
+    pdf_text = {"3.271": "3.27 1", "3.16": "3.16"}  # the PDF sets the "1" smaller and raised
+    monkeypatch.setattr(pdf_tables, "cell_text", lambda path, page, box: pdf_text[cell_of(box)])
+    cells = {tuple(c["bbox"]): c["text"] for c in glued["cells"]}
+
+    def cell_of(box) -> str:
+        return cells[tuple(box)]
+
+    answer = ROWS(rows=[{"row": 1, "label": "Scope 1", "metric": "scope1", "unit": "",
+                         "boundary": "ghg_protocol"}])  # fmt: skip
+    monkeypatch.setattr(llm, "ask", lambda prompt, output, config: answer)
+    monkeypatch.setattr(llm, "pdf_of", lambda doc_id: Path("x.pdf"))
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [glued], SCHEMA, stats, pdf_fallback=True)
+    assert [(o.fiscal_year, o.value, o.footnote, o.value_std) for o in found] == [
+        (2022, 3.27, "1", 3_270_000),
+        (2023, 3.16, None, 3_160_000),
+    ]  # and "Million tonnes" of Scope 1 is million tCO2e
+    assert stats["cells_read_from_pdf"] == 1
+
+
+def test_a_cell_the_pdf_reads_with_other_characters_is_kept(monkeypatch) -> None:
+    from esg.extraction import pdf_tables
+
+    cell = {"row": 1, "col": 2, "text": "3.271", "bbox": [1.0, 2.0, 3.0, 4.0]}
+    monkeypatch.setattr(pdf_tables, "cell_text", lambda path, page, box: "3.27 1 305-1")
+    stats: Counter = Counter()
+    assert llm.as_set(cell, {"page": 79}, Path("x.pdf"), stats) is cell  # a neighbour caught

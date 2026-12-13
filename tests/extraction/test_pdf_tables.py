@@ -114,3 +114,20 @@ def test_a_piece_without_a_header_takes_the_year_line_above_it(water_pdf: Path) 
 
 def test_a_year_line_above_with_another_number_of_columns_is_no_header(water_pdf: Path) -> None:
     assert readable(piece(6), water_pdf) is None  # five value columns, three years: other rows
+
+
+def test_a_footnote_digit_drawn_smaller_and_raised_stays_apart(monkeypatch) -> None:
+    from esg.extraction import pdf_tables
+    from esg.extraction.pdf_tables import Char, cell_text
+
+    def char(text: str, x: float, glyph: float = 9.8, bottom: float = 594.2) -> Char:
+        return Char(text, (x, 100.0, x + 5.0, 117.1), glyph, bottom)  # one font size: 17.1
+
+    chars = (  # "3.31" then a "1" with half the ink, 6 points higher (a PDF scaled by a matrix)
+        char("3", 0), char(".", 5, glyph=1.6), char("3", 10), char("1", 15, glyph=9.4),
+        char("1", 20, glyph=4.9, bottom=600.2), char("C", 40), char("O", 45),
+        char("2", 50, glyph=4.9, bottom=591.0),  # a subscript sits lower: no footnote
+    )  # fmt: skip
+    monkeypatch.setattr(pdf_tables, "page_chars", lambda path, page: chars)
+    assert cell_text(Path("x.pdf"), 1, [0, 100, 25, 118]) == "3.31 1"
+    assert cell_text(Path("x.pdf"), 1, [40, 100, 55, 118]) == "CO2"

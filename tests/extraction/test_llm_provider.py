@@ -79,9 +79,10 @@ def test_an_answer_cut_at_its_bound_counts_as_no_answer(monkeypatch) -> None:
 
     monkeypatch.setattr(llm, "chat_model", lambda config: Cut())
     llm.USAGE.clear()
-    assert llm.ask("prompt", object, {}) is None
-    assert llm.usage_metrics()["usage_reasoning_tokens"] == 100.0
-    assert llm.usage_metrics()["usage_cost_usd"] == 0.001
+    assert llm.ask("prompt", object, {}) is None  # cut twice: asked once more, then no answer
+    assert llm.usage_metrics()["usage_reasoning_tokens"] == 200.0
+    assert llm.usage_metrics()["usage_cost_usd"] == 0.002
+    assert llm.usage_metrics()["usage_reasked"] == 1.0
 
 
 def test_api_calls_go_only_to_providers_that_take_the_schema(monkeypatch) -> None:
@@ -127,7 +128,7 @@ def test_an_answer_that_ignores_the_schema_counts_as_no_answer(monkeypatch) -> N
     monkeypatch.setattr(llm, "chat_model", lambda config: Markdown())
     llm.USAGE.clear()
     assert llm.ask("prompt", Extraction, {}) is None
-    assert llm.usage_metrics()["usage_calls"] == 1.0
+    assert llm.usage_metrics()["usage_calls"] == 2.0  # asked once more
 
 
 def test_gpt_and_claude_are_sent_no_temperature_or_seed(monkeypatch) -> None:
@@ -221,3 +222,23 @@ def test_the_provider_of_each_reply_is_counted() -> None:
         "usage_provider_Parasail": 2.0,
         "usage_provider_Tenstorrent": 1.0,
     }
+
+
+def test_an_answer_that_ran_to_its_bound_is_asked_once_more(monkeypatch) -> None:
+    import openai
+
+    class FirstCut:
+        calls = 0
+
+        def with_structured_output(self, *args, **kwargs):
+            return self
+
+        def invoke(self, prompt):
+            FirstCut.calls += 1
+            if FirstCut.calls == 1:  # a model looping until its bound
+                raise openai.LengthFinishReasonError(completion=SimpleNamespace(usage=None))
+            return {"raw": None, "parsed": "the answer"}
+
+    monkeypatch.setattr(llm, "chat_model", lambda config: FirstCut())
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    assert llm.ask("prompt", object, {}) == "the answer" and FirstCut.calls == 2

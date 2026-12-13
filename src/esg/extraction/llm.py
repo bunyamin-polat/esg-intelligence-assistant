@@ -38,6 +38,7 @@ import yaml
 from pydantic import BaseModel
 
 from esg import paths
+from esg.extraction import pdf_tables
 from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
@@ -304,6 +305,7 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     method = config.get("structured_method", "json_schema")
     chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
     attempts = int(config.get("retries", RETRIES)) + 1
+    reasked = False  # an answer that does not parse is asked once more
     for attempt in range(1, attempts + 1):
         start = time.perf_counter()
         try:
@@ -320,6 +322,9 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
                 continue
             record_time(seconds)
             if unparsed(e):
+                if not reasked and attempt < attempts:
+                    reasked = reask(config, "cut at its bound or off its schema")
+                    continue
                 return None
             raise
         seconds = time.perf_counter() - start
@@ -328,8 +333,20 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
             slow = f"llm: {config.get('model')}: a call took {seconds:.0f} s"
             print(slow, file=sys.stderr, flush=True)
         record_usage(reply.get("raw"))
-        return reply["parsed"]
+        if reply.get("parsed") is None and not reasked and attempt < attempts:
+            reasked = reask(config, "that did not parse")
+            continue
+        return reply.get("parsed")
     raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def reask(config: dict[str, Any], why: str) -> bool:
+    """Note that an answer is asked again: one that ran on to its token bound or ignored its
+    schema is usually the model looping on one provider; asked again, the call often goes to
+    another (T124: 3 of about 250 KPI answers)."""
+    add_usage(reasked=1)
+    print(f"llm: {config.get('model')}: an answer {why}; asking once more", file=sys.stderr)
+    return True
 
 
 def call_settings(stage: str) -> dict[str, Any]:
@@ -408,6 +425,22 @@ def checked_rows(
     return sorted(best.values(), key=lambda m: m.row)
 
 
+def as_set(
+    cell: dict[str, Any] | None, table: dict[str, Any], pdf_path: Path | None, stats: Counter
+) -> dict[str, Any] | None:
+    """The cell with its text as the PDF sets it, where that splits its characters otherwise: a
+    parser can glue a footnote mark drawn smaller and raised to its number ("3.31¹" read as
+    "3.311"); the PDF keeps it apart ("3.31 1"). Only the splitting may change, never a
+    character, so a box that also catches a neighbour's text changes nothing."""
+    if cell is None or pdf_path is None or not cell.get("bbox") or table.get("source"):
+        return cell  # a table rebuilt from the PDF's words already reads them so
+    written = pdf_tables.cell_text(pdf_path, table["page"], cell["bbox"])
+    if written == cell["text"] or written.replace(" ", "") != cell["text"].replace(" ", ""):
+        return cell
+    stats["cells_read_from_pdf"] += 1
+    return cell | {"text": written}
+
+
 def apply_rows(
     doc_id: str,
     table: dict,
@@ -417,8 +450,10 @@ def apply_rows(
     schema: Schema,
     stats: Counter,
     one_row: bool = True,
+    pdf_path: Path | None = None,
 ) -> list[Observation]:
-    """Observations from the rows the model mapped, values read from the year columns."""
+    """Observations from the rows the model mapped, values read from the year columns. With the
+    PDF, a value cell is read from its characters (`as_set`)."""
     out = []
     for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
         label = grid.text(mapping.row, 0)
@@ -426,7 +461,7 @@ def apply_rows(
         unit_cell = grid.text(mapping.row, lay.unit_col) if lay.unit_col is not None else ""
         groups = group_rows_above(grid, lay, mapping.row)
         for col, year in lay.years.items():
-            cell = grid.cell(mapping.row, col)
+            cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)
             parsed = parse_value(cell["text"]) if cell else None
             if parsed is None:
                 # digits but no single value (merged cells, "1.4M"): counted, so it is not silent
@@ -479,6 +514,7 @@ def apply_values(
     schema: Schema,
     stats: Counter,
     one_row: bool = True,  # the mapper's rule; a writer's values are not rows
+    pdf_path: Path | None = None,  # the mapper's; a writer's values are its own
 ) -> list[Observation]:
     """Observations from the values the model wrote; each cited at the cell that holds it."""
     out = []
@@ -558,5 +594,5 @@ def extract(
         if answer is None:
             stats["invalid_output"] += 1
             continue
-        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats, one_row))
+        out.extend(apply(doc_id, table, grid, lay, answer, schema, stats, one_row, pdf_path))
     return out

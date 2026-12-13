@@ -72,14 +72,14 @@ class Settings:
         self,
         db_path: Path = paths.DB,
         chunk_dir: Path = paths.CHUNKS,
-        uploads: Path = paths.UPLOADS,
+        uploads: Path | None = None,
         raw_root: Path = paths.RAW,
         registry: Path = paths.REGISTRY,
         web_dist: Path | None = None,
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
-        self.uploads = uploads
+        self.uploads = paths.UPLOADS if uploads is None else uploads  # read when the app starts
         self.raw_root = raw_root
         self.registry = registry
         dist = web_dist or os.environ.get("ESG_WEB_DIST")
