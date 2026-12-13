@@ -1,0 +1,329 @@
+# Questions across the five companies' latest reports (esg.eval.corpus --set esg5),
+# drafted by code from the KPI store (python -m esg.eval.corpus_draft): compare the companies,
+# follow one company across years, add values up, or ask for a future year no report holds.
+# Every number comes from the store; code computed the changes, conversions and sums. A jury of
+# three model families confirmed each value on its table (two of three), see esg5.jury.md;
+# questions with a value not confirmed were dropped. Keys as in fy2025.yaml.
+name: esg5
+scope:
+- amazon_fy2025_sr
+- amd_fy2025_crr
+- equinix_fy2024_sr
+- micron_fy2025_sr
+- nvidia_fy2025_sr
+status: verified
+questions:
+- id: c01
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of Amazon, AMD, Equinix, Micron and NVIDIA reported the
+    highest Scope 1 emissions, and what were the values?
+  answer: 'Amazon. Amazon: 15.37 MMT CO2e (2025); AMD: 13,586 mtCO2e (2025); Equinix: 59,400 mtCO2e (2024);
+    Micron: 2,280,963 MTCO2e (2025); NVIDIA: 12,952 MT CO2e (2025).'
+  key_facts:
+  - Amazon
+  cells:
+  - '15.37'
+  - 13,586
+  - 59,400
+  - 2,280,963
+  - 12,952
+  amounts:
+  - - 15.37
+    - 15370000.0
+  - - 13586.0
+  - - 59400.0
+  - - 2280963.0
+  - - 12952.0
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'micron_fy2025_sr 93 #/tables/22'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: c02
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Equinix, Micron and NVIDIA reported the highest
+    Scope 2 emissions (market-based), and what were the values?
+  answer: 'Micron. AMD: 29,386 mtCO2e (2025); Equinix: 253,300 mtCO2e (2024); Micron: 3,820,977 MTCO2e
+    (2025); NVIDIA: 0 MT CO2e (2025).'
+  key_facts:
+  - Micron
+  cells:
+  - 29,386
+  - 253,300
+  - 3,820,977
+  - '0'
+  amounts:
+  - - 29386.0
+  - - 253300.0
+  - - 3820977.0
+  - - 0.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'micron_fy2025_sr 93 #/tables/22'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: c03
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of Amazon, AMD, Equinix and NVIDIA reported the highest
+    Scope 3 emissions, and what were the values?
+  answer: 'Amazon. Amazon: 61.74 MMT CO2e (2025); AMD: 24,078,447 mtCO2e (2025); Equinix: 1,435,000 mtCO2e
+    (2024); NVIDIA: 6,912,577 MT CO2e (2025).'
+  key_facts:
+  - Amazon
+  cells:
+  - '61.74'
+  - 24,078,447
+  - 1,435,000
+  - 6,912,577
+  amounts:
+  - - 61.74
+    - 61740000.0
+  - - 24078447.0
+  - - 1435000.0
+  - - 6912577.0
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: c04
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Equinix and NVIDIA reported the highest Scope
+    2 emissions (location-based), and what were the values?
+  answer: 'Equinix. AMD: 106,678 mtCO2e (2025); Equinix: 2,645,700 mtCO2e (2024); NVIDIA: 228,378 MT CO2e
+    (2025).'
+  key_facts:
+  - Equinix
+  cells:
+  - 106,678
+  - 2,645,700
+  - 228,378
+  amounts:
+  - - 106678.0
+  - - 2645700.0
+  - - 228378.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: c05
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest renewable
+    electricity share, and what were the values?
+  answer: 'NVIDIA. AMD: 58% (2025); Micron: 13% (2025); NVIDIA: 100% (2025).'
+  key_facts:
+  - NVIDIA
+  cells:
+  - 58%
+  - 13%
+  - 100%
+  amounts:
+  - - 58.0
+  - - 13.0
+  - - 100.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'micron_fy2025_sr 92 #/tables/21'
+  - - 'nvidia_fy2025_sr 30 #/tables/12'
+- id: c06
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest water withdrawal,
+    and what were the values?
+  answer: 'Micron. AMD: 266 million liters (2025); Micron: 62,033 Thousand m 3 (2025); NVIDIA: 409,814
+    m³ (2025).'
+  key_facts:
+  - Micron
+  cells:
+  - '266'
+  - 62,033
+  - 409,814
+  amounts:
+  - - 266.0
+    - 266000.0
+  - - 62033.0
+    - 62033000.0
+  - - 409814.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/11'
+  - - 'micron_fy2025_sr 94 #/tables/23'
+  - - 'nvidia_fy2025_sr 32 #/tables/14'
+- id: c07
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest energy
+    consumption, and what were the values?
+  answer: 'Micron. AMD: 299 GWh (2025); Micron: 12,428,550 MWh (2025); NVIDIA: 821,200 MWh (2025).'
+  key_facts:
+  - Micron
+  cells:
+  - '299'
+  - 12,428,550
+  - 821,200
+  amounts:
+  - - 299.0
+    - 299000.0
+  - - 12428550.0
+  - - 821200.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'micron_fy2025_sr 92 #/tables/21'
+  - - 'nvidia_fy2025_sr 30 #/tables/12'
+- id: c08
+  type: compare
+  origin: kpi_store
+  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest waste generated,
+    and what were the values?
+  answer: 'Micron. AMD: 1,545 metric tons (2025); Micron: 287,473 Metric ton (2025); NVIDIA: 3,299 metric
+    tons (2025).'
+  key_facts:
+  - Micron
+  cells:
+  - 1,545
+  - 287,473
+  - 3,299
+  amounts:
+  - - 1545.0
+  - - 287473.0
+  - - 3299.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/11'
+  - - 'micron_fy2025_sr 95 #/tables/24'
+  - - 'nvidia_fy2025_sr 31 #/tables/13'
+- id: t01
+  type: trend
+  origin: kpi_store
+  question: How did NVIDIA's water withdrawal change from 2023 to 2025, in percent?
+  answer: 'From 376,656 m³ (2023) to 409,814 m³ (2025): +8.8%.'
+  cells:
+  - 376,656
+  - 409,814
+  changes:
+  - 8.8
+  amounts:
+  - - 376656.0
+  - - 409814.0
+  evidence:
+  - - 'nvidia_fy2025_sr 32 #/tables/14'
+- id: t02
+  type: trend
+  origin: kpi_store
+  question: How did AMD's Scope 3 emissions change from 2023 to 2025, in percent?
+  answer: 'From 23,126,774 mtCO2e (2023) to 24,078,447 mtCO2e (2025): +4.1%.'
+  cells:
+  - 23,126,774
+  - 24,078,447
+  changes:
+  - 4.1
+  amounts:
+  - - 23126774.0
+  - - 24078447.0
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/10'
+- id: t03
+  type: trend
+  origin: kpi_store
+  question: How did Micron's Scope 1 emissions change from 2022 to 2025, in percent?
+  answer: 'From 3,478,449 MTCO2e (2022) to 2,280,963 MTCO2e (2025): -34.4%.'
+  cells:
+  - 3,478,449
+  - 2,280,963
+  changes:
+  - -34.4
+  amounts:
+  - - 3478449.0
+  - - 2280963.0
+  evidence:
+  - - 'micron_fy2025_sr 93 #/tables/22'
+- id: t04
+  type: trend
+  origin: kpi_store
+  question: How did Equinix's Scope 2 emissions (market-based) change from 2022 to 2024, in percent?
+  answer: 'From 241,000 mtCO2e (2022) to 253,300 mtCO2e (2024): +5.1%.'
+  cells:
+  - 241,000
+  - 253,300
+  changes:
+  - 5.1
+  amounts:
+  - - 241000.0
+  - - 253300.0
+  evidence:
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+- id: t05
+  type: trend
+  origin: kpi_store
+  question: How did Amazon's Scope 1 emissions change from 2019 to 2025, in percent?
+  answer: 'From 5.76 MMT CO2e (2019) to 15.37 MMT CO2e (2025): +166.8%.'
+  cells:
+  - '5.76'
+  - '15.37'
+  changes:
+  - 166.8
+  amounts:
+  - - 5.76
+    - 5760000.0
+  - - 15.37
+    - 15370000.0
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: s01
+  type: total
+  origin: kpi_store
+  question: In their latest reporting years, what were the combined Scope 1 emissions of Amazon, AMD,
+    Equinix, Micron and NVIDIA?
+  answer: '17,736,901 tCO2e in all: Amazon 15.37 MMT CO2e (2025); AMD 13,586 mtCO2e (2025); Equinix 59,400
+    mtCO2e (2024); Micron 2,280,963 MTCO2e (2025); NVIDIA 12,952 MT CO2e (2025).'
+  cells:
+  - '15.37'
+  - 13,586
+  - 59,400
+  - 2,280,963
+  - 12,952
+  amounts:
+  - - 17736901.0
+    - 17.74
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'micron_fy2025_sr 93 #/tables/22'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: s02
+  type: total
+  origin: kpi_store
+  question: In their latest reporting years, what were the combined Scope 3 emissions of Amazon, AMD,
+    Equinix and NVIDIA?
+  answer: '94,166,024 tCO2e in all: Amazon 61.74 MMT CO2e (2025); AMD 24,078,447 mtCO2e (2025); Equinix
+    1,435,000 mtCO2e (2024); NVIDIA 6,912,577 MT CO2e (2025).'
+  cells:
+  - '61.74'
+  - 24,078,447
+  - 1,435,000
+  - 6,912,577
+  amounts:
+  - - 94166024.0
+    - 94.17
+  evidence:
+  - - 'amazon_fy2025_sr 46 #/tables/11'
+  - - 'amd_fy2025_crr 100 #/tables/10'
+  - - 'equinix_fy2024_sr 7 #/tables/0'
+  - - 'nvidia_fy2025_sr 29 #/tables/11'
+- id: u01
+  type: unanswerable
+  origin: kpi_store
+  question: What did AMD report as its Scope 1 emissions for 2027?
+  answer: null
+  evidence: []
+- id: u02
+  type: unanswerable
+  origin: kpi_store
+  question: What did Micron report as its water withdrawal for 2027?
+  answer: null
+  evidence: []

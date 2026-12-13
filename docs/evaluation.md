@@ -363,6 +363,17 @@ Rule, fixed before the runs, for the graph to answer questions: across reports, 
   - one paraphrased pilot question still misses FY24's share (q47).
 - **Not built:** an agent that picks its own tools. Comparisons and trends need no step that depends on an earlier result, so a fixed graph is enough. "Workflow vs agent" stays an experiment for Phase 9.
 
+### Questions across the five companies
+
+The questions across reports first covered NVIDIA, Alphabet and Amazon. With the corpus changed (D99), a new set covers the five companies' latest reports with KPI values ([`eval/qa_corpus/esg5.yaml`](../eval/qa_corpus/esg5.yaml); Equinix's is its FY2024 report, D101). Code drafts it from the KPI store (`python -m esg.eval.corpus_draft`): 8 comparisons (a fixed list of KPIs; a comparison needs three or more companies with a value for their latest year), 5 trends (one company each, first to last year of its latest report), 2 sums and 2 questions about a future year. Code computes the changes, conversions and sums, and uses only values without check flags; ranking is by the value in the standard unit. The store is the pipeline's own reading, so each question's values went with their tables to a jury of three model families (`--verify`): a question stays when two of three find every value. All 15 answerable questions were confirmed three of three ([`esg5.jury.md`](../eval/qa_corpus/esg5.jury.md)).
+
+| System | Correct | False "no answer" | Citation recall | Numeric faithfulness | Seconds per question |
+| --- | --- | --- | --- | --- | --- |
+| Retrieval chain over the five reports | 0.571 | 0.267 | 0.389 | 0.914 | 7.8 |
+| **Query graph** | **1.000** | **0.000** | **0.947** | **1.000** | **3.6** |
+
+The graph answered all 17, as in E17b with three companies. `make eval` runs it again on this set (it had been off since Alphabet left the corpus). The set has no paraphrases yet, and a jury that confirms the values does not check that the questions are the ones a reader would ask.
+
 ### Limitations
 
 - **The set is small:** 20 questions on one report.
