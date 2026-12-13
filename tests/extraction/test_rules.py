@@ -130,3 +130,12 @@ def test_micron_unit_columns_name_known_water_and_waste_units() -> None:
     assert find_unit(dims["water"], "Thousand m 3", "Total water consumption", []) == "Thousand m 3"
     assert dims["water"].factor("Thousand m 3") == 1000
     assert find_unit(dims["mass"], "Metric ton", "Total waste", []) == "Metric ton"
+
+
+def test_the_header_rows_label_gives_the_unit_of_its_rows() -> None:
+    energy = table([["Energy (MWh)", "FY23", "FY22"], ["Energy used", "496,901", "424,997"]])
+    found = rules.extract("r", [energy], load_schema())  # NVIDIA FY23 p. 38
+    assert [(o.metric, o.fiscal_year, o.unit) for o in found] == [
+        ("energy_consumption", 2023, "MWh"),
+        ("energy_consumption", 2022, "MWh"),
+    ]
