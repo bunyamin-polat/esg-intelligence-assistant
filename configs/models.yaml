@@ -9,6 +9,10 @@ kpi_mapper:
   temperature: 0
   num_ctx: 16384
   reasoning: false  # thinking mode off: the output is a JSON object, not an essay
+  # the longest answer in wave 2 (T114, 34 metrics) was under 3,000 tokens; three answers caught
+  # repeating themselves ran to 70k-190k tokens and 8-9 minutes. Above this bound a call stops
+  # and its table counts as unparsed
+  num_predict: 4096
   seed: 42  # temperature 0 alone still let two runs differ (T53)
   prompts:  # files in prompts/; E2 kept v1 for the mapper (v2 skipped Scope 3 categories)
     llm_mapper: kpi_mapper_v1.md

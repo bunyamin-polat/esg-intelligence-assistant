@@ -237,12 +237,15 @@ def _record_usage(message: Any) -> None:
         details = getattr(message, "completion_tokens_details", None)
         USAGE["input_tokens"] += message.prompt_tokens or 0
         USAGE["output_tokens"] += message.completion_tokens or 0
+        longest = max(USAGE["max_output_tokens"], message.completion_tokens or 0)
+        USAGE["max_output_tokens"] = longest  # what a role's `num_predict` must stay above
         USAGE["reasoning_tokens"] += getattr(details, "reasoning_tokens", 0) or 0
         USAGE["cost_usd"] += float(getattr(message, "cost", 0.0) or 0.0)
         return
     usage = getattr(message, "usage_metadata", None) or {}
     USAGE["input_tokens"] += usage.get("input_tokens", 0)
     USAGE["output_tokens"] += usage.get("output_tokens", 0)
+    USAGE["max_output_tokens"] = max(USAGE["max_output_tokens"], usage.get("output_tokens", 0))
     USAGE["reasoning_tokens"] += (usage.get("output_token_details") or {}).get("reasoning", 0)
     token_usage = (getattr(message, "response_metadata", None) or {}).get("token_usage") or {}
     USAGE["cost_usd"] += float(token_usage.get("cost") or 0.0)

@@ -54,6 +54,7 @@ def test_each_reply_adds_its_tokens_and_cost() -> None:
         "usage_calls": 3.0,
         "usage_input_tokens": 1210.0,
         "usage_output_tokens": 85.0,
+        "usage_max_output_tokens": 80.0,  # the longest answer, for choosing `num_predict`
         "usage_reasoning_tokens": 30.0,
         "usage_cost_usd": 0.0021,
     }
