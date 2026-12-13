@@ -22,6 +22,7 @@ in configs/models.yaml bound how long a call can wait; a retry and a slow call a
 from __future__ import annotations
 
 import os
+import re
 import sys
 import threading
 import time
@@ -32,6 +33,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 import yaml
 from pydantic import BaseModel
 
@@ -172,6 +174,27 @@ def secret(name: str) -> str | None:
     return None
 
 
+def note_provider(response: httpx.Response) -> None:
+    """Count which provider answered an OpenRouter call, as `usage_provider_<name>`: the reply's
+    `provider` field, which LangChain drops. Runs that differ can then be traced to providers."""
+    if response.status_code != 200 or not response.request.url.path.endswith("/completions"):
+        return
+    try:
+        response.read()
+        provider = response.json().get("provider")
+    except Exception:  # the count must never break a call
+        return
+    if provider:
+        add_usage(**{"provider_" + re.sub(r"[^A-Za-z0-9_.-]", "_", str(provider)): 1})
+
+
+@cache
+def openrouter_http() -> httpx.Client:
+    """One HTTP client for every OpenRouter call: its connections are reused across calls, and
+    it notes the provider of each reply."""
+    return httpx.Client(event_hooks={"response": [note_provider]})
+
+
 def chat_model(config: dict[str, Any]) -> Any:
     """The LangChain chat model a config names: OpenRouter for `openrouter:<id>`, else Ollama.
     `num_predict` bounds the answer's tokens: a model caught repeating itself inside a JSON
@@ -198,6 +221,7 @@ def chat_model(config: dict[str, Any]) -> Any:
             else None,
             timeout=config.get("timeout", TIMEOUT_S),
             max_retries=0,  # `ask` retries, so each attempt is seen
+            http_client=openrouter_http(),
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
             # OpenRouter report each call's cost; `provider` sends the call only to providers
             # that support the parameters asked for (the JSON schema) and, if the config names

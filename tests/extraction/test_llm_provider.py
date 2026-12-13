@@ -206,3 +206,18 @@ def test_an_embedding_call_adds_its_usage() -> None:
         "usage_input_tokens": 300.0,
         "usage_cost_usd": 0.001,
     }
+
+
+def test_the_provider_of_each_reply_is_counted() -> None:
+    import httpx
+
+    llm.USAGE.clear()
+    url = "https://openrouter.ai/api/v1/chat/completions"
+    for provider in ("Parasail", "Parasail", "Tenstorrent"):
+        reply = httpx.Response(200, json={"provider": provider}, request=httpx.Request("POST", url))
+        llm.note_provider(reply)
+    llm.note_provider(httpx.Response(500, request=httpx.Request("POST", url)))  # an error: none
+    assert llm.usage_metrics() == {
+        "usage_provider_Parasail": 2.0,
+        "usage_provider_Tenstorrent": 1.0,
+    }
