@@ -67,7 +67,9 @@ export function ReportPage() {
         <aside className="reportask" aria-label={`Ask ${shortName(r)}’s report`}>
           <span className="label">Ask this report</span>
           <AskBox
+            key={docId}
             chat
+            storageKey={`chat:report:${docId}`}
             docIds={[docId]}
             names={{ [docId]: name }}
             placeholder={`Ask about ${shortName(r)}’s report…`}

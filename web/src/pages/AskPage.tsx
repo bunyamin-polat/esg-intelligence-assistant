@@ -29,6 +29,7 @@ export function AskPage() {
         </header>
         <AskBox
           chat
+          storageKey="chat:reports"
           docIds={scope.docIds}
           names={names}
           placeholder={one ? `Ask anything about ${shortName(one)}’s report…` : 'Ask about one company, or compare them…'}

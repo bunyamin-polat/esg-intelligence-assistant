@@ -10,8 +10,23 @@ export interface Asked {
   error?: string
 }
 
+const KEPT = 30 // questions a conversation keeps
+
+/** The conversation kept under `key` for this browser tab, so it is still there after another
+ * screen or a reload; a stored one that does not read is dropped. */
+function stored(key: string | undefined): Asked[] {
+  if (!key) return []
+  try {
+    const list = JSON.parse(sessionStorage.getItem(key) ?? '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
 /** A question box with its answers; each source opens its page. As a chat, the conversation runs
- * top to bottom with the box under it; otherwise the box comes first and the newest answer under it. */
+ * top to bottom with the box under it; otherwise the box comes first and the newest answer under it.
+ * With `storageKey`, the conversation stays for the browser tab and can be started anew. */
 export function AskBox({
   docIds,
   names,
@@ -19,6 +34,7 @@ export function AskBox({
   examples = [],
   autoFocus = false,
   chat = false,
+  storageKey,
   onAnswer,
 }: {
   docIds: string[]
@@ -27,10 +43,11 @@ export function AskBox({
   examples?: string[]
   autoFocus?: boolean
   chat?: boolean
+  storageKey?: string
   onAnswer?: (answer: Answer) => void
 }) {
   const [question, setQuestion] = useState('')
-  const [asked, setAsked] = useState<Asked[]>([]) // oldest first
+  const [asked, setAsked] = useState<Asked[]>(() => stored(storageKey)) // oldest first
   const [pending, setPending] = useState<string | null>(null)
   const [page, setPage] = useState<PageRef | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -39,6 +56,15 @@ export function AskBox({
   useEffect(() => {
     if (chat) end.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [chat, asked.length, pending])
+
+  useEffect(() => {
+    if (!storageKey) return
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(asked.slice(-KEPT)))
+    } catch {
+      // storage full or blocked: the conversation still runs, it is only not kept
+    }
+  }, [storageKey, asked])
 
   const ask = async (text: string) => {
     const q = text.trim()
@@ -109,6 +135,16 @@ export function AskBox({
     <section aria-label="Ask" className={chat ? 'chat' : 'askbox'}>
       {chat ? (
         <>
+          {storageKey && asked.length > 0 && !busy && (
+            <div className="threadbar">
+              <span className="muted">
+                {asked.length} {asked.length === 1 ? 'question' : 'questions'} · kept while this tab is open
+              </span>
+              <button type="button" className="linkbtn" onClick={() => setAsked([])}>
+                New conversation
+              </button>
+            </div>
+          )}
           <div className="thread">
             {tries}
             {cards}
