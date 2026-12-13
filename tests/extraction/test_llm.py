@@ -336,3 +336,11 @@ def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> No
         ("water_withdrawal", 2024, 11011, "Million gallons"),
     ]
     assert stats["rejected_unread_section"] == 2  # the waste row and the header row
+
+
+def test_a_unit_split_over_two_columns_is_read_whole() -> None:
+    from esg.extraction.tables import layout, unit_text
+
+    rows = [["Waste", "Unit", "", "2023", "2024"], ["Total", "Metric", "tons", "52,100", "1"]]
+    grid = Grid.from_table(table(rows))
+    assert unit_text(grid, layout(grid), 1) == "Metric tons"

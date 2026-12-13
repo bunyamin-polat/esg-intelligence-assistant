@@ -51,6 +51,7 @@ from esg.extraction.tables import (
     labels_agree,
     row_unit,
     sections,
+    unit_text,
 )
 from esg.extraction.values import parse_value
 
@@ -471,7 +472,7 @@ def apply_rows(
         row_lay = header_of(found, mapping.row)  # the header of the row's section
         label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
-        unit_cell = grid.text(mapping.row, row_lay.unit_col) if row_lay.unit_col is not None else ""
+        unit_cell = unit_text(grid, row_lay, mapping.row)
         groups = group_rows_above(grid, row_lay, mapping.row)
         for col, year in row_lay.years.items():
             cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)

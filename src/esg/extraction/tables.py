@@ -127,6 +127,24 @@ def header_of(found: list[tuple[int, Layout | None]], row: int) -> Layout | None
     return next((lay for header, lay in reversed(found) if header < row), None)
 
 
+def unit_text(grid: Grid, lay: Layout, row: int) -> str:
+    """A row's Unit cell, joined with the cells after it up to the first year column: a parser
+    can split one unit over two columns ("Metric | tons", Alphabet). A cell with a number is no
+    part of it."""
+    if lay.unit_col is None:
+        return ""
+    first_year = min((c for c in lay.years if c > lay.unit_col), default=grid.n_cols)
+    parts: list[str] = []
+    seen: set[int] = set()
+    for col in range(lay.unit_col, first_year):
+        cell, text = grid.cell(row, col), grid.text(row, col)
+        if not text or id(cell) in seen or parse_value(text) is not None:
+            continue
+        seen.add(id(cell))
+        parts.append(text)
+    return " ".join(parts)
+
+
 def is_group_row(grid: Grid, lay: Layout, row: int) -> bool:
     """A row with a label but no value under any year: a heading inside the table."""
     has_label = bool(grid.text(row, 0))
