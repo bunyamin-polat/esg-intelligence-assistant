@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -148,6 +149,53 @@ def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str
         if year not in best or rank < best[year]["_rank"]:
             best[year] = record | {"_rank": rank}
     return {y: {k: v for k, v in r.items() if k != "_rank"} for y, r in sorted(best.items())}
+
+
+RESTATED = 0.005  # two values of a year more than 0.5 % apart: a report restated the other
+
+
+def company_series(
+    db_path: Path, doc_ids: Sequence[str], metric: str
+) -> dict[str, dict[int, dict[str, Any]]]:
+    """One series per company of `doc_ids` (D95), in their order: each year's value from the
+    newest report that gives it with a unit, its company's latest statement of that year. Older
+    reports that gave another value are listed under `restated`, each with its report, value
+    and page, so an answer can say "as restated in ..."."""
+    with closing(connect(db_path)) as con:
+        marks = ",".join("?" * len(doc_ids))
+        rows = con.execute(
+            "SELECT doc_id, company, coverage_fiscal_year FROM documents"
+            f" WHERE doc_id IN ({marks})",
+            list(doc_ids),
+        ).fetchall()
+    known = {r["doc_id"]: (r["company"], r["coverage_fiscal_year"]) for r in rows}
+    by_company: dict[str, list[str]] = {}
+    for doc_id in doc_ids:
+        if doc_id in known:
+            by_company.setdefault(known[doc_id][0], []).append(doc_id)
+    out: dict[str, dict[int, dict[str, Any]]] = {}
+    for company, docs in by_company.items():
+        newest_first = sorted(docs, key=lambda d: (known[d][1], d), reverse=True)
+        per_doc = {d: metric_series(db_path, d, metric) for d in newest_first}
+        merged: dict[int, dict[str, Any]] = {}
+        for year in sorted({y for series in per_doc.values() for y in series}):
+            given = [per_doc[d][year] for d in newest_first if year in per_doc[d]]
+            chosen = next((r for r in given if r["value_std"] is not None), given[0])
+            merged[year] = chosen | {"restated": [
+                {"doc_id": r["doc_id"], "value_std": r["value_std"], "written": written(r),
+                 "page": r["page"]}
+                for r in given
+                if r is not chosen and differ(r["value_std"], chosen["value_std"])
+            ]}  # fmt: skip
+        out[company] = merged
+    return out
+
+
+def differ(a: float | None, b: float | None) -> bool:
+    """Two values of one fact that are not the same number (both with a unit)."""
+    if a is None or b is None:
+        return False
+    return abs(a - b) > RESTATED * max(abs(a), abs(b))
 
 
 def report_counts(db_path: Path) -> dict[str, dict[str, int]]:

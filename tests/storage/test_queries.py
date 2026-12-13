@@ -109,3 +109,33 @@ def test_a_summary_comes_back_by_topic_with_its_targets(tmp_path: Path, summarie
     assert climate["state"][0]["pages"] == [29] and climate["targets"][0]["pages"] == [12]
     assert found["targets"][0]["target_year"] == "FY30"
     assert queries.summary(db, "apple_fy2025_epr") is None
+
+
+def test_a_company_series_takes_each_year_from_its_newest_report(tmp_path: Path) -> None:
+    def obs(doc_id: str, year: int, value: float) -> Observation:
+        return Observation(doc_id=doc_id, metric="scope1", fiscal_year=year, value=value,
+                           unit="MT CO2e", value_std=value, page=29, element_id="#/tables/3",
+                           row=3, col=1, bbox=None, cell_text=f"{value:,.0f}", label="Scope 1",
+                           method="llm_mapper")  # fmt: skip
+
+    old, new = "nvidia_fy2024_sr", "nvidia_fy2025_sr"
+    records = [obs(old, 2023, 12346), obs(old, 2024, 14390), obs(new, 2024, 11896),
+               obs(new, 2025, 12952)]  # fmt: skip
+    kpi_dir = tmp_path / "kpi"
+    kpi_dir.mkdir()
+    for doc in ("nvidia_fy2024_sr", "nvidia_fy2025_sr"):
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in records if r.doc_id == doc)
+        (kpi_dir / f"{doc}.jsonl").write_text(lines)
+    db = tmp_path / "esg.db"
+    build(db, kpi_dir, tmp_path / "entities", tmp_path / "summaries")
+    series = queries.company_series(db, ["nvidia_fy2024_sr", "nvidia_fy2025_sr"], "scope1")
+    nvidia = series["nvidia"]
+    assert {y: (r["value_std"], r["doc_id"]) for y, r in nvidia.items()} == {
+        2023: (12346, "nvidia_fy2024_sr"),  # only the older report gives 2023
+        2024: (11896, "nvidia_fy2025_sr"),  # the newer report's restated value
+        2025: (12952, "nvidia_fy2025_sr"),
+    }
+    assert nvidia[2024]["restated"] == [
+        {"doc_id": "nvidia_fy2024_sr", "value_std": 14390, "written": "14,390", "page": 29}
+    ]
+    assert nvidia[2023]["restated"] == [] and nvidia[2025]["restated"] == []
