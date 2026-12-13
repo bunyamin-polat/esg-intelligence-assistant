@@ -164,7 +164,7 @@ The KPIs are ten core metrics. Scope 3 categories, intensities per revenue and d
 
 ### Reports it was not built on
 
-The reading rules were made general by uploading reports the code had never seen. Each problem was fixed by a rule rather than a company-specific entry, and every fix was measured on all 25 corpus reports so that no corpus value changed by accident:
+The reading rules were made general by uploading reports the code had never seen. Each problem was fixed by a rule rather than a company-specific entry:
 
 | Uploaded report | What went wrong | Rule added |
 | --- | --- | --- |
