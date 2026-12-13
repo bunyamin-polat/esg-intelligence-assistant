@@ -248,10 +248,15 @@ def log_to_mlflow(
 
 
 def method_options(
-    method: str, prompt: str | None, all_rows: bool, pdf_fallback: bool, model: str | None = None
+    method: str,
+    prompt: str | None,
+    all_rows: bool,
+    pdf_fallback: bool,
+    model: str | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Keyword options of an LLM method: the model, the prompt file, the one-row rule, the PDF
-    fallback."""
+    fallback, and role settings that override configs/models.yaml (E21)."""
     if method not in (llm.MAPPER, llm.WRITER):
         return {}
     config = llm.model_config()
@@ -260,16 +265,31 @@ def method_options(
         "prompt": llm.prompt_file(method, config, prompt),
         "one_row": False if all_rows else config.get("one_row_per_metric", True),
         "pdf_fallback": pdf_fallback or config.get("pdf_fallback", False),
-    }
+    } | ({"overrides": overrides} if overrides else {})
 
 
 def method_params(method: str, options: dict[str, Any]) -> dict[str, Any]:
     """What MLflow records about a method: its options, and for an LLM the model settings."""
     if not options:
         return {}
-    config = llm.model_config()
+    config = llm.model_config() | options.get("overrides", {})
     settings = {f"model_{k}": v for k, v in config.items() if k not in ("model", "prompts")}
-    return options | settings  # options name the model
+    named = {k: v for k, v in options.items() if k != "overrides"}  # options name the model
+    return named | settings
+
+
+def stability(runs: list[list[set[tuple]]]) -> float:
+    """How alike repeated runs are: per gold file, the values every run gave over the values
+    any run gave, pooled over the files (1.0: every run gave the same values)."""
+    if len(runs) < 2:
+        return 1.0
+    every = sum(len(set.intersection(*files)) for files in zip(*runs, strict=True))
+    some = sum(len(set.union(*files)) for files in zip(*runs, strict=True))
+    return every / some if some else 1.0
+
+
+def values_of(observations: list[Any]) -> set[tuple]:
+    return {(o.metric, o.fiscal_year, o.boundary, round(o.value, 6)) for o in observations}
 
 
 def pooled(results: list[Score]) -> tuple[float, float, float]:
@@ -321,10 +341,28 @@ def main(argv: list[str] | None = None) -> int:
         help="LLM methods: an Ollama model, or openrouter:<id> for an API model (E3, E12)",
     )
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
+    parser.add_argument(
+        "--providers", nargs="+", metavar="SLUG", help="API: only these providers, in order (E21)"
+    )
+    parser.add_argument(
+        "--reasoning-effort", help="API: the reasoning effort, `none` to switch it off (E21)"
+    )
+    parser.add_argument("--votes", type=int, help="LLM mapper: ask each table N times (E21)")
     args = parser.parse_args(argv)
+    overrides = {
+        k: v
+        for k, v in (
+            ("providers", args.providers),
+            ("reasoning_effort", args.reasoning_effort),
+            ("votes", args.votes),
+        )
+        if v is not None
+    }
     schema = load_schema()
     docs = args.docs or gold_docs(args.split, corpus={r.doc_id for r in load_reports()})
-    options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback, args.model)
+    options = method_options(
+        args.method, args.prompt, args.all_rows, args.pdf_fallback, args.model, overrides
+    )
     params = method_params(args.method, options)
     golds, elements = {}, {}
     for doc_id in docs:
@@ -333,9 +371,9 @@ def main(argv: list[str] | None = None) -> int:
         if not elements[doc_id]:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
-    f1s = []
+    f1s, runs = [], []
     for repeat in range(args.repeats):
-        results = []
+        results, given = [], []
         for doc_id in docs:
             gold = golds[doc_id]
             stats: Counter[str] = Counter()
@@ -347,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
             seconds = time.perf_counter() - start
             result = score(checks.check(predicted, schema), gold)
             results.append(result)
+            given.append(values_of(predicted))
             print(report(result, gold, args.method, seconds))
             if stats:
                 print(f"  {dict(stats)}")
@@ -358,6 +397,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
         precision, recall, f1 = pooled(results)
         f1s.append(f1)
+        runs.append(given)
         print(
             f"run {repeat + 1}/{args.repeats} · all gold files:"
             f" P {precision:.3f} · R {recall:.3f} · F1 {f1:.3f}"
@@ -367,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"F1 over {args.repeats} runs:"
             f" mean {mean:.3f} · min {min(f1s):.3f} · max {max(f1s):.3f}"
+            f" · values given by every run {stability(runs):.3f}"
         )
     return 0
 

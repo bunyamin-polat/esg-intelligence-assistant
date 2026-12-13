@@ -27,7 +27,7 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
@@ -39,6 +39,7 @@ from pydantic import BaseModel
 
 from esg import paths
 from esg.extraction import pdf_tables
+from esg.extraction.checks import method_not_stated
 from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
@@ -199,6 +200,26 @@ def openrouter_http() -> httpx.Client:
     return httpx.Client(event_hooks={"response": [note_provider]})
 
 
+def routing(config: dict[str, Any]) -> dict[str, Any]:
+    """Which OpenRouter providers may serve a call: those that support the parameters asked for
+    (the JSON schema); if the config names them, those at its `quantizations`; and if it names
+    `providers`, only those, in that order, with no fallback to others (E21: the same table
+    mapped by different providers gave different answers, T131)."""
+    out: dict[str, Any] = {"require_parameters": True}
+    if config.get("quantizations"):
+        out["quantizations"] = config["quantizations"]
+    if config.get("providers"):
+        out |= {"order": list(config["providers"]), "allow_fallbacks": False}
+    return out
+
+
+def next_provider(config: dict[str, Any]) -> dict[str, Any]:
+    """The config with its first pinned provider moved last, so a call asked again goes to the
+    next one; unchanged when it pins none or one."""
+    pinned = list(config.get("providers") or [])
+    return config | {"providers": pinned[1:] + pinned[:1]} if len(pinned) > 1 else config
+
+
 def chat_model(config: dict[str, Any]) -> Any:
     """The LangChain chat model a config names: OpenRouter for `openrouter:<id>`, else Ollama.
     `num_predict` bounds the answer's tokens: a model caught repeating itself inside a JSON
@@ -227,18 +248,11 @@ def chat_model(config: dict[str, Any]) -> Any:
             max_retries=0,  # `ask` retries, so each attempt is seen
             http_client=openrouter_http(),
             # little or no thinking: the tasks are extraction and short answers; `usage` makes
-            # OpenRouter report each call's cost; `provider` sends the call only to providers
-            # that support the parameters asked for (the JSON schema) and, if the config names
-            # them, run the model at those quantizations
+            # OpenRouter report each call's cost
             extra_body={
                 "reasoning": {"effort": config.get("reasoning_effort", "low")},
                 "usage": {"include": True},
-                "provider": {"require_parameters": True}
-                | (
-                    {"quantizations": config["quantizations"]}
-                    if config.get("quantizations")
-                    else {}
-                ),
+                "provider": routing(config),
             },
         )
     from langchain_ollama import ChatOllama  # imported here: only the LLM runs need it
@@ -301,12 +315,16 @@ def usage_metrics() -> dict[str, float]:
         return {f"usage_{k}": float(v) for k, v in USAGE.items()}
 
 
+def structured(config: dict[str, Any], output: type[BaseModel], method: str) -> Any:
+    return chat_model(config).with_structured_output(output, method=method, include_raw=True)
+
+
 def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseModel | None:
     """The model's answer parsed into `output`, or None when it does not parse."""
     # "json_schema" constrains the answer to the schema; "function_calling" asks for a tool call
     # instead, for a model whose providers do not take a JSON schema
     method = config.get("structured_method", "json_schema")
-    chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
+    chain = structured(config, output, method)
     attempts = int(config.get("retries", RETRIES)) + 1
     reasked = False  # an answer that does not parse is asked once more
     for attempt in range(1, attempts + 1):
@@ -327,6 +345,8 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
             if unparsed(e):
                 if not reasked and attempt < attempts:
                     reasked = reask(config, "cut at its bound or off its schema")
+                    config = next_provider(config)
+                    chain = structured(config, output, method)
                     continue
                 return None
             raise
@@ -338,6 +358,8 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
         record_usage(reply.get("raw"))
         if reply.get("parsed") is None and not reasked and attempt < attempts:
             reasked = reask(config, "that did not parse")
+            config = next_provider(config)
+            chain = structured(config, output, method)
             continue
         return reply.get("parsed")
     raise AssertionError("unreachable: the last attempt returns or raises")
@@ -346,7 +368,7 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
 def reask(config: dict[str, Any], why: str) -> bool:
     """Note that an answer is asked again: one that ran on to its token bound or ignored its
     schema is usually the model looping on one provider; asked again, the call often goes to
-    another (T124: 3 of about 250 KPI answers)."""
+    another (T124: 3 of about 250 KPI answers), or to the next pinned one (`next_provider`)."""
     add_usage(reasked=1)
     print(f"llm: {config.get('model')}: an answer {why}; asking once more", file=sys.stderr)
     return True
@@ -404,8 +426,8 @@ def checked_rows(
     """The mappings that pass the checks: the row exists below the header and is no header
     itself, a header above it says which year each column holds (`tables.sections`), and the
     model quotes its label. With `one_row`, a table reports each metric once per boundary: of
-    several rows with values mapped to it, the one whose label is a schema label wins, else the
-    first row."""
+    several rows with values mapped to it, the one whose label or group row is a schema label of
+    the metric wins, else the first row."""
     found = sections(grid, lay)
     headers = {header for header, _ in found}
     passed = []
@@ -426,12 +448,17 @@ def checked_rows(
         if any(parse_value(grid.text(m.row, c)) for c in header_of(found, m.row).years)
     ]  # fmt: skip
     index = schema.label_index()
+
+    def named(mapping: Any) -> bool:
+        """Its label, or the group row it sits under, is a schema label of its metric: the
+        "GHGP-aligned" row under "Total scope 3", not the one under "Category 1" (E21)."""
+        labels = [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1]]
+        return any(match_metric(label, index) == mapping.metric for label in labels)
+
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
         key = (mapping.metric, mapping.boundary)
-        named = match_metric(grid.text(mapping.row, 0), index) == mapping.metric
-        kept_named = key in best and match_metric(grid.text(best[key].row, 0), index) == key[0]
-        if key not in best or (named and not kept_named):  # first row, or a schema label wins
+        if key not in best or (named(mapping) and not named(best[key])):  # a named row wins
             best[key] = mapping
     stats["rejected_duplicate"] += len(passed) - len(best)
     return sorted(best.values(), key=lambda m: m.row)
@@ -474,6 +501,8 @@ def apply_rows(
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
         unit_cell = unit_text(grid, row_lay, mapping.row)
         groups = group_rows_above(grid, row_lay, mapping.row)
+        stated = not method_not_stated(mapping.metric, [label, *groups])
+        unstated = () if stated else ("method_not_stated",)
         for col, year in row_lay.years.items():
             cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)
             parsed = parse_value(cell["text"]) if cell else None
@@ -501,6 +530,7 @@ def apply_rows(
                     qualifier=parsed.qualifier,
                     boundary=mapping.boundary,
                     combined_with=tuple(mapping.combined_with),
+                    flags=unstated,
                 )
             )
     return out
@@ -559,6 +589,28 @@ def apply_values(
     return out
 
 
+def majority(answers: Sequence[Any], output: type[BaseModel]) -> Any:
+    """One answer from several to the same table: the row mappings (row, metric, boundary) that
+    more than half of them give, each as the first answer gave it. With one answer, that answer;
+    None when no answer parsed."""
+    if len(answers) == 1:
+        return answers[0]
+    parsed = [a for a in answers if a is not None]
+    if not parsed:
+        return None
+
+    def key(m: Any) -> tuple:
+        return (m.row, m.metric, m.boundary)
+
+    counts = Counter(key(m) for a in parsed for m in {key(m): m for m in a.rows}.values())
+    kept: dict[tuple, Any] = {}
+    for a in parsed:
+        for m in a.rows:
+            if counts[key(m)] * 2 > len(answers) and key(m) not in kept:
+                kept[key(m)] = m
+    return output(rows=list(kept.values()))
+
+
 def extract(
     method: str,
     doc_id: str,
@@ -571,13 +623,15 @@ def extract(
     one_row: bool | None = None,
     pdf_fallback: bool | None = None,
     model: str | None = None,
+    overrides: dict[str, Any] | None = None,
 ) -> list[Observation]:
     """Ask the model about every table with a year header (only on `pages`, if given). With
     `pdf_fallback`, a table that names no years is first rebuilt from the PDF's words (E4).
-    `prompt`, `one_row`, `pdf_fallback` and `model` override configs/models.yaml, for
-    experiments (E2-E4)."""
+    `prompt`, `one_row`, `pdf_fallback`, `model` and the role settings in `overrides` (such as
+    `providers`, `reasoning_effort`, `votes`) override configs/models.yaml, for experiments
+    (E2-E4, E21)."""
     stats = Counter() if stats is None else stats
-    config = with_call_settings(model_config(), "kpi")
+    config = with_call_settings(model_config(), "kpi") | (overrides or {})
     if model is not None:
         config["model"] = model
     prompt = prompt_file(method, config, prompt)
@@ -599,9 +653,12 @@ def extract(
         if table.get("source") == "pdf_words":
             stats["tables_rebuilt_from_pdf"] += 1
         jobs.append((table, grid, lay, build_prompt(prompt, schema, doc_id, table, grid)))
+    votes = int(config.get("votes", 1)) if method == MAPPER else 1
     start = time.perf_counter()
-    answers = in_parallel(lambda job: ask(job[3], output, config), jobs, parallel_calls("kpi"))
-    stats["llm_calls"] += len(jobs)
+    asked = [job for job in jobs for _ in range(votes)]
+    replies = in_parallel(lambda job: ask(job[3], output, config), asked, parallel_calls("kpi"))
+    answers = [majority(replies[i : i + votes], output) for i in range(0, len(replies), votes)]
+    stats["llm_calls"] += len(asked)
     stats["llm_seconds"] += round(time.perf_counter() - start, 1)  # the calls' wall time
     out = []
     for (table, grid, lay, _), answer in zip(jobs, answers, strict=True):

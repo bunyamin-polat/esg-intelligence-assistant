@@ -206,6 +206,57 @@ def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) 
     assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]
 
 
+def test_of_rows_mapped_to_one_metric_the_one_under_its_named_group_wins(monkeypatch) -> None:
+    categories_first = table(
+        [
+            ["GHG emissions", "Unit", "2024", "2025"],
+            ["Category 1: Purchased goods and services"],
+            ["GHGP-aligned", "tCO 2 e", "2,837,000", "3,000,000"],
+            ["Total scope 3"],
+            ["GHGP-aligned", "tCO 2 e", "12,967,000", "15,946,000"],
+        ]
+    )  # like Alphabet p. 90: the same label under a category and under the total (E21)
+    answer = ROWS(
+        rows=[
+            {"row": 2, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},  # a category, mapped to the total by mistake
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [categories_first], SCHEMA, one_row=True)
+    assert [(o.row, o.value) for o in found] == [(4, 12967000), (4, 15946000)]
+
+
+def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> None:
+    amazon_like = table(
+        [
+            ["", "2024", "2025"],
+            ["Emissions Category (MMT CO2e)"],
+            ["Emissions from Purchased Electricity (Scope 2)", "2.80", "3.74"],
+            ["Scope 2 (market-based)"],
+            ["Total", "2.81", "3.75"],
+        ]
+    )  # the method is in neither the row nor its group (Amazon p. 46), then in the group
+    answer = ROWS(
+        rows=[
+            {"row": 2, "label": "Emissions from Purchased Electricity (Scope 2)",
+             "metric": "scope2_market", "unit": "MMT CO2e", "boundary": "ghg_protocol"},
+            {"row": 4, "label": "Total", "metric": "scope2_location", "unit": "MMT CO2e",
+             "boundary": "company_specific"},  # another metric, so both rows are kept
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA)
+    flagged = {(o.row, o.flags) for o in found}
+    assert flagged == {(2, ("method_not_stated",)), (4, ("method_not_stated",))}
+    # a row under a group that names the method is not flagged
+    answer.rows[1].metric = "scope2_market"
+    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
+    assert {(o.row, o.flags) for o in found} == {(2, ("method_not_stated",)), (4, ())}
+
+
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
     merged = table(
         [
@@ -344,3 +395,19 @@ def test_a_unit_split_over_two_columns_is_read_whole() -> None:
     rows = [["Waste", "Unit", "", "2023", "2024"], ["Total", "Metric", "tons", "52,100", "1"]]
     grid = Grid.from_table(table(rows))
     assert unit_text(grid, layout(grid), 1) == "Metric tons"
+
+
+def test_several_answers_to_one_table_keep_the_rows_most_give() -> None:
+    def answer(*rows):
+        return ROWS(rows=[{"row": r, "label": f"row {r}", "metric": m, "unit": "t",
+                           "boundary": "ghg_protocol"} for r, m in rows])  # fmt: skip
+
+    one = answer((3, "scope1"), (6, "scope2_market"))
+    two = answer((3, "scope1"))
+    three = answer((3, "scope1"), (6, "scope2_location"))
+    kept = llm.majority([one, two, three], ROWS)
+    assert [(m.row, m.metric) for m in kept.rows] == [(3, "scope1")]  # row 6: no majority
+    assert llm.majority([one, None, one], ROWS).rows == one.rows  # 2 of 3
+    assert llm.majority([one, None, None], ROWS).rows == []  # one answer of three is no majority
+    assert llm.majority([None, None, None], ROWS) is None
+    assert llm.majority([two], ROWS) is two
