@@ -12,3 +12,17 @@ export function stepZoom(zoom: number, by: number): number {
 export function renderScale(zoom: number, pixelRatio: number): number {
   return Math.min(4, Math.max(2, Math.ceil(zoom * pixelRatio * 1.3 * 2) / 2))
 }
+
+/** The scroll offset that keeps the point at the middle of the view in place when the content
+ * grows or shrinks from `before` to `after` along one axis. */
+export function keepCentre(scroll: number, view: number, before: number, after: number): number {
+  if (before <= 0) return 0
+  const centre = (scroll + view / 2) / before
+  return Math.max(0, Math.min(centre * after - view / 2, after - view))
+}
+
+/** The scroll offset that puts position `at` of the content in the middle of the view, within
+ * the content. */
+export function centreOn(at: number, view: number, size: number): number {
+  return Math.min(Math.max(0, at - view / 2), Math.max(0, size - view))
+}

@@ -86,6 +86,8 @@ describe('AskBox sources', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
     await userEvent.click(await screen.findByRole('button', { name: /View source: Amazon · 2025, p. 46/ }))
     const page = screen.getByRole('img', { name: /page 46/ })
+    // drawn into the body, over any panel the answer sits in (a sticky chat beside a report)
+    expect(page.closest('.drawerlayer')?.parentElement).toBe(document.body)
     expect(page).toHaveStyle({ width: '100%' })
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
     expect(page).toHaveStyle({ width: '125%' })
