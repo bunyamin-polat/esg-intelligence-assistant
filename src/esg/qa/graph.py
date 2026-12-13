@@ -43,8 +43,6 @@ from esg.storage.queries import metric_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-COMPANY_LABEL = {"nvidia": "NVIDIA", "amazon": "Amazon", "amd": "AMD", "micron": "Micron",
-                 "equinix": "Equinix", "alphabet": "Alphabet"}  # fmt: skip
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 
@@ -103,21 +101,15 @@ def company(doc_id: str) -> str:
 
 
 def label(doc_id: str) -> str:
-    """The company's short name; an uploaded company's as its upload gave it."""
-    from esg.ingestion.manifest import load_companies
+    """The company's name, from the catalogue or, for an uploaded company, its upload."""
+    from esg.ingestion.manifest import display_name
 
-    key = company(doc_id)
-    return COMPANY_LABEL.get(key) or load_companies().get(key, {}).get("name", key.title())
-
-
-def calendar_year(doc_id: str) -> bool:
-    from esg.ingestion.manifest import load_companies
-
-    return load_companies().get(company(doc_id), {}).get("fiscal_year_end") == "December 31"
+    return display_name(company(doc_id))
 
 
 def year_label(doc_id: str, year: int) -> str:
-    return str(year) if calendar_year(doc_id) else f"FY{year}"
+    """A report's year as a plain year for every company (D100): NVIDIA's FY2025 is "2025"."""
+    return str(year)
 
 
 def coverage_year(doc_id: str) -> int | None:

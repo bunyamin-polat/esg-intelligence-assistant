@@ -61,10 +61,10 @@ def test_a_flagged_repeat_of_a_year_gives_way_to_the_clean_value(db: Path) -> No
 
 def test_a_comparison_gets_values_changes_a_ranking_and_a_sum(db: Path) -> None:
     texts = [f.text for f in graph.gather_facts(COMPARE, DOCS, db)]
-    assert texts[1].startswith("[F2] Scope 1 emissions, NVIDIA FY2025: 12,952 MT CO2e")
+    assert texts[1].startswith("[F2] Scope 1 emissions, NVIDIA 2025: 12,952 MT CO2e")
     assert "(= 15,370,000 tCO2e) · Amazon, 2025 Sustainability Report, p. 46" in texts[4]
-    assert "NVIDIA FY2024 to FY2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
-    assert "Amazon 15,370,000 tCO2e (2025) > NVIDIA 12,952 tCO2e (FY2025)" in texts[6]
+    assert "NVIDIA 2024 to 2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
+    assert "Amazon 15,370,000 tCO2e (2025) > NVIDIA 12,952 tCO2e (2025)" in texts[6]
     assert "15,382,952 tCO2e (15.38 million)" in texts[7]
     assert "Amazon +1.6% (2024 to 2025)" in texts[8]
 
@@ -73,8 +73,7 @@ def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
     route = COMPARE | {"intent": "metric", "years": [2018]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
     assert texts == [
-        "[F1] Scope 1 emissions, NVIDIA FY2018: not given; its report's tables cover FY2024 to"
-        " FY2025.",
+        "[F1] Scope 1 emissions, NVIDIA 2018: not given; its report's tables cover 2024 to 2025.",
         "[F2] Scope 1 emissions, Amazon 2018: not given; its report's tables cover 2024 to 2025.",
     ]
 
@@ -137,7 +136,7 @@ def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
 def test_a_change_runs_from_the_earlier_year_whatever_the_order_asked(db: Path) -> None:
     route = COMPARE | {"intent": "trend", "years": [2025, 2024], "companies": ["nvidia"]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
-    assert "NVIDIA FY2024 to FY2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
+    assert "NVIDIA 2024 to 2025: +8.9% (11,896 to 12,952 MT CO2e)" in texts[2]
 
 
 def test_a_report_period_in_the_answer_counts_as_read(db: Path) -> None:

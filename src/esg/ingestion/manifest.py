@@ -123,6 +123,13 @@ def load_companies(
     return companies
 
 
+def display_name(company: str) -> str:
+    """A company's name in answers and charts: its catalogue name without an alias in
+    parentheses ("Alphabet (Google)" -> "Alphabet"), else its key in title case."""
+    name = load_companies().get(company, {}).get("name") or company.title()
+    return name.split(" (")[0]
+
+
 def _int(row: dict[str, str], field: str) -> int:
     try:
         return int(row[field])
