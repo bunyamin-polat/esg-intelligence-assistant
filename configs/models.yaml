@@ -54,7 +54,7 @@ qa_followup:  # a follow-up question written to stand on its own from the conver
   reasoning_effort: none  # a short rewrite; E21: thinking off is steadier and faster
   num_ctx: 8192
   num_predict: 256  # one question
-  prompt: qa_followup_v1.md
+  prompt: qa_followup_v2.md  # E22: v1 added the report title to 2 of 6 questions that stood alone
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
   model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
   quantizations: [fp8]
