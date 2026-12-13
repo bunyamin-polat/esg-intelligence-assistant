@@ -18,6 +18,7 @@ import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
 
 from esg import paths
+from esg.pdf_lock import PDFIUM
 
 CLEAN_DIR = paths.PROCESSED / "clean"
 
@@ -49,20 +50,22 @@ class Box:
 
 
 def page_count(pdf_path: Path) -> int:
-    pdf = pdfium.PdfDocument(pdf_path)
-    try:
-        return len(pdf)
-    finally:
-        pdf.close()
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            return len(pdf)
+        finally:
+            pdf.close()
 
 
 def render_page(pdf_path: Path, page_no: int, scale: float = 2.0) -> Image.Image:
     """One page (1-based, as in the clean output) as an RGB image; scale 2.0 is 144 dpi."""
-    pdf = pdfium.PdfDocument(pdf_path)
-    try:
-        return pdf[page_no - 1].render(scale=scale).to_pil().convert("RGB")
-    finally:
-        pdf.close()
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            return pdf[page_no - 1].render(scale=scale).to_pil().convert("RGB")
+        finally:
+            pdf.close()
 
 
 def draw_highlights(image: Image.Image, boxes: list[Box], scale: float = 2.0) -> Image.Image:
