@@ -33,7 +33,8 @@ describe('AskBox', () => {
     inRouter(<AskBox chat docIds={['nvidia_fy2025_sr', 'amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
     expect(fetch).toHaveBeenCalledWith('/api/ask', expect.objectContaining({ method: 'POST',
-      body: JSON.stringify({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'] }) }))
+      body: JSON.stringify({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'],
+        history: [] }) }))
     expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument()
     expect(screen.getByText('✓ Every number is in its sources')).toBeInTheDocument()
     expect(screen.getByText('How it was calculated')).toBeInTheDocument()
@@ -93,5 +94,25 @@ describe('AskBox sources', () => {
     await userEvent.click(screen.getByRole('button', { name: '← Back' }))
     expect(screen.queryByRole('img', { name: /page 46/ })).not.toBeInTheDocument()
     expect(screen.getByText(ANSWER.answer)).toBeInTheDocument()
+  })
+})
+
+describe('AskBox follow-ups', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends the conversation along and shows how a follow-up was understood', async () => {
+    const followUp = { ...ANSWER, answer: 'Amazon: 14.22 MMT CO2e in 2023.', understood_as: 'Which company emitted most Scope 1 in 2023?' }
+    const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ANSWER })
+      .mockResolvedValueOnce({ ok: true, json: async () => followUp })
+    vi.stubGlobal('fetch', fetch)
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    const box = screen.getByRole('textbox', { name: 'Question' })
+    await userEvent.type(box, 'Who emits most?{Enter}')
+    await screen.findByText(ANSWER.answer)
+    await userEvent.type(box, 'and in 2023?{Enter}')
+    expect(await screen.findByText('Which company emitted most Scope 1 in 2023?')).toBeInTheDocument()
+    expect(screen.getByText('Understood as')).toBeInTheDocument()
+    const sent = JSON.parse(fetch.mock.calls[1][1].body)
+    expect(sent.history).toEqual([{ question: 'Who emits most?', answer: ANSWER.answer }])
   })
 })
