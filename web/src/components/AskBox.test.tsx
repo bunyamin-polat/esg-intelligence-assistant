@@ -118,3 +118,18 @@ describe('AskBox follow-ups', () => {
     expect(sent.history).toEqual([{ question: 'Who emits most?', answer: ANSWER.answer }])
   })
 })
+
+describe('AskBox off-topic questions', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says a question is outside the reports, without sources', async () => {
+    const reply = { ...ANSWER, answer: 'This assistant answers questions about the sustainability reports…', found: false,
+                    citations: [], off_topic: true, understood_as: null }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reply }))
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Tell me a joke{Enter}')
+    expect(await screen.findByText('Outside the reports')).toBeInTheDocument()
+    expect(screen.queryByText('The reports do not answer this')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Sources' })).not.toBeInTheDocument()
+  })
+})

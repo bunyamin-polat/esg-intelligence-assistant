@@ -657,3 +657,30 @@ Each question is answered on its own: retrieval looks for its words and the quer
 | **`qa_followup_v2.md`** | **11 of 11** | **6 of 6** | $0.072 |
 
 v1 added the report's title to two questions that already named the company ("NVIDIA's report" became "NVIDIA's FY25 Sustainability Report"); v2 asks for such a question word for word. One juror of three disagreed on two follow-ups: "What about NVIDIA?" after Amazon's 2025 value was written with 2025 where NVIDIA's year is FY2025, and "How far along are they?" kept the target's 75 % and 2030 from the answer. End to end, "and the year before?" after NVIDIA's Scope 1 is answered with FY2024's 11,896 MT CO2e, on one report and on two.
+
+## Every question understood first (E23)
+
+E22 wrote out follow-ups only. The same step now reads every question (`esg.qa.understand`): it writes it as the reports can answer it (standing on its own, in the reports' terms, its question kept and the text around it left out) or finds it off topic, which is answered without looking anything up. A question that already names what it asks about comes back word for word. The step runs on DeepInfra with thinking off, as the KPI mapper does (E21): unpinned, the same question about Micron's employees was read as a report question in one run and as off topic in the next.
+
+[`eval/qa_understand.yaml`](../eval/qa_understand.yaml) adds to E22's 17 cases 3 short ones ("water?"), 5 in everyday words ("How much does NVIDIA pollute?", one in Turkish), 2 long ones, 4 off topic (code, the weather, football, a joke) and 3 that stand alone (what Scope 3 means, assurance, employees). Rewrites are judged by the jury; the others by code (off topic, or word for word).
+
+| Prompt | Follow-up | Stand alone | Short | Everyday | Long | Off topic | All |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v1 | 9/11 | 8/9 | 2/3 | 3/5 | 2/2 | 4/4 | 28/34 |
+| v2 | 10/11 | 6/9 | 3/3 | 2/5 | 2/2 | 4/4 | 27/34 |
+| v3 | 10/11 | 8/9 | 2/3 | 5/5 | 2/2 | 4/4 | 31/34 |
+| **v4** | **10/11** | **9/9** | **3/3** | **4/5** | **2/2** | **4/4** | **32/34** |
+
+v1's own examples narrowed everyday words to one KPI ("pollute" became greenhouse gas emissions only, "green power" the renewable electricity share); v3 keeps them as broad as the user's words. v2 was dropped: it added "FY" to years already written and left everyday words as they were. v2 was judged with a first wording of the jury's yardstick that read as asking for a year the user had not asked about, and before the step was pinned to one provider; the other rows were run pinned and judged with the design's yardstick: a year need not be named, the system answers for the reports in scope (v1's first run, unpinned and with the first wording: 29/34).
+
+The test that matters is the pilot's QA gold set, which the step was not tuned on: 41 questions as written and in a user's own words.
+
+| | As written | User's words |
+| --- | --- | --- |
+| Without the step | 1.000 | 0.995 |
+| v3 | 0.960 | 0.955 |
+| **v4** | **1.000** | **0.991** |
+
+v3 refused four report questions as off topic, among them "Which companies produce NVIDIA's semiconductor wafers?" and "Who manufactures the chips for NVIDIA?": it read "off topic" as "not about sustainability". v4 counts as off topic only a question no company report could answer (a task such as writing code, or the world outside the companies), and code adds a guard: a question that names a company in scope, or one of its aliases, is never off topic. A wrong refusal costs more than looking up a question the reports cannot answer. On the gold set v4 changes no answer as written; in a user's words one answer scored 0.80 instead of 1.00, within the answer model's run-to-run variation.
+
+**Chosen:** `qa_understand_v4.md`. On the gold set, already at its ceiling, the step brings nothing and costs nothing; it is for what the gold set does not ask: follow-ups, short and everyday questions, long ones, and questions outside the reports. Still wrong: "how much of it was diverted from landfill" was read as the diversion rate (a share, where the jury read an amount), and "Who uses more green power" as the renewable electricity share.

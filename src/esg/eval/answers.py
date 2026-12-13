@@ -145,6 +145,21 @@ def run(
     return rows
 
 
+def understood_first(ask: Callable) -> Callable:
+    """`ask` on each question as the app understands it (esg.qa.understand) before answering;
+    one found off topic gets the app's answer to it."""
+    from esg.qa.ask import off_topic
+    from esg.qa.understand import understand
+
+    def asked(question: str, doc_id: str, chunks: Any, retriever: Any, **kwargs: Any) -> Any:
+        understood = understand(question, [], [doc_id])
+        if understood.kind == "off_topic":
+            return off_topic(question)
+        return ask(understood.question, doc_id, chunks, retriever, **kwargs)
+
+    return asked
+
+
 def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
     import mlflow  # slow to import; only needed when a run is logged
 
@@ -197,6 +212,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--bm25-weight", type=float, help="with --retriever hybrid: BM25's fusion weight (E13b)"
     )
+    parser.add_argument(
+        "--understand", action="store_true",
+        help="understand each question first, as the app does (esg.qa.understand, E23)",
+    )  # fmt: skip
     args = parser.parse_args(argv)
     if args.model:
         config["model"] = args.model
@@ -208,6 +227,9 @@ def main(argv: list[str] | None = None) -> int:
         ask = partial(graph.answer_question, settings=settings)
         prompts = f"{settings['router_prompt']},{settings['prompt']}"
         config = config | {"model": settings["model"], "prompt": prompts}
+    if args.understand:
+        ask = understood_first(ask)
+        config = config | {"understand": llm.model_config("qa_understand")["prompt"]}
     problems: list[str] = []
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:

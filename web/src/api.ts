@@ -135,7 +135,8 @@ export interface Answer {
   seconds: number
   valid: boolean
   citations: Citation[]
-  understood_as?: string | null // a follow-up as it was written out from the conversation
+  understood_as?: string | null // the question as it was answered, when it was written out
+  off_topic?: boolean // not about the reports: answered without looking anything up
 }
 
 /** An earlier question of the conversation and its answer, so a follow-up can be understood. */

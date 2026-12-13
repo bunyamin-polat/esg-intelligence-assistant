@@ -203,7 +203,8 @@ function AnswerCard({
             {a.found && !a.verified && (
               <span className="warn">⚠ Not found in the sources: {a.unverified.join(', ') || 'a citation'}</span>
             )}
-            {!a.found && <span>The reports do not answer this</span>}
+            {!a.found && !a.off_topic && <span>The reports do not answer this</span>}
+            {a.off_topic && <span>Outside the reports</span>}
             {metric && <Link to={`/compare?metric=${metric}`}>See this on a chart →</Link>}
           </p>
           <Sources citations={a.citations} names={names} open={open} />
