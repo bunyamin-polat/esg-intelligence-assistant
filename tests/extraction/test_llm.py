@@ -206,6 +206,29 @@ def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) 
     assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]
 
 
+def test_of_rows_mapped_to_one_metric_the_one_under_its_named_group_wins(monkeypatch) -> None:
+    categories_first = table(
+        [
+            ["GHG emissions", "Unit", "2024", "2025"],
+            ["Category 1: Purchased goods and services"],
+            ["GHGP-aligned", "tCO 2 e", "2,837,000", "3,000,000"],
+            ["Total scope 3"],
+            ["GHGP-aligned", "tCO 2 e", "12,967,000", "15,946,000"],
+        ]
+    )  # like Alphabet p. 90: the same label under a category and under the total (E21)
+    answer = ROWS(
+        rows=[
+            {"row": 2, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},  # a category, mapped to the total by mistake
+            {"row": 4, "label": "GHGP-aligned", "metric": "scope3", "unit": "tCO2e",
+             "boundary": "ghg_protocol"},
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [categories_first], SCHEMA, one_row=True)
+    assert [(o.row, o.value) for o in found] == [(4, 12967000), (4, 15946000)]
+
+
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
     merged = table(
         [

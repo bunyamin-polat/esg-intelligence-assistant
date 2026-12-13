@@ -425,8 +425,8 @@ def checked_rows(
     """The mappings that pass the checks: the row exists below the header and is no header
     itself, a header above it says which year each column holds (`tables.sections`), and the
     model quotes its label. With `one_row`, a table reports each metric once per boundary: of
-    several rows with values mapped to it, the one whose label is a schema label wins, else the
-    first row."""
+    several rows with values mapped to it, the one whose label or group row is a schema label of
+    the metric wins, else the first row."""
     found = sections(grid, lay)
     headers = {header for header, _ in found}
     passed = []
@@ -447,12 +447,17 @@ def checked_rows(
         if any(parse_value(grid.text(m.row, c)) for c in header_of(found, m.row).years)
     ]  # fmt: skip
     index = schema.label_index()
+
+    def named(mapping: Any) -> bool:
+        """Its label, or the group row it sits under, is a schema label of its metric: the
+        "GHGP-aligned" row under "Total scope 3", not the one under "Category 1" (E21)."""
+        labels = [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1]]
+        return any(match_metric(label, index) == mapping.metric for label in labels)
+
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
         key = (mapping.metric, mapping.boundary)
-        named = match_metric(grid.text(mapping.row, 0), index) == mapping.metric
-        kept_named = key in best and match_metric(grid.text(best[key].row, 0), index) == key[0]
-        if key not in best or (named and not kept_named):  # first row, or a schema label wins
+        if key not in best or (named(mapping) and not named(best[key])):  # a named row wins
             best[key] = mapping
     stats["rejected_duplicate"] += len(passed) - len(best)
     return sorted(best.values(), key=lambda m: m.row)
