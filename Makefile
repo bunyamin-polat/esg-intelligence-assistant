@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline validate-data eval-kpi eval-retrieval eval-qa eval api web docker-build docker-run app inspector airflow airflow-stop mlflow
+.PHONY: help setup lint format test check check-web pipeline validate-data eval-kpi eval-retrieval eval-qa eval api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -62,14 +62,6 @@ docker-build:  ## Build the app image: the API serving the built web app (Docker
 
 docker-run:  ## Run the image on http://localhost:8000 with ./data and .env; models cached in a volume
 	docker run --rm -p 8000:8000 --env-file .env -v "$(CURDIR)/data:/app/data" -v esg-models:/models esg-assistant
-
-app:  ## Report view on http://localhost:8502: a report's KPIs, each linked to its source cell
-	uv run streamlit run app/report.py --server.address localhost --server.port 8502 \
-		--browser.gatherUsageStats false
-
-inspector:  ## Report Inspector on http://localhost:8501: parsed pages, boxes, tables
-	uv run streamlit run app/inspector.py --server.address localhost \
-		--browser.gatherUsageStats false
 
 # --- Orchestration ----------------------------------------------------------
 # Airflow lives in its own venv under .airflow/, installed with the official constraints

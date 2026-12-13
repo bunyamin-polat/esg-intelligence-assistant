@@ -41,7 +41,7 @@ flowchart LR
         S --> DB
         I --> V[("Vector index")]
     end
-    subgraph serve["Serve · runtime · Streamlit + LangGraph"]
+    subgraph serve["Serve · runtime · FastAPI + React + LangGraph"]
         Q["Question"] --> G["Query graph"] --> A["Answer + citations"]
         U["Uploaded PDF"] --> F["Same pipeline functions, one document"]
     end
@@ -88,20 +88,6 @@ make airflow-stop  # stop the background Airflow
 
 `make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. The DAG has no schedule, so run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs. The UI listens on localhost only.
 
-## Report view
-
-The first page of the app: a report's summary, KPIs and named entities beside its PDF page, each linked to where it was found.
-
-```bash
-make app  # http://localhost:8502
-```
-
-Choose a report in the sidebar and filter by topic or year. Select a row of the KPI table: the page opens with the KPI's cell framed in red and the page's other KPI cells tinted. Beside the page, the value is shown as reported, in the standard unit, with its row label, cell text, footnote marker and boundary. A value a plausibility check flagged, or one that covers several metrics (two metrics the report gives as one number), carries a warning, so you know where to look first. Check values such as the Scope 1 and 2 total only serve to validate the KPIs: they stay hidden unless you switch them on. The numbers come from the SQLite database `make pipeline` builds, never from the LLM.
-
-The Summary tab opens first. Under the report's title and period come its KPIs for the report's own year, read from the database, then each topic's bullets on the current state and the targets, the targets table (goal, level, base year, deadline, status, progress) and the standards the report names. Each bullet ends with its pages, and ⚠ marks a number not found on them; pick a cited page beside the text to read it. The bullets are written by a language model and say so.
-
-The Entities tab lists the report's entities in groups: standards and certifications, organizations and initiatives, people and roles, places, and products, materials and technologies. Each shows the pages it appears on and what the report says about it, in a few words the model wrote from the page (marked as not checked by hand). Select one: every occurrence of its name on the page is framed.
-
 ## Web app
 
 A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
@@ -144,16 +130,6 @@ make docker-run    # app on http://localhost:8000, with ./data mounted, .env pas
 ```
 
 CI builds the image on every push and checks that the app and the pipeline's stages import in it.
-
-## Report Inspector
-
-A small Streamlit app to see what the pipeline kept from a report, page by page.
-
-```bash
-make inspector  # http://localhost:8501
-```
-
-The left side shows the PDF page with the tables and data figures highlighted in a translucent colour; click one to select it, and its cells or the text inside the figure appear beside the page. Headings, text, list items, captions and footnotes stay in the data for search and Q&A: switch them on from the sidebar to inspect them, and open the developer view for the full list of a page's elements. The Tables and Figures tabs list every table and data figure in the report and jump to its page. Pages are rendered on demand, about 10–20 ms each, so even a 30 MB report opens instantly. The same rendering will highlight sources in the app.
 
 ## KPI extraction
 
@@ -308,7 +284,6 @@ Each report records the fiscal year it covers and the year it was published as s
 ## Project structure
 
 ```text
-├── app/              Streamlit apps (report view, Report Inspector)
 ├── web/              React web app (Vite + TypeScript)
 ├── configs/          company metadata and the list of pipeline stages
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
@@ -354,8 +329,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 | Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
 | LLM and storage | Qwen3.8 27B through OpenRouter (local Ollama as fallback), LangChain structured output, Pydantic, SQLite, MLflow |
 | Retrieval | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`), weighted reciprocal rank fusion; LangGraph *(planned)* |
-| App | Streamlit, pypdfium2 (page rendering); Plotly *(planned)* |
-| Operations *(planned)* | Docker, Google Cloud Run |
+| App | React, Vite, TypeScript (web UI); FastAPI (backend); pypdfium2 (page rendering) |
+| Operations | Docker; Google Cloud Run *(planned)* |
 
 ## Roadmap
 
