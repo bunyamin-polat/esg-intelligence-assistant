@@ -195,3 +195,13 @@ def test_a_role_sets_its_timeout_and_the_client_retries_nothing(monkeypatch) -> 
     assert (model.request_timeout, model.max_retries) == (90, 0)
     default = llm.chat_model(CONFIG | {"model": "openrouter:qwen/qwen3.8-27b"})
     assert default.request_timeout == llm.TIMEOUT_S
+
+
+def test_an_embedding_call_adds_its_usage() -> None:
+    llm.USAGE.clear()
+    llm.add_usage(calls=1, input_tokens=300, cost_usd=0.001)
+    assert llm.usage_metrics() == {
+        "usage_calls": 1.0,
+        "usage_input_tokens": 300.0,
+        "usage_cost_usd": 0.001,
+    }

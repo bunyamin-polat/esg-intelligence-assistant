@@ -258,6 +258,13 @@ def record_time(seconds: float, retried: str | None = None) -> None:
             USAGE["timeouts"] += retried == "APITimeoutError"
 
 
+def add_usage(**counts: float) -> None:
+    """Add counts to `USAGE` from a call that is not a chat reply, such as an embedding."""
+    with _USAGE_LOCK:
+        for key, value in counts.items():
+            USAGE[key] += value
+
+
 def usage_metrics() -> dict[str, float]:
     with _USAGE_LOCK:
         return {f"usage_{k}": float(v) for k, v in USAGE.items()}
