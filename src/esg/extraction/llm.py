@@ -305,6 +305,7 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
     method = config.get("structured_method", "json_schema")
     chain = chat_model(config).with_structured_output(output, method=method, include_raw=True)
     attempts = int(config.get("retries", RETRIES)) + 1
+    reasked = False  # an answer that does not parse is asked once more
     for attempt in range(1, attempts + 1):
         start = time.perf_counter()
         try:
@@ -321,6 +322,9 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
                 continue
             record_time(seconds)
             if unparsed(e):
+                if not reasked and attempt < attempts:
+                    reasked = reask(config, "cut at its bound or off its schema")
+                    continue
                 return None
             raise
         seconds = time.perf_counter() - start
@@ -329,8 +333,20 @@ def ask(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> BaseMod
             slow = f"llm: {config.get('model')}: a call took {seconds:.0f} s"
             print(slow, file=sys.stderr, flush=True)
         record_usage(reply.get("raw"))
-        return reply["parsed"]
+        if reply.get("parsed") is None and not reasked and attempt < attempts:
+            reasked = reask(config, "that did not parse")
+            continue
+        return reply.get("parsed")
     raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def reask(config: dict[str, Any], why: str) -> bool:
+    """Note that an answer is asked again: one that ran on to its token bound or ignored its
+    schema is usually the model looping on one provider; asked again, the call often goes to
+    another (T124: 3 of about 250 KPI answers)."""
+    add_usage(reasked=1)
+    print(f"llm: {config.get('model')}: an answer {why}; asking once more", file=sys.stderr)
+    return True
 
 
 def call_settings(stage: str) -> dict[str, Any]:
