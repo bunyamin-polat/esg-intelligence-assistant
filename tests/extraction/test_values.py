@@ -19,6 +19,8 @@ from esg.extraction.values import CellValue, parse_value
         ("$4.7", CellValue(4.7)),
         ("1,500 B", CellValue(1500, footnote="B")),
         ("35.5 *", CellValue(35.5, footnote="*")),
+        ("142,909 a", CellValue(142909, footnote="a")),  # NVIDIA FY23 p. 37
+        ("9,475,854 lxviii", CellValue(9475854, footnote="lxviii")),  # AMD FY22 p. 64
     ],
 )
 def test_reads_one_value_with_its_marks(text: str, expected: CellValue) -> None:
@@ -37,6 +39,8 @@ def test_reads_one_value_with_its_marks(text: str, expected: CellValue) -> None:
         "n/a",
         "—",
         "12,95",  # not a valid thousands grouping
+        "65.10M MTCO 2 e",  # a scale and a unit: not read (T61)
+        "87% of these suppliers had public GHG goals in 2024 ix",  # a sentence with a marker
     ],
 )
 def test_rejects_cells_that_are_not_one_value(text: str) -> None:
