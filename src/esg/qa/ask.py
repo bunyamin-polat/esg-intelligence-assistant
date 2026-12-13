@@ -7,7 +7,8 @@ also routes the question; across three reports the graph answers 0.990 / 1.000 w
 answers 0.608 / 0.359, in the same time. `qa_graph.use_for: every_question` in
 configs/models.yaml sends every question to the graph.
 
-In a conversation, a follow-up is first written to stand on its own (esg.qa.followup).
+Before that, every question is understood (esg.qa.understand): written in the reports' terms and
+standing on its own, or found off topic, which is answered without looking anything up.
 """
 
 from __future__ import annotations
@@ -51,10 +52,20 @@ def answer_in_conversation(
     history: Sequence[Any] = (),
     chunks: Sequence[Any] | None = None,
     retriever: Any = None,
-) -> tuple[str, Any]:
-    """The question as it was understood, standing on its own, and its answer. `history` holds
-    the conversation's earlier turns (esg.qa.followup.Turn), oldest first."""
-    from esg.qa import followup
+) -> tuple[Any, Any]:
+    """The question as it was understood (esg.qa.understand.Understood) and its answer.
+    `history` holds the conversation's earlier turns (esg.qa.understand.Turn), oldest first."""
+    from esg.qa import understand
 
-    asked = followup.standalone(question, list(history), list(doc_ids))
-    return asked, answer(asked, doc_ids, chunks, retriever)
+    understood = understand.understand(question, list(history), list(doc_ids))
+    if understood.kind == "off_topic":
+        return understood, off_topic(question)
+    return understood, answer(understood.question, doc_ids, chunks, retriever)
+
+
+def off_topic(question: str) -> Any:
+    """The answer to a question outside the reports: what the assistant answers, no sources."""
+    from esg.qa.answer import Answer
+    from esg.qa.understand import OFF_TOPIC
+
+    return Answer(question, OFF_TOPIC, False, None, None, (), (), "", 0.0)

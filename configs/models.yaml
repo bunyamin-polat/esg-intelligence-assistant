@@ -45,16 +45,17 @@ qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   corpus_prompt: qa_answer_corpus_v1.md  # questions over several reports (Phase 6)
   context: retrieved  # retrieved · expand_tables (a table row brings its whole table) · full
   budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
-qa_followup:  # a follow-up question written to stand on its own from the conversation (E22)
+qa_understand:  # every question written as the reports can answer it, or found off topic (E22, E23)
   model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
   quantizations: [fp8]
+  providers: [deepinfra/fp8, wafer/fp8]  # E21: one provider, the same reading every time
   temperature: 0
   seed: 42
   reasoning: false
   reasoning_effort: none  # a short rewrite; E21: thinking off is steadier and faster
   num_ctx: 8192
   num_predict: 256  # one question
-  prompt: qa_followup_v2.md  # E22: v1 added the report title to 2 of 6 questions that stood alone
+  prompt: qa_understand_v4.md  # E23: v3 refused report questions as off topic; E22 chose qa_followup_v2.md for follow-ups only
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
   model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
   quantizations: [fp8]

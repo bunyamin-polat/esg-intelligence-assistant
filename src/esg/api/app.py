@@ -14,7 +14,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/metrics?docs=               the KPI schema; with docs, which reports give a value
     GET  /api/compare?metric=&docs=       a KPI per year for each company, in its standard unit
     POST /api/ask                         an answer with its sources (pages, cells, boxes);
-                                          with `history`, a follow-up is understood first
+                                          each question is understood first (`history`:
+                                          the conversation, for a follow-up)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
@@ -263,15 +264,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not known(request, doc_id)["indexed"]:
                 raise HTTPException(409, f"{doc_id} is not indexed yet: run the pipeline")
         from esg.qa import ask as qa
-        from esg.qa.followup import Turn
+        from esg.qa.understand import Turn
 
         chunks, retriever = index_of(tuple(body.doc_ids), cfg(request).chunk_dir)
         history = [Turn(t.question, t.answer) for t in body.history]
-        asked, out = qa.answer_in_conversation(
+        understood, out = qa.answer_in_conversation(
             body.question, body.doc_ids, history, chunks, retriever
         )
-        understood = asked if asked.strip() != body.question.strip() else None
-        return answer_json(out, {c.chunk_id: c for c in chunks}) | {"understood_as": understood}
+        asked = understood.question
+        return answer_json(out, {c.chunk_id: c for c in chunks}) | {
+            "understood_as": asked if asked.strip() != body.question.strip() else None,
+            "off_topic": understood.kind == "off_topic",
+        }
 
     @app.post("/api/uploads")
     async def receive_upload(request: Request) -> dict[str, Any]:

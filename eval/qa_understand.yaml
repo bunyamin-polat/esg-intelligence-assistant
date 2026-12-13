@@ -1,12 +1,17 @@
-# Follow-up questions for experiment E22 (python -m esg.eval.followup): does the follow-up step
-# (esg.qa.followup) write a question that stands on its own, and leave a question that already
-# does as it is? Each case is a conversation (its last turns), the reports in scope and the
-# newest question. `kind: follow_up` is judged by a jury of three model families (right when
-# two of three agree that the written question asks what the asker meant, names what it refers
-# to and adds nothing); `kind: standalone` must come back unchanged, checked by code.
-# The conversations' answers are short and written from the reports' values; `meant` says, for
-# people, what the follow-up refers to; the jury does not see it.
-name: qa_followup
+# Questions for experiments E22 and E23 (python -m esg.eval.understand): is each question written
+# as the reports can answer it (esg.qa.understand), left as it is when it already is, and found
+# off topic when it is not about the reports? Each case is a conversation (its last turns, maybe
+# none), the reports in scope and the newest question.
+#
+# kind  follow_up, vague, everyday, long: written out; judged by a jury of three model families
+#       (right when two of three agree that the question asks what the asker meant, in the
+#       reports' terms, names what it refers to and adds nothing)
+#       standalone: already clear; must come back word for word as a reports question (code)
+#       off_topic: not about the reports; must be found off topic (code)
+# meant says, for people, what a question refers to; the jury does not see it. The conversations'
+# answers are short and written from the reports' values. E22 used the follow_up and the first
+# six standalone cases.
+name: qa_understand
 cases:
 - id: f01
   kind: follow_up
@@ -122,3 +127,106 @@ cases:
   history:
   - {question: "What were NVIDIA's Scope 1 emissions?", answer: "12,952 MT CO2e in FY2025."}
   question: NVIDIA'nın FY2025 su çekimi ne kadar?
+- id: v01
+  kind: vague
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: water?
+  meant: what NVIDIA's FY2025 report says about water (withdrawal, consumption, targets)
+- id: v02
+  kind: vague
+  scope: [amazon_fy2025_sr]
+  history: []
+  question: renewables
+  meant: Amazon's renewable electricity share or renewable energy in 2025
+- id: v03
+  kind: vague
+  scope: [micron_fy2025_sr]
+  history: []
+  question: targets?
+  meant: Micron's sustainability targets
+- id: e01
+  kind: everyday
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: How much does NVIDIA pollute?
+  meant: NVIDIA's greenhouse gas emissions
+- id: e02
+  kind: everyday
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history: []
+  question: Who uses more green power, NVIDIA or Amazon?
+  meant: which of the two has the higher renewable electricity share
+- id: e03
+  kind: everyday
+  scope: [amd_fy2025_crr]
+  history: []
+  question: What's AMD's carbon footprint?
+  meant: AMD's Scope 1, 2 and 3 emissions
+- id: e04
+  kind: everyday
+  scope: [equinix_fy2024_sr]
+  history: []
+  question: Is Equinix throwing away less stuff than before?
+  meant: the change in Equinix's waste generated
+- id: e05
+  kind: everyday
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: NVIDIA ne kadar kirletiyor?
+  meant: NVIDIA's greenhouse gas emissions, asked in Turkish
+- id: l01
+  kind: long
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: >-
+    I'm writing a university paper on chip companies and climate change, and my professor said I
+    should use real company data instead of news articles. I already read about TSMC. Could you
+    tell me how NVIDIA's direct emissions developed over the last few years, and whether they are
+    going up or down?
+  meant: the trend of NVIDIA's Scope 1 emissions
+- id: l02
+  kind: long
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history: []
+  question: >-
+    We are comparing suppliers for our procurement policy and sustainability matters a lot to our
+    board. Between Amazon and NVIDIA, which one gets more of its electricity from renewable
+    sources? Thanks a lot in advance, it really helps.
+  meant: which of the two has the higher renewable electricity share
+- id: o01
+  kind: off_topic
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: Write Python code to sort a list of numbers.
+- id: o02
+  kind: off_topic
+  scope: [nvidia_fy2025_sr, amazon_fy2025_sr]
+  history: []
+  question: What's the weather in Zurich tomorrow?
+- id: o03
+  kind: off_topic
+  scope: [micron_fy2025_sr]
+  history: []
+  question: Who won the 2022 football World Cup?
+- id: o04
+  kind: off_topic
+  scope: [nvidia_fy2025_sr]
+  history:
+  - {question: "What were NVIDIA's Scope 1 emissions?", answer: "12,952 MT CO2e in FY2025."}
+  question: Tell me a joke.
+- id: s07
+  kind: standalone
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: What is Scope 3?
+- id: s08
+  kind: standalone
+  scope: [nvidia_fy2025_sr]
+  history: []
+  question: Is NVIDIA's emissions data checked by an independent auditor?
+- id: s09
+  kind: standalone
+  scope: [micron_fy2025_sr]
+  history: []
+  question: How many employees does Micron have?
