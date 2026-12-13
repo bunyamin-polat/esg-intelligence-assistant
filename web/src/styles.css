@@ -231,7 +231,14 @@ h1, h2, h3, p { margin: 0; }
 .zoom button.num { font-size: 12px; min-width: 56px; }
 .zoom button:hover:not(:disabled) { background: var(--accent-tint); }
 .zoom button:disabled { color: var(--rule-strong); cursor: default; }
-.drawer .body { overflow: auto; padding: 16px; flex: 1; }
+.drawer .body { position: relative; overflow: auto; padding: 16px; flex: 1; cursor: grab; touch-action: none; user-select: none; }
+.drawer .body.dragging { cursor: grabbing; }
+/* Scrollbars that stay visible (macOS hides them until a scroll), so a zoomed page shows it moves */
+.drawer .body::-webkit-scrollbar { width: 12px; height: 12px; }
+.drawer .body::-webkit-scrollbar-track { background: var(--panel); }
+.drawer .body::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 3px solid var(--panel); }
+.drawer .body::-webkit-scrollbar-corner { background: var(--panel); }
+@supports (-moz-appearance: none) { .drawer .body { scrollbar-color: var(--line) var(--panel); } }
 .drawer img { display: block; max-width: none; height: auto; border: 1px solid var(--rule-strong); background: #fff; }
 
 .loading, .error { padding: 32px; color: var(--muted); }
