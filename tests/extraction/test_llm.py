@@ -1,5 +1,6 @@
 """The LLM methods without a model: `ask` is replaced by canned answers."""
 
+import threading
 from collections import Counter
 
 import pytest
@@ -249,3 +250,22 @@ def test_tables_read_in_parallel_give_the_same_observations(monkeypatch) -> None
         return [(o.page, o.fiscal_year, o.value_std) for o in found]
 
     assert run("1") == run("3") and len(run("1")) == 6
+
+
+def test_the_kpi_stage_asks_its_tables_at_once_with_its_timeout(monkeypatch, tmp_path) -> None:
+    params = tmp_path / "params.yaml"
+    params.write_text("llm_calls:\n  kpi: {parallel: 3, timeout_s: 120}\n", encoding="utf-8")
+    monkeypatch.setattr(llm.paths, "PARAMS", params)
+    monkeypatch.delenv("ESG_LLM_PARALLEL_CALLS")  # conftest's one-at-a-time override
+    together = threading.Barrier(3, timeout=5)  # passes only if three calls wait at once
+    timeouts = []
+
+    def fake_ask(prompt, output, config):
+        timeouts.append(config["timeout"])
+        together.wait()
+        return ROWS(rows=[])
+
+    monkeypatch.setattr(llm, "ask", fake_ask)
+    tables = [ALPHABET_LIKE | {"page": page} for page in (90, 91, 92)]
+    llm.extract(llm.MAPPER, "r", tables, SCHEMA)
+    assert timeouts == [120, 120, 120]

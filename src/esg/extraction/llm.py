@@ -493,7 +493,7 @@ def extract(
     `prompt`, `one_row`, `pdf_fallback` and `model` override configs/models.yaml, for
     experiments (E2-E4)."""
     stats = Counter() if stats is None else stats
-    config = model_config()
+    config = with_call_settings(model_config(), "kpi")
     if model is not None:
         config["model"] = model
     prompt = prompt_file(method, config, prompt)
@@ -516,7 +516,7 @@ def extract(
             stats["tables_rebuilt_from_pdf"] += 1
         jobs.append((table, grid, lay, build_prompt(prompt, schema, doc_id, table, grid)))
     start = time.perf_counter()
-    answers = in_parallel(lambda job: ask(job[3], output, config), jobs)
+    answers = in_parallel(lambda job: ask(job[3], output, config), jobs, parallel_calls("kpi"))
     stats["llm_calls"] += len(jobs)
     stats["llm_seconds"] += round(time.perf_counter() - start, 1)  # the calls' wall time
     out = []
