@@ -33,8 +33,10 @@ QuestionType = Literal[
     "unanswerable",
 ]  # fmt: skip
 NUMERIC = ("numeric_metric", "numeric_table", "trend")  # trend: the change in %, signed
-Origin = Literal["hand", "kpi_gold", "jury"]
-ORIGINS: tuple[str, ...] = ("hand", "kpi_gold", "jury")
+# hand: checked by hand · kpi_gold: from the hand-checked KPI gold sets · jury: drafted by a model,
+# accepted by a jury · kpi_store: values from the KPI store, each confirmed on its page by a jury
+Origin = Literal["hand", "kpi_gold", "jury", "kpi_store"]
+ORIGINS: tuple[str, ...] = ("hand", "kpi_gold", "jury", "kpi_store")
 
 
 class Location(BaseModel):
