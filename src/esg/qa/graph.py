@@ -38,7 +38,14 @@ from esg import paths
 from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
-from esg.qa.answer import AnswerOutput, build_context, passages, report_name, report_period
+from esg.qa.answer import (
+    AnswerOutput,
+    build_context,
+    cut_off,
+    passages,
+    report_name,
+    report_period,
+)
 from esg.storage.queries import metric_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
@@ -365,6 +372,8 @@ def build_graph(
             problems.append(f"Cite only ids from the facts and passages, not {', '.join(unknown)}.")
         if draft.found and not cited:
             problems.append("Cite the facts and passages the answer uses.")
+        if cut_off(draft.answer):
+            problems.append("Your answer stops mid-sentence: give the whole answer.")
         missing = []
         if draft.found:  # the model also read the reports' periods
             source = report_lines(state["doc_ids"]) + "\n" + state["context_text"]
