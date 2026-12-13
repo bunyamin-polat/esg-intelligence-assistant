@@ -86,6 +86,8 @@ def test_rejects_an_unknown_dimension(tmp_path: Path) -> None:
         ("mt CO2e", "emissions", 1),
         ("mL", "water", None),  # a millilitre is no megalitre
         ("Mtons", "emissions", None),  # unclear: no unit rather than a guess
+        ("Million tonnes", "emissions", 1_000_000),  # a mass alone: emissions are CO2e
+        ("t", "emissions", 1),
     ],
 )
 def test_units_are_read_in_any_spelling_that_means_the_same(unit, dimension, expected) -> None:

@@ -8,7 +8,7 @@
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (only used to validate others)
-version: 3  # 2: ten core metrics (D102); 3: units read by a grammar, no per-company spellings
+version: 4  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
@@ -31,6 +31,13 @@ dimensions:
       MMT CO2e: 1000000
       Mt CO2e: 1000000
       million metric tons CO2e: 1000000
+      # A mass alone: greenhouse gas emissions are CO2e by definition (GHG Protocol), so a Scope
+      # row whose unit reads "Million tonnes" (Nestlé) is million tCO2e
+      t: 1
+      tonnes: 1
+      metric tons: 1
+      MT: 1
+      Mt: 1000000
   energy:
     unit: MWh
     units:
@@ -124,8 +131,10 @@ metrics:
   renewable_electricity_share:
     name: Renewable electricity share
     topic: energy
-    definition: Share of the electricity used that comes from renewable sources.
-    labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity, Renewable energy share]
+    definition: >-
+      Share of the electricity used that comes from renewable sources. Not the renewable share of
+      all energy used, which also counts fuels and heat.
+    labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity]
     dimension: percent
     gri: null
   # Water
