@@ -28,6 +28,7 @@ import pypdfium2 as pdfium
 
 from esg.extraction.tables import Grid, Layout, layout, year_of
 from esg.extraction.values import parse_value
+from esg.pdf_lock import PDFIUM
 
 SUPERSCRIPT = 0.8  # a character this much smaller than the one before starts a new word
 RAISED = 0.7  # a digit whose ink is this much shorter than the digits before it, set higher
@@ -58,20 +59,21 @@ class Char:
 @lru_cache(maxsize=32)
 def page_chars(pdf_path: Path, page_no: int) -> tuple[Char, ...]:
     """Every character of a 1-based page with its boxes, read once per page."""
-    pdf = pdfium.PdfDocument(pdf_path)
-    try:
-        page = pdf[page_no - 1]
-        height = page.get_height()
-        textpage = page.get_textpage()
-        out = []
-        for i in range(textpage.count_chars()):
-            x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
-            _, t0, _, t1 = textpage.get_charbox(i, loose=False)
-            out.append(Char(textpage.get_text_range(i, 1), (x0, height - y1, x1, height - y0),
-                            t1 - t0, t0))  # fmt: skip
-        return tuple(out)
-    finally:
-        pdf.close()
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            page = pdf[page_no - 1]
+            height = page.get_height()
+            textpage = page.get_textpage()
+            out = []
+            for i in range(textpage.count_chars()):
+                x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
+                _, t0, _, t1 = textpage.get_charbox(i, loose=False)
+                out.append(Char(textpage.get_text_range(i, 1), (x0, height - y1, x1, height - y0),
+                                t1 - t0, t0))  # fmt: skip
+            return tuple(out)
+        finally:
+            pdf.close()
 
 
 def words_in(pdf_path: Path, page_no: int, bbox: list[float]) -> list[Word]:

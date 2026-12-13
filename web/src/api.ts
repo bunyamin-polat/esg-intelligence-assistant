@@ -250,9 +250,11 @@ export const api = {
 }
 
 /** The URL of a page image, with the given boxes framed. */
-export function pageUrl(docId: string, page: number, boxes: number[][] = []): string {
+/** A page as an image; `scale` 1 is 72 dpi, so 2 is 144 dpi (the server allows up to 4). */
+export function pageUrl(docId: string, page: number, boxes: number[][] = [], scale?: number): string {
   const query = new URLSearchParams()
   boxes.forEach((b) => query.append('box', b.join(',')))
+  if (scale) query.set('scale', String(scale))
   const tail = query.toString()
   return `/api/reports/${docId}/pages/${page}${tail ? `?${tail}` : ''}`
 }

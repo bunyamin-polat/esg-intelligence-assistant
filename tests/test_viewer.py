@@ -63,3 +63,25 @@ def test_reads_the_clean_outputs(tmp_path: Path) -> None:
     assert viewer.available_docs(tmp_path) == ["a", "b"]
     assert viewer.read_clean("a", tmp_path) == ([{"type": "text"}], [])
     assert viewer.read_clean("b", tmp_path) == ([], [])  # no figures file
+
+
+def test_pages_are_rendered_one_at_a_time_across_threads(make_pdf) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from esg.pdf_lock import PDFIUM
+
+    pdf = make_pdf("t.pdf", ["a page"])
+    held = []
+    real = viewer.pdfium.PdfDocument
+
+    def opened(path):
+        held.append(PDFIUM.locked())  # pdfium is not thread-safe: every call holds the lock
+        return real(path)
+
+    viewer.pdfium.PdfDocument = opened  # type: ignore[assignment]
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            sizes = list(pool.map(lambda _: viewer.render_page(pdf, 1, 1.0).size, range(16)))
+    finally:
+        viewer.pdfium.PdfDocument = real
+    assert len(set(sizes)) == 1 and len(held) == 16 and all(held)

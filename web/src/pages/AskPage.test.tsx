@@ -74,7 +74,8 @@ describe('AskPage', () => {
   it('shows the report and its key figures beside the conversation when one report is in scope', async () => {
     stubApi()
     renderAsk()
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Include Amazon/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Amazon/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /Include Amazon/ }))
     const panel = await screen.findByRole('complementary', { name: 'The report in scope' })
     expect(within(panel).getByText('NVIDIA Sustainability Report')).toBeInTheDocument()
     const figures = await within(panel).findByRole('region', { name: 'Key figures' })
