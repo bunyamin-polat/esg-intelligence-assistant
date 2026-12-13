@@ -29,10 +29,11 @@ const SCOPE1: Comparison = {
   metric: 'scope1', name: 'Scope 1 emissions', unit: 'tCO2e',
   series: [{
     doc_id: 'nvidia_fy2025_sr', company: 'nvidia', company_name: 'NVIDIA', fiscal_year: 2025,
-    period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false,
+    period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
     values: [2023, 2024, 2025].map((year, i) => ({
       year, value: [9672, 11896, 12952][i], unit: 'MT CO2e', value_std: [9672, 11896, 12952][i], unit_std: 'tCO2e',
-      page: 29, element_id: '#/tables/1', bbox: null, flags: [], written: '' })),
+      page: 29, element_id: '#/tables/1', bbox: null, flags: [], written: '', doc_id: 'nvidia_fy2025_sr',
+      report_year: 2025, restated: [] })),
   }],
 }
 

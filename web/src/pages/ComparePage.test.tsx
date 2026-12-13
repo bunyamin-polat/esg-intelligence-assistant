@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Comparison, Metric, ReportListItem } from '../api'
+import type { Comparison, Metric, ReportListItem, Restated } from '../api'
 import { Layout } from '../components/Layout'
 import { ComparePage } from './ComparePage'
 
@@ -27,20 +27,23 @@ const METRICS: Metric[] = [
   { key: 'water_withdrawal', name: 'Water withdrawal', topic: 'water', role: 'kpi', unit: 'm3' },
 ]
 
-function value(year: number, std: number, written: string, unit: string, page: number) {
+function value(
+  year: number, std: number, written: string, unit: string, page: number, docId = '', restated: Restated[] = [],
+) {
+  const doc_id = docId || (unit === 'MMT CO2e' ? 'amazon_fy2025_sr' : 'nvidia_fy2025_sr')
   return { year, value: std, unit, value_std: std, unit_std: 'tCO2e', page, element_id: '#/tables/1',
-           bbox: [300, 120, 340, 130], flags: [], written }
+           bbox: [300, 120, 340, 130], flags: [], written, doc_id, report_year: 2025, restated }
 }
 
 const COMPARISON: Comparison = {
   metric: 'scope1', name: 'Scope 1 emissions', unit: 'tCO2e',
   series: [
     { doc_id: 'nvidia_fy2025_sr', company: 'nvidia', company_name: 'NVIDIA', fiscal_year: 2025,
-      period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false,
+      period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
       values: [value(2023, 9672, '9,672', 'MT CO2e', 29), value(2024, 11896, '11,896', 'MT CO2e', 29),
                value(2025, 12952, '12,952', 'MT CO2e', 29)] },
     { doc_id: 'amazon_fy2025_sr', company: 'amazon', company_name: 'Amazon', fiscal_year: 2025,
-      period_start: '2025-01-01', period_end: '2025-12-31', calendar_year: true,
+      period_start: '2025-01-01', period_end: '2025-12-31', calendar_year: true, doc_ids: ['amazon_fy2025_sr'],
       values: [value(2023, 14220000, '14.22', 'MMT CO2e', 46), value(2024, 15130000, '15.13', 'MMT CO2e', 46),
                value(2025, 15370000, '15.37', 'MMT CO2e', 46)] },
   ],
@@ -110,21 +113,24 @@ describe('ComparePage', () => {
     expect(fetch).toHaveBeenCalledWith('/api/metrics?docs=nvidia_fy2025_sr')
   })
 
-  it('tells two reports of one company apart', async () => {
-    const older = { ...COMPARISON.series[0], doc_id: 'nvidia_fy2024_sr', fiscal_year: 2024,
-      values: [value(2023, 12346, '12,346', 'MT CO2e', 29), value(2024, 14390, '14,390', 'MT CO2e', 29)] }
-    const both = { ...COMPARISON, series: [COMPARISON.series[0], older] }
+  it('draws two reports of one company as one line and marks what the later one restated', async () => {
+    const fy24 = { doc_id: 'nvidia_fy2024_sr', report_year: 2024, value_std: 14390, written: '14,390', page: 29 }
+    const nvidia = { ...COMPARISON.series[0], doc_ids: ['nvidia_fy2025_sr', 'nvidia_fy2024_sr'],
+      values: [value(2023, 9672, '9,672', 'MT CO2e', 29, 'nvidia_fy2025_sr', [{ ...fy24, value_std: 12346, written: '12,346' }]),
+               value(2024, 11896, '11,896', 'MT CO2e', 29, 'nvidia_fy2025_sr', [fy24]),
+               value(2025, 12952, '12,952', 'MT CO2e', 29)] }
+    const one = { ...COMPARISON, series: [nvidia, COMPARISON.series[1]] }
     const reports = [...REPORTS, { ...REPORTS[0], doc_id: 'nvidia_fy2024_sr', fiscal_year: 2024 }]
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
       ok: true,
-      json: async () => (url.startsWith('/api/compare') ? both : url.startsWith('/api/metrics') ? METRICS : reports),
+      json: async () => (url.startsWith('/api/compare') ? one : url.startsWith('/api/metrics') ? METRICS : reports),
     })))
     renderAt('/compare')
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Include NVIDIA 2024/ }))
     const table = await screen.findByRole('table')
-    expect(within(table).getByRole('link', { name: 'NVIDIA · 2024 report' })).toBeInTheDocument()
-    expect(within(table).getByRole('link', { name: 'NVIDIA · 2025 report' })).toBeInTheDocument()
-    expect(screen.getByText('Two reports of NVIDIA')).toBeInTheDocument()
-    expect(screen.getByText('14,390 (2024)')).toBeInTheDocument() // its last year is before the chart's
+    expect(within(table).getAllByRole('link', { name: 'NVIDIA' })).toHaveLength(1) // one row, not one per report
+    const cell = within(table).getByRole('button', { name: /11,896/ })
+    expect(cell).toHaveAttribute('title', expect.stringContaining('restated: the 2024 report gave 14,390 (p. 29)'))
+    expect(within(cell).getByLabelText('restated')).toBeInTheDocument()
+    expect(screen.getByText(/A later report restated earlier years for NVIDIA/)).toBeInTheDocument()
   })
 })

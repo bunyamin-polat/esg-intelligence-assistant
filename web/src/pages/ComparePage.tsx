@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, type Comparison, type Metric, type ReportListItem, type Series } from '../api'
+import { api, type Comparison, type Metric, type ReportListItem, type Series, type SeriesValue } from '../api'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { changeBetween, direction, number, shortName, yearLabel } from '../lib/format'
@@ -22,15 +22,9 @@ function lastChange(s: Series, unit: string): [string, number | null] {
   return changeBetween(before?.value_std ?? null, last?.value_std ?? null, unit)
 }
 
-/** A line's name: the company, and its report's year when another report of it is drawn too. */
-function seriesName(s: Series, all: Series[]): string {
-  const twice = all.some((o) => o.company === s.company && o.doc_id !== s.doc_id)
-  return twice ? `${shortName(s)} · ${yearLabel(s.fiscal_year)} report` : shortName(s)
-}
-
-/** An older report of a company also drawn from a newer report: dotted, so the two differ. */
-function older(s: Series, all: Series[]): boolean {
-  return all.some((o) => o.company === s.company && o.fiscal_year > s.fiscal_year)
+/** What a later report changed: "the 2024 report gave 14,390 (p. 29)". */
+function restatedText(v: SeriesValue): string {
+  return v.restated.map((o) => `the ${yearLabel(o.report_year)} report gave ${o.written} (p. ${o.page})`).join('; ')
 }
 
 /** One metric of the reports ticked in the library, on one chart and in a table. */
@@ -84,7 +78,11 @@ function CompareView({
   const [page, setPage] = useState<PageRef | null>(null)
   const open = (s: Series, year: number) => {
     const v = s.values.find((x) => x.year === year)
-    if (v) setPage({ docId: s.doc_id, page: v.page, boxes: v.bbox ? [v.bbox] : [], title: shortName(s) })
+    if (v)
+      setPage({
+        docId: v.doc_id, page: v.page, boxes: v.bbox ? [v.bbox] : [],
+        title: `${shortName(s)} · ${yearLabel(v.report_year)} report`,
+      })
   }
   const others = metrics.filter((m) => !MAIN_METRICS.some(([key]) => key === m.key))
   const unprocessed = [...new Set(reports.filter((r) => r.kpis === 0).map((r) => r.company_name))].filter(
@@ -168,23 +166,23 @@ function Results({
   const missing = data.series.filter((s) => !withValues.includes(s))
   const allYears = [...new Set(withValues.flatMap((s) => s.values.map((v) => v.year)))].sort()
   const baseYear = Math.max(...withValues.map((s) => s.values[0].year))
-  const twice = [...new Set(withValues.filter((s) => older(s, withValues)).map(shortName))]
+  const restated = withValues.filter((s) => s.values.some((v) => v.restated.length > 0)).map(shortName)
   const chart: ChartSeries[] = withValues.map((s) => {
     const points = s.values.map((v) => ({ year: v.year, value: v.value_std ?? 0 }))
     const last = s.values[s.values.length - 1]
-    const style = { ...styleOf(s.company, companies), ...(older(s, withValues) ? { dash: '2 4' } : {}) }
-    const name = seriesName(s, withValues)
+    const style = styleOf(s.company, companies)
+    const name = shortName(s)
     if (view === 'index') {
       const base = points.find((p) => p.year === baseYear)?.value ?? 0
       const indexed = base ? points.map((p) => ({ year: p.year, value: (p.value / base) * 100 })) : []
       const end = indexed[indexed.length - 1]
       return {
-        key: s.doc_id, name, ...style, points: indexed,
+        key: s.company, name, ...style, points: indexed,
         endLabel: end ? `${Math.round(end.value)} (${yearLabel(end.year)})` : '',
       }
     }
     return {
-      key: s.doc_id, name, ...style, points,
+      key: s.company, name, ...style, points,
       endLabel: last.value_std === 0 || last.year < allYears[allYears.length - 1]
         ? `${number(last.value_std ?? 0)} (${yearLabel(last.year)})`
         : `${number(last.value_std ?? 0)} ${data.unit}`,
@@ -222,7 +220,7 @@ function Results({
           years={allYears}
           label={`${data.name} by company and year`}
           onPoint={(key, year) => {
-            const s = withValues.find((x) => x.doc_id === key)
+            const s = withValues.find((x) => x.company === key)
             if (s) open(s, year)
           }}
         />
@@ -249,9 +247,9 @@ function Results({
             {withValues.map((s) => {
               const [text, delta] = lastChange(s, data.unit)
               return (
-                <tr key={s.doc_id}>
+                <tr key={s.company}>
                   <th scope="row" style={{ fontWeight: 500 }}>
-                    <Link to={`/reports/${s.doc_id}`}>{seriesName(s, withValues)}</Link>
+                    <Link to={`/reports/${s.doc_id}`}>{shortName(s)}</Link>
                   </th>
                   <td>
                     {yearLabel(s.fiscal_year)}
@@ -261,8 +259,14 @@ function Results({
                     return (
                       <td key={y} className="num right">
                         {v ? (
-                          <button type="button" className="cellbtn" onClick={() => open(s, y)} title={`As written: ${v.written} ${v.unit ?? ''} · p. ${v.page}`}>
+                          <button
+                            type="button"
+                            className="cellbtn"
+                            onClick={() => open(s, y)}
+                            title={`As written: ${v.written} ${v.unit ?? ''} · ${yearLabel(v.report_year)} report, p. ${v.page}${v.restated.length ? ` · restated: ${restatedText(v)}` : ''}`}
+                          >
                             {number(v.value_std ?? v.value)}
+                            {v.restated.length > 0 && <sup aria-label="restated">↺</sup>}
                           </button>
                         ) : (
                           '—'
@@ -292,18 +296,17 @@ function Results({
           <b>As reported</b>
           <span>
             The companies’ own values, read from their tables with page and cell.
-            {missing.length > 0 && ` No value for this metric in ${missing.map(shortName).join(', ')}’s report.`}
+            {missing.length > 0 && ` No value for this metric in ${missing.map(shortName).join(', ')}’s reports.`}
           </span>
         </div>
-        {twice.length > 0 && (
-          <div>
-            <b>Two reports of {twice.join(', ')}</b>
-            <span>
-              A later report can restate earlier years, so the two lines can differ for the same year. Each line is
-              as reported in its own report; the older report’s line is dotted.
-            </span>
-          </div>
-        )}
+        <div>
+          <b>One line per company</b>
+          <span>
+            Each year comes from the company’s newest report in scope that gives it.
+            {restated.length > 0 &&
+              ` A later report restated earlier years for ${restated.join(', ')} (↺): hover a value to see what the older report gave.`}
+          </span>
+        </div>
       </section>
     </>
   )

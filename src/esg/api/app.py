@@ -12,7 +12,7 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/reports/{doc_id}/entities   every entity with its mentions
     GET  /api/reports/{doc_id}/pages/{n}  the page as PNG, with `box=x0,y0,x1,y1` framed
     GET  /api/metrics?docs=               the KPI schema; with docs, which reports give a value
-    GET  /api/compare?metric=&docs=       a KPI per year for each report, in its standard unit
+    GET  /api/compare?metric=&docs=       a KPI per year for each company, in its standard unit
     POST /api/ask                         an answer with its sources (pages, cells, boxes)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
@@ -226,17 +226,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         schema = load_schema()
         if metric not in schema.metrics:
             raise HTTPException(404, f"unknown metric {metric!r}")
+        info = {doc_id: known(request, doc_id) for doc_id in docs}
+        found = queries.company_series(cfg(request).db_path, docs, metric)
         series = []
-        for doc_id in docs:
-            doc = known(request, doc_id)
-            rows = queries.metric_series(cfg(request).db_path, doc_id, metric)
+        for company, rows in found.items():  # one series per company (D95)
+            mine = [d for d in docs if info[d]["company"] == company]
+            doc = info[max(mine, key=lambda d: (info[d]["fiscal_year"], d))]  # its newest report
             series.append({
-                "doc_id": doc_id, "company": doc["company"], "company_name": doc["company_name"],
+                "doc_id": doc["doc_id"], "company": company, "company_name": doc["company_name"],
                 "fiscal_year": doc["fiscal_year"], "period_start": doc["period_start"],
                 "period_end": doc["period_end"], "calendar_year": doc["calendar_year"],
+                "doc_ids": sorted(mine, key=lambda d: info[d]["fiscal_year"], reverse=True),
                 "values": [{k: r[k] for k in ("value", "unit", "value_std", "unit_std", "page",
-                                              "element_id", "bbox", "flags")}
-                           | {"year": year, "written": queries.written(r)}
+                                              "element_id", "bbox", "flags", "doc_id")}
+                           | {"year": year, "written": queries.written(r),
+                              "report_year": info[r["doc_id"]]["fiscal_year"],
+                              "restated": [o | {"report_year": info[o["doc_id"]]["fiscal_year"]}
+                                           for o in r["restated"]]}
                            for year, r in rows.items()],
             })  # fmt: skip
         m = schema.metrics[metric]

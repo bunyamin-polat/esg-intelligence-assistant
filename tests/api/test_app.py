@@ -46,6 +46,7 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
                  kpi(AMAZON, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
                  kpi(AMAZON, 2025, 99, "MMT CO2e", 99000000, "99", 91,
                      flags=("conflicting_values",))],
+        "nvidia_fy2024_sr": [kpi("nvidia_fy2024_sr", 2024, 14390, "MT CO2e", 14390, "14,390", 29)],
     }  # fmt: skip
     for doc_id, rows in records.items():
         lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
@@ -128,3 +129,14 @@ def test_the_metrics_say_which_reports_give_a_value(client) -> None:
     }
     assert covered["scope1"]["docs_with_values"] == [AMAZON, NVIDIA]
     assert covered["scope3"]["docs_with_values"] == []
+
+
+def test_two_reports_of_a_company_make_one_series(client) -> None:
+    docs = [NVIDIA, "nvidia_fy2024_sr", AMAZON]
+    out = client.get("/api/compare", params={"metric": "scope1", "docs": docs}).json()
+    nvidia = next(s for s in out["series"] if s["company"] == "nvidia")
+    assert len(out["series"]) == 2 and nvidia["doc_ids"] == [NVIDIA, "nvidia_fy2024_sr"]
+    fy24 = next(v for v in nvidia["values"] if v["year"] == 2024)
+    assert (fy24["value_std"], fy24["doc_id"], fy24["report_year"]) == (11896, NVIDIA, 2025)
+    assert fy24["restated"] == [{"doc_id": "nvidia_fy2024_sr", "value_std": 14390,
+                                 "written": "14,390", "page": 29, "report_year": 2024}]  # fmt: skip
