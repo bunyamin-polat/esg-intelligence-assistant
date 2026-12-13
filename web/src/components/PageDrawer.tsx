@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { pageUrl } from '../api'
 import { renderScale, stepZoom, ZOOMS } from '../lib/zoom'
 
@@ -10,7 +11,8 @@ export interface PageRef {
 }
 
 /** A report page over the content, the cited cell or text framed: zoom in and out, and go back to
- * where it was opened with Back, Escape or a click beside it. */
+ * where it was opened with Back, Escape or a click beside it. It is drawn into the page's body, so
+ * no panel it was opened from (a sticky chat beside a report) can cover or clip it. */
 export function PageDrawer({ at, onClose }: { at: PageRef; onClose: () => void }) {
   const [zoom, setZoom] = useState(1)
   const step = useCallback((by: number) => setZoom((z) => stepZoom(z, by)), [])
@@ -24,7 +26,7 @@ export function PageDrawer({ at, onClose }: { at: PageRef; onClose: () => void }
     return () => window.removeEventListener('keydown', keys)
   }, [onClose, step])
   const scale = renderScale(zoom, window.devicePixelRatio || 1)
-  return (
+  return createPortal(
     <div className="drawerlayer">
       <div className="backdrop" aria-hidden="true" onClick={onClose} />
       <aside className="drawer" aria-label={`Page ${at.page}`}>
@@ -56,6 +58,7 @@ export function PageDrawer({ at, onClose }: { at: PageRef; onClose: () => void }
           />
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   )
 }
