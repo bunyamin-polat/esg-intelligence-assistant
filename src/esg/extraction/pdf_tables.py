@@ -166,12 +166,18 @@ def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
     nearest line above it names two years, or when no row has numbers under two of them."""
     lines = lines_of(words_in(pdf_path, table["page"], table["bbox"]))
     header = next((i for i, line in enumerate(lines) if len(years_in(line)) >= 2), None)
+    if header is not None and repeats_a_year(lines[header]):
+        return None  # column groups, as `tables.layout` says
     if header is not None:
         header_line, body = lines[header], lines[header + 1 :]
     else:
         above = header_above(table, pdf_path)
         # a line above heads these rows only if it names a year for each of their value columns
-        if above is None or len(years_in(above)) != Grid.from_table(table).n_cols - 1:
+        if (
+            above is None
+            or repeats_a_year(above)
+            or len(years_in(above)) != Grid.from_table(table).n_cols - 1
+        ):
             return None
         header_line, body = above, lines
     columns = years_in(header_line)  # (x center, word) per year, left to right
@@ -208,6 +214,13 @@ def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
         "source": "pdf_words",
         "cells": cells,
     }
+
+
+def repeats_a_year(line: list[Word]) -> bool:
+    """Whether a line names a year twice: the header of column groups."""
+    years = [year_of(word.text) for word in line]
+    named = [y for y in years if y is not None]
+    return len(named) != len(set(named))
 
 
 def years_in(line: list[Word]) -> list[tuple[float, Word]]:

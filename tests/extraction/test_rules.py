@@ -139,3 +139,18 @@ def test_the_header_rows_label_gives_the_unit_of_its_rows() -> None:
         ("energy_consumption", 2023, "MWh"),
         ("energy_consumption", 2022, "MWh"),
     ]
+
+
+def test_a_header_with_column_groups_is_no_header() -> None:
+    groups = table([
+        ["Waste", "Hazardous", "Hazardous", "Total", "Total"],
+        ["", "2022", "2023", "2022", "2023"],  # the years again for each group
+        ["Total", "33 900", "12 779", "1 811 947", "1 564 810"],
+    ])  # fmt: skip
+    assert layout(Grid.from_table(groups)) is None  # rather than read "Total" from "Hazardous"
+    spanning = {"type": "table", "page": 1, "element_id": "#/tables/2", "cells": [
+        {"row": 0, "col": 0, "text": "Metric"},
+        {"row": 0, "col": 1, "col_span": 2, "text": "FY25"},  # one cell over two columns
+        {"row": 0, "col": 3, "text": "FY24"},
+    ]}  # fmt: skip
+    assert layout(Grid.from_table(spanning)).years == {1: 2025, 3: 2024}
