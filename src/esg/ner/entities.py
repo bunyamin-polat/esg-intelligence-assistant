@@ -32,7 +32,7 @@ from esg.ner import extractors, names
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
-from esg.stages import each_document, only_run
+from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "entities"
 ABBREVIATION_GAP = re.compile(r"\s*\(\s*$")
@@ -110,12 +110,11 @@ def sha256(path: Path) -> str:
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     """Fingerprints of everything the entities depend on."""
     settings = config()
-    code = [extractors.__file__, names.__file__, __file__]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
         "prompt": sha256(paths.ROOT / "prompts" / settings["models"]["llm"]["prompt"]),
-        "code": hashlib.sha256("".join(sha256(Path(f)) for f in code).encode()).hexdigest(),
+        "code": code_fingerprint(extractors, names, sys.modules[__name__]),
     }
 
 

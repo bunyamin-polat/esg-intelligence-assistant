@@ -45,7 +45,7 @@ from esg.ner.extractors import company_name
 from esg.numbers import grouped
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
-from esg.stages import each_document, only_run
+from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "summaries"
 CONFIG = paths.ROOT / "configs" / "summary.yaml"
@@ -463,9 +463,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
         "prompts": hashlib.sha256("".join(sha256(p) for p in prompts).encode()).hexdigest(),
-        "code": hashlib.sha256(
-            (sha256(Path(__file__)) + sha256(Path(numbers_module.__file__))).encode()
-        ).hexdigest(),
+        "code": code_fingerprint(sys.modules[__name__], numbers_module),
     }
 
 

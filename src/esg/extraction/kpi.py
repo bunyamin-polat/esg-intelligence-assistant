@@ -33,7 +33,7 @@ from esg.extraction import schema as kpi_schema
 from esg.extraction.schema import load_schema
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
-from esg.stages import each_document, only_run
+from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.KPI
 
@@ -51,13 +51,12 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     prompt, the mapper's own settings in configs/models.yaml (not the other roles') and the
     code. The call settings in params.yaml (calls at once, timeout) change only the speed."""
     config = llm.model_config()
-    code = [Path(m.__file__) for m in CODE] + [Path(__file__)]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "schema": sha256(paths.KPI_SCHEMA),
         "prompt": sha256(llm.PROMPTS / llm.prompt_file(llm.MAPPER, config)),
         "settings": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
-        "code": hashlib.sha256("".join(sha256(f) for f in code).encode()).hexdigest(),
+        "code": code_fingerprint(*CODE, sys.modules[__name__]),
     }
 
 

@@ -37,7 +37,7 @@ from esg.indexing import retrieval
 from esg.indexing.chunks import Chunk, chunk_elements
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
-from esg.stages import each_document, only_run
+from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.CHUNKS
 INDEX_DIR = paths.INDEX
@@ -61,7 +61,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(settings).hexdigest(),
-        "code": sha256(Path(chunking.__file__)),
+        "code": code_fingerprint(chunking),
     }
 
 
