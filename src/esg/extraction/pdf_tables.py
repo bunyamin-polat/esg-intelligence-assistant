@@ -20,6 +20,7 @@ can highlight its cells.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from esg.extraction.tables import Grid, Layout, layout, year_of
 from esg.extraction.values import parse_value
 
 SUPERSCRIPT = 0.8  # a character this much smaller than the one before starts a new word
+RAISED = 0.7  # a digit whose ink is this much shorter than the digits before it, set higher
 
 
 @dataclass
@@ -45,44 +47,84 @@ class Word:
         return (self.left + self.right) / 2
 
 
-def words_in(pdf_path: Path, page_no: int, bbox: list[float]) -> list[Word]:
-    """Words whose characters lie inside `bbox` (top-left origin) on a 1-based page."""
-    left, top, right, bottom = bbox
+@dataclass(frozen=True)
+class Char:
+    text: str
+    loose: tuple[float, float, float, float]  # left, top, right, bottom; top-left origin
+    glyph_height: float  # the tight box: the ink of the character
+    glyph_bottom: float  # PDF points from the page's foot: a raised character sits higher
+
+
+@lru_cache(maxsize=32)
+def page_chars(pdf_path: Path, page_no: int) -> tuple[Char, ...]:
+    """Every character of a 1-based page with its boxes, read once per page."""
     pdf = pdfium.PdfDocument(pdf_path)
     try:
         page = pdf[page_no - 1]
         height = page.get_height()
         textpage = page.get_textpage()
-        words: list[Word] = []
-        current: Word | None = None
+        out = []
         for i in range(textpage.count_chars()):
-            char = textpage.get_text_range(i, 1)
-            # The loose box spans the font's ascent to descent, so its height measures the
-            # font size even where the PDF scales text by a matrix (the reported size is 1).
             x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
-            ct, cb = height - y1, height - y0
-            inside = left <= (x0 + x1) / 2 <= right and top <= (ct + cb) / 2 <= bottom
-            if not char.strip() or x1 <= x0 or not inside:
-                current = None
-                continue
-            size = y1 - y0
-            new_word = (
-                current is None
-                or x0 - current.right > 0.2 * size  # a gap
-                or abs((ct + cb) / 2 - (current.top + current.bottom) / 2) > 0.6 * current.size
-                or size < SUPERSCRIPT * current.size  # a superscript after normal text
-                or current.size < SUPERSCRIPT * size  # normal text after a superscript
-            )
-            if new_word:
-                current = Word(char, x0, ct, x1, cb, size)
-                words.append(current)
-            else:
-                current.text += char
-                current.right, current.top = max(current.right, x1), min(current.top, ct)
-                current.bottom = max(current.bottom, cb)
-        return words
+            _, t0, _, t1 = textpage.get_charbox(i, loose=False)
+            out.append(Char(textpage.get_text_range(i, 1), (x0, height - y1, x1, height - y0),
+                            t1 - t0, t0))  # fmt: skip
+        return tuple(out)
     finally:
         pdf.close()
+
+
+def words_in(pdf_path: Path, page_no: int, bbox: list[float]) -> list[Word]:
+    """Words whose characters lie inside `bbox` (top-left origin) on a 1-based page. A footnote
+    mark stays apart from the number before it, whether it is set in a smaller font or drawn
+    smaller and raised at the same font size ("3.31¹" -> "3.31", "1")."""
+    left, top, right, bottom = bbox
+    words: list[Word] = []
+    current: Word | None = None
+    digit_height = baseline = 0.0  # of the current word's digits
+    for c in page_chars(pdf_path, page_no):
+        # The loose box spans the font's ascent to descent, so its height measures the font
+        # size even where the PDF scales text by a matrix (the reported size is 1).
+        x0, ct, x1, cb = c.loose
+        inside = left <= (x0 + x1) / 2 <= right and top <= (ct + cb) / 2 <= bottom
+        if not c.text.strip() or x1 <= x0 or not inside:
+            current = None
+            continue
+        size = cb - ct
+        raised = (  # a digit drawn smaller and higher than the digits before it
+            c.text.isdigit()
+            and digit_height > 0
+            and c.glyph_height < RAISED * digit_height
+            and c.glyph_bottom - baseline > 0.25 * digit_height
+        )
+        new_word = (
+            current is None
+            or x0 - current.right > 0.2 * size  # a gap
+            or abs((ct + cb) / 2 - (current.top + current.bottom) / 2) > 0.6 * current.size
+            or size < SUPERSCRIPT * current.size  # a superscript after normal text
+            or current.size < SUPERSCRIPT * size  # normal text after a superscript
+            or raised
+        )
+        if new_word:
+            current = Word(c.text, x0, ct, x1, cb, size)
+            words.append(current)
+            digit_height = baseline = 0.0
+        else:
+            current.text += c.text
+            current.right, current.top = max(current.right, x1), min(current.top, ct)
+            current.bottom = max(current.bottom, cb)
+        if c.text.isdigit() and (digit_height == 0 or c.glyph_height >= RAISED * digit_height):
+            digit_height = max(digit_height, c.glyph_height)
+            baseline = c.glyph_bottom if baseline == 0 else min(baseline, c.glyph_bottom)
+    return words
+
+
+def cell_text(pdf_path: Path, page_no: int, bbox: list[float]) -> str:
+    """A table cell's text as the PDF sets it: its words in reading order, a footnote mark apart
+    from its number ("3.31 1")."""
+    left, top, right, bottom = bbox
+    lines = lines_of(words_in(pdf_path, page_no, [left - 1, top - 1, right + 1, bottom + 1]))
+    return " ".join(w.text for line in lines for w in line)
 
 
 def lines_of(words: list[Word]) -> list[list[Word]]:
