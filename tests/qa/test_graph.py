@@ -154,3 +154,8 @@ def test_a_cut_off_answer_gets_one_retry(db: Path) -> None:
     out = graph.answer_question("Will it keep it?", DOCS, CHUNKS, Retriever(), db, ask=model)
     assert out.attempts == 2 and out.answer == "Yes. NVIDIA keeps matching 100%."
     assert "stops mid-sentence" in model.prompts[1]
+
+
+def test_an_answer_may_write_a_number_the_source_groups_with_spaces() -> None:
+    source = "Total waste 1 811 947 1 564 810"
+    assert graph.unsupported("Waste fell to 1,564,810 t.", source, "Waste?") == []
