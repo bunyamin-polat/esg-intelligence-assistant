@@ -114,3 +114,13 @@ def test_builds_one_report_at_a_time(client, settings, make_pdf) -> None:
     assert finished(client, "acme_fy2024_upload")["state"] == "done"
     assert client.post("/api/reports/acme_fy2024_upload/process").status_code == 202
     assert client.get("/api/jobs/nobody_fy2025_sr").status_code == 404
+
+
+def test_building_a_report_empties_the_cached_indexes(monkeypatch) -> None:
+    import esg.pipeline
+
+    cleared = []
+    monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage: None)
+    monkeypatch.setattr(api.index_of, "cache_clear", lambda: cleared.append(True))
+    api.Settings().run_document("nvidia_fy2022_upload", lambda name, state: None)
+    assert cleared == [True]  # the next question builds the index again, with the new report

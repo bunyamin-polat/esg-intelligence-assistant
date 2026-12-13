@@ -143,9 +143,11 @@ def openrouter_embed(model: str, query: str, document: str) -> tuple[Embed, Embe
                 batch = [template.format(text=t) for t in texts[start : start + 32]]
                 reply = client.embeddings.create(model=model, input=batch)
                 out.extend(d.embedding for d in sorted(reply.data, key=lambda d: d.index))
-                llm.USAGE["calls"] += 1
-                llm.USAGE["input_tokens"] += getattr(reply.usage, "prompt_tokens", 0) or 0
-                llm.USAGE["cost_usd"] += float(getattr(reply.usage, "cost", 0.0) or 0.0)
+                llm.add_usage(
+                    calls=1,
+                    input_tokens=getattr(reply.usage, "prompt_tokens", 0) or 0,
+                    cost_usd=float(getattr(reply.usage, "cost", 0.0) or 0.0),
+                )
             return out
 
         return run

@@ -29,7 +29,7 @@ import csv
 import io
 import os
 from datetime import date
-from functools import cache
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -103,7 +103,10 @@ class Settings:
     def run_document(self, doc_id: str, on_stage: Any) -> None:
         from esg.pipeline import run_document
 
-        run_document(doc_id, on_stage)
+        try:
+            run_document(doc_id, on_stage)
+        finally:
+            index_of.cache_clear()
 
 
 class AskRequest(BaseModel):
@@ -397,14 +400,15 @@ def latest_kpis(db_path: Path, doc_id: str, year: int) -> list[dict[str, Any]]:
     return out
 
 
-@cache
+@lru_cache(maxsize=64)  # a rendered page holds megabytes; the last pages looked at are kept
 def rendered(pdf: str, page: int, scale: float) -> Any:
     return viewer.render_page(Path(pdf), page, scale)
 
 
-@cache
+@lru_cache(maxsize=16)
 def index_of(doc_ids: tuple[str, ...], chunk_dir: Path) -> tuple[list, Any]:
-    """The chunks and retriever of some reports, built once per set of reports."""
+    """The chunks and retriever of some reports, built once per set of reports; emptied when a
+    report is built, so a question never reads an index from before it."""
     from esg.indexing.index import load_chunks, load_retriever
 
     return load_chunks(list(doc_ids), chunk_dir), load_retriever(list(doc_ids), chunk_dir)
