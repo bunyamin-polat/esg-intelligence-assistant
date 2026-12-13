@@ -8,8 +8,10 @@ D59), checks the values (`esg.extraction.checks`) and writes two files:
   boundary, source page, table, row, column and cell box, and the checks' flags
 - `<doc_id>.meta.json`: fingerprints of the inputs, the model settings, counts and duration
 
-A report is skipped when its meta records the same clean output, schema, prompt and model
-settings. The LLM runs locally through Ollama, which has to be running.
+A report is skipped when its meta records the same clean output, schema, prompt, mapper
+settings and extraction code. The model runs through OpenRouter by default (configs/models.yaml);
+with a local model, Ollama has to be running. Up to `llm_calls.kpi.parallel` tables (params.yaml)
+are asked at once.
 """
 
 from __future__ import annotations
@@ -26,7 +28,8 @@ from typing import Any
 import httpx
 
 from esg import paths
-from esg.extraction import checks, llm
+from esg.extraction import checks, llm, pdf_tables, records, tables, values
+from esg.extraction import schema as kpi_schema
 from esg.extraction.schema import load_schema
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
@@ -38,14 +41,22 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# The code that turns a clean report into KPI values: a change to it redoes the reports.
+CODE = [llm, tables, pdf_tables, values, checks, kpi_schema, records]
+
+
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
-    """Fingerprints of everything the result depends on."""
+    """Fingerprints of everything the result depends on: the clean report, the schema, the
+    prompt, the mapper's own settings in configs/models.yaml (not the other roles') and the
+    code. The call settings in params.yaml (calls at once, timeout) change only the speed."""
     config = llm.model_config()
+    code = [Path(m.__file__) for m in CODE] + [Path(__file__)]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "schema": sha256(paths.KPI_SCHEMA),
         "prompt": sha256(llm.PROMPTS / llm.prompt_file(llm.MAPPER, config)),
-        "models": sha256(llm.MODELS),
+        "settings": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
+        "code": hashlib.sha256("".join(sha256(f) for f in code).encode()).hexdigest(),
     }
 
 

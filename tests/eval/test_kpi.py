@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from esg.eval.kpi import Gold, load_gold, method_options, method_params, score
+from esg.eval.kpi import Gold, gold_docs, load_gold, method_options, method_params, score
 from esg.extraction import llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import load_schema
@@ -104,8 +104,6 @@ def test_pooled_scores_add_the_counts_of_every_gold_file() -> None:
 
 
 def test_gold_files_are_split_into_dev_and_held_out_test(tmp_path) -> None:
-    from esg.eval.kpi import gold_docs
-
     (tmp_path / "a.yaml").write_text("doc_id: a\n", encoding="utf-8")  # no split: dev
     (tmp_path / "b.yaml").write_text("doc_id: b\nsplit: test\n", encoding="utf-8")
     assert gold_docs("dev", tmp_path) == ["a"]
@@ -126,3 +124,9 @@ def test_an_llm_run_records_the_model_it_used() -> None:
     assert default["model"] == llm.model_config()["model"]
     assert method_params(llm.MAPPER, chosen)["model"] == "gpt-oss:20b"
     assert method_options(rules.METHOD, None, False, False, model="gpt-oss:20b") == {}
+
+
+def test_only_gold_files_of_reports_in_the_corpus_are_scored_by_default(tmp_path) -> None:
+    for doc in ("nvidia_fy2025_sr", "alphabet_fy2025_er"):
+        (tmp_path / f"{doc}.yaml").write_text(f"doc_id: {doc}\n", encoding="utf-8")
+    assert gold_docs("dev", tmp_path, corpus={"nvidia_fy2025_sr"}) == ["nvidia_fy2025_sr"]

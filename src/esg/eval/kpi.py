@@ -31,7 +31,7 @@ import os
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from functools import partial
 from importlib.metadata import version
@@ -45,6 +45,7 @@ from esg.extraction import checks, llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
+from esg.ingestion.manifest import load_reports
 
 GOLD_DIR = paths.EVAL / "kpi"
 EXPERIMENT = "kpi-extraction"
@@ -80,11 +81,16 @@ class Gold:
     pages: frozenset[int] | None = None  # pages the gold set covers; None: the whole report
 
 
-def gold_docs(split: str, gold_dir: Path = GOLD_DIR) -> list[str]:
+def gold_docs(
+    split: str, gold_dir: Path = GOLD_DIR, corpus: Collection[str] | None = None
+) -> list[str]:
     """Gold files of a split: "dev" sets the methods are developed on, "test" sets held out
-    for the final measurement (a file without `split` is dev), or "all"."""
+    for the final measurement (a file without `split` is dev), or "all". With `corpus`, only
+    the files of those reports: Alphabet's set stays as checked but left the corpus (D99)."""
     docs = []
     for path in sorted(gold_dir.glob("*.yaml")):
+        if corpus is not None and path.stem not in corpus:
+            continue
         file_split = yaml.safe_load(path.read_text(encoding="utf-8")).get("split", "dev")
         if split in ("all", file_split):
             docs.append(path.stem)
@@ -317,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeats", type=int, default=1, help="run N times (default 1)")
     args = parser.parse_args(argv)
     schema = load_schema()
-    docs = args.docs or gold_docs(args.split)
+    docs = args.docs or gold_docs(args.split, corpus={r.doc_id for r in load_reports()})
     options = method_options(args.method, args.prompt, args.all_rows, args.pdf_fallback, args.model)
     params = method_params(args.method, options)
     golds, elements = {}, {}

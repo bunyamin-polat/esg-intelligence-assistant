@@ -237,12 +237,15 @@ def _record_usage(message: Any) -> None:
         details = getattr(message, "completion_tokens_details", None)
         USAGE["input_tokens"] += message.prompt_tokens or 0
         USAGE["output_tokens"] += message.completion_tokens or 0
+        longest = max(USAGE["max_output_tokens"], message.completion_tokens or 0)
+        USAGE["max_output_tokens"] = longest  # what a role's `num_predict` must stay above
         USAGE["reasoning_tokens"] += getattr(details, "reasoning_tokens", 0) or 0
         USAGE["cost_usd"] += float(getattr(message, "cost", 0.0) or 0.0)
         return
     usage = getattr(message, "usage_metadata", None) or {}
     USAGE["input_tokens"] += usage.get("input_tokens", 0)
     USAGE["output_tokens"] += usage.get("output_tokens", 0)
+    USAGE["max_output_tokens"] = max(USAGE["max_output_tokens"], usage.get("output_tokens", 0))
     USAGE["reasoning_tokens"] += (usage.get("output_token_details") or {}).get("reasoning", 0)
     token_usage = (getattr(message, "response_metadata", None) or {}).get("token_usage") or {}
     USAGE["cost_usd"] += float(token_usage.get("cost") or 0.0)
@@ -493,7 +496,7 @@ def extract(
     `prompt`, `one_row`, `pdf_fallback` and `model` override configs/models.yaml, for
     experiments (E2-E4)."""
     stats = Counter() if stats is None else stats
-    config = model_config()
+    config = with_call_settings(model_config(), "kpi")
     if model is not None:
         config["model"] = model
     prompt = prompt_file(method, config, prompt)
@@ -516,7 +519,7 @@ def extract(
             stats["tables_rebuilt_from_pdf"] += 1
         jobs.append((table, grid, lay, build_prompt(prompt, schema, doc_id, table, grid)))
     start = time.perf_counter()
-    answers = in_parallel(lambda job: ask(job[3], output, config), jobs)
+    answers = in_parallel(lambda job: ask(job[3], output, config), jobs, parallel_calls("kpi"))
     stats["llm_calls"] += len(jobs)
     stats["llm_seconds"] += round(time.perf_counter() - start, 1)  # the calls' wall time
     out = []

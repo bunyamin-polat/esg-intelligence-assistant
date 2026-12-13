@@ -41,7 +41,7 @@ def test_writes_checked_observations_and_skips_an_unchanged_report(dirs, capsys)
     assert records[0]["bbox"] == [1.0, 2.0, 3.0, 4.0] and records[0]["footnote"] == "1"
     meta = json.loads((out / f"{DOC}.meta.json").read_text())
     assert meta["n_observations"] == 2 and meta["flags"] == {"unit_unknown": 1}
-    assert set(meta["inputs"]) == {"clean", "schema", "prompt", "models"}
+    assert set(meta["inputs"]) == {"clean", "schema", "prompt", "settings", "code"}
     assert isinstance(meta["usage"], dict)  # the calls' tokens, cost, seconds and retries
 
     kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean)

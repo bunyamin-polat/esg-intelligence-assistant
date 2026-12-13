@@ -36,8 +36,8 @@ def overlap(a: Iterable[Any], b: Iterable[Any]) -> float:
     return len(a & b) / len(a | b) if a | b else 1.0
 
 
-def run_stages(doc_id: str) -> dict[str, dict[str, Any]]:
-    """Each stage's results as comparable sets, with its seconds and usage."""
+def run_stages(doc_id: str, stages: tuple[str, ...] = STAGES) -> dict[str, dict[str, Any]]:
+    """Each chosen stage's results as comparable sets, with its seconds and usage."""
     from esg.extraction import kpi
     from esg.ner import entities
     from esg.summarization import summaries
@@ -49,19 +49,20 @@ def run_stages(doc_id: str) -> dict[str, dict[str, Any]]:
         return out, time.perf_counter() - start, llm.usage_metrics()
 
     out: dict[str, dict[str, Any]] = {}
-    records, seconds, usage = timed(lambda: kpi.extract_report(doc_id)[0])
-    out["kpi"] = {"items": {(r["metric"], r["fiscal_year"], r["value_std"], r["page"])
-                           for r in records}, "seconds": seconds, "usage": usage}  # fmt: skip
-    found, seconds, usage = timed(lambda: entities.extract_report(doc_id)[0])
-    out["entities"] = {"items": {(e.label, e.name.casefold()) for e in found},
-                       "seconds": seconds, "usage": usage}  # fmt: skip
-    summary, seconds, usage = timed(lambda: summaries.summarize_report(doc_id)[0])
-    out["summary"] = {
-        "items": {("topic", t["topic"]) for t in summary["topics"]}
-        | {("target", t["topic"], t["target_year"], t["target_value"]) for t in summary["targets"]},
-        "seconds": seconds,
-        "usage": usage,
-    }
+    if "kpi" in stages:
+        records, seconds, usage = timed(lambda: kpi.extract_report(doc_id)[0])
+        items = {(r["metric"], r["fiscal_year"], r["value_std"], r["page"]) for r in records}
+        out["kpi"] = {"items": items, "seconds": seconds, "usage": usage}
+    if "entities" in stages:
+        found, seconds, usage = timed(lambda: entities.extract_report(doc_id)[0])
+        items = {(e.label, e.name.casefold()) for e in found}
+        out["entities"] = {"items": items, "seconds": seconds, "usage": usage}
+    if "summary" in stages:
+        summary, seconds, usage = timed(lambda: summaries.summarize_report(doc_id)[0])
+        items = {("topic", t["topic"]) for t in summary["topics"]} | {
+            ("target", t["topic"], t["target_year"], t["target_value"]) for t in summary["targets"]
+        }
+        out["summary"] = {"items": items, "seconds": seconds, "usage": usage}
     return out
 
 
@@ -83,15 +84,17 @@ def main(argv: list[str] | None = None) -> int:
         "--workers", nargs="+", type=int, default=[1, 1, 4],
         help="parallel calls per run; the first run is the reference",
     )  # fmt: skip
+    parser.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
     args = parser.parse_args(argv)
+    stages = tuple(args.stages)
     for doc_id in args.docs:
         first: dict[str, dict[str, Any]] | None = None
         for workers in args.workers:
             os.environ["ESG_LLM_PARALLEL_CALLS"] = str(workers)
-            run = run_stages(doc_id)
+            run = run_stages(doc_id, stages)
             first = first or run
             metrics: dict[str, float] = {}
-            for stage in STAGES:
+            for stage in stages:
                 agree = overlap(run[stage]["items"], first[stage]["items"])
                 usage = run[stage]["usage"]
                 metrics |= {
@@ -106,8 +109,10 @@ def main(argv: list[str] | None = None) -> int:
                     f" {usage.get('usage_max_seconds', 0):.0f} s,"
                     f" ${usage.get('usage_cost_usd', 0):.3f}"
                 )  # fmt: skip
-            metrics["seconds"] = round(sum(run[s]["seconds"] for s in STAGES), 1)
-            log_to_mlflow({"doc_id": doc_id, "workers": workers}, metrics)
+            metrics["seconds"] = round(sum(run[s]["seconds"] for s in stages), 1)
+            log_to_mlflow(
+                {"doc_id": doc_id, "workers": workers, "stages": ",".join(stages)}, metrics
+            )
     return 0
 
 
