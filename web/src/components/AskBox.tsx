@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, type Answer, type Citation } from '../api'
+import { turns } from '../lib/conversation'
 import { PageDrawer, type PageRef } from './PageDrawer'
 
 export interface Asked {
@@ -72,7 +73,7 @@ export function AskBox({
     setPending(q)
     setQuestion('')
     try {
-      const answer = await api.ask(q, docIds)
+      const answer = await api.ask(q, docIds, turns(asked))
       setAsked((list) => [...list, { question: q, docIds, answer }])
       onAnswer?.(answer)
     } catch (e) {
@@ -184,6 +185,11 @@ function AnswerCard({
   return (
     <article className="answer">
       <h2 className="asked">{asked.question}</h2>
+      {a?.understood_as && (
+        <p className="understood">
+          <span className="label">Understood as</span> {a.understood_as}
+        </p>
+      )}
       {asked.error && (
         <p className="error" style={{ padding: 0 }}>
           {asked.error}

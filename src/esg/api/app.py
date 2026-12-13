@@ -13,7 +13,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/reports/{doc_id}/pages/{n}  the page as PNG, with `box=x0,y0,x1,y1` framed
     GET  /api/metrics?docs=               the KPI schema; with docs, which reports give a value
     GET  /api/compare?metric=&docs=       a KPI per year for each company, in its standard unit
-    POST /api/ask                         an answer with its sources (pages, cells, boxes)
+    POST /api/ask                         an answer with its sources (pages, cells, boxes);
+                                          with `history`, a follow-up is understood first
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
@@ -109,9 +110,16 @@ class Settings:
             index_of.cache_clear()
 
 
+class AskedBefore(BaseModel):
+    question: str = Field(max_length=1000)
+    answer: str = Field(max_length=4000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
     doc_ids: list[str] = Field(min_length=1, max_length=25)
+    # the conversation's earlier turns, oldest first, so a follow-up can be understood
+    history: list[AskedBefore] = Field(default=[], max_length=10)
 
 
 class UploadDetails(BaseModel):
@@ -255,10 +263,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not known(request, doc_id)["indexed"]:
                 raise HTTPException(409, f"{doc_id} is not indexed yet: run the pipeline")
         from esg.qa import ask as qa
+        from esg.qa.followup import Turn
 
         chunks, retriever = index_of(tuple(body.doc_ids), cfg(request).chunk_dir)
-        out = qa.answer(body.question, body.doc_ids, chunks, retriever)
-        return answer_json(out, {c.chunk_id: c for c in chunks})
+        history = [Turn(t.question, t.answer) for t in body.history]
+        asked, out = qa.answer_in_conversation(
+            body.question, body.doc_ids, history, chunks, retriever
+        )
+        understood = asked if asked.strip() != body.question.strip() else None
+        return answer_json(out, {c.chunk_id: c for c in chunks}) | {"understood_as": understood}
 
     @app.post("/api/uploads")
     async def receive_upload(request: Request) -> dict[str, Any]:

@@ -6,6 +6,8 @@ accurate (1.000 / 0.991 against 1.000 / 0.995) and two to three times faster, si
 also routes the question; across three reports the graph answers 0.990 / 1.000 where the chain
 answers 0.608 / 0.359, in the same time. `qa_graph.use_for: every_question` in
 configs/models.yaml sends every question to the graph.
+
+In a conversation, a follow-up is first written to stand on its own (esg.qa.followup).
 """
 
 from __future__ import annotations
@@ -41,3 +43,18 @@ def answer(
     from esg.qa.answer import answer_question
 
     return answer_question(question, docs[0], chunks, retriever)
+
+
+def answer_in_conversation(
+    question: str,
+    doc_ids: Sequence[str],
+    history: Sequence[Any] = (),
+    chunks: Sequence[Any] | None = None,
+    retriever: Any = None,
+) -> tuple[str, Any]:
+    """The question as it was understood, standing on its own, and its answer. `history` holds
+    the conversation's earlier turns (esg.qa.followup.Turn), oldest first."""
+    from esg.qa import followup
+
+    asked = followup.standalone(question, list(history), list(doc_ids))
+    return asked, answer(asked, doc_ids, chunks, retriever)

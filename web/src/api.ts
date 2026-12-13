@@ -135,6 +135,13 @@ export interface Answer {
   seconds: number
   valid: boolean
   citations: Citation[]
+  understood_as?: string | null // a follow-up as it was written out from the conversation
+}
+
+/** An earlier question of the conversation and its answer, so a follow-up can be understood. */
+export interface Turn {
+  question: string
+  answer: string
 }
 
 export interface SeriesValue {
@@ -236,7 +243,8 @@ export const api = {
     docIds.forEach((d) => query.append('docs', d))
     return get<Metric[]>(`/api/metrics${docIds.length ? `?${query}` : ''}`)
   },
-  ask: (question: string, docIds: string[]) => post<Answer>('/api/ask', { question, doc_ids: docIds }),
+  ask: (question: string, docIds: string[], history: Turn[] = []) =>
+    post<Answer>('/api/ask', { question, doc_ids: docIds, history }),
   upload: (file: Blob) =>
     send<Inspection>('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
   addUpload: (uploadId: string, details: UploadDetails) => post<Job>(`/api/uploads/${uploadId}`, details),

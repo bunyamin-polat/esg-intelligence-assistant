@@ -644,3 +644,16 @@ Alphabet's GHG table, the hardest of the gold sets, showed what thinking had don
 
 - **Scope 2 with no method named.** Amazon's table gives one Scope 2 row and its methods page says it is market-based. The mapper now reads such a row as market-based every time; code flags any Scope 2 value whose row, group rows and table title name no method (`method_not_stated`), and the app shows the warning.
 - **Still wrong:** on Nestlé's summary table, "Energy consumed that is renewable energy (%)" is read as the renewable electricity share. The same report gives the electricity share on another page, so both values carry `conflicting_values`. A prompt rule on shares of energy and electricity was tried and dropped: it made that table vary (3 of 5 runs) and still missed Equinix's "% Renewable Energy", which its table shows to be a share of electricity.
+
+## Follow-up questions (E22)
+
+Each question is answered on its own: retrieval looks for its words and the query graph routes it by the company, KPI and year it names. In a conversation, "and the year before?" names none of them, and the answer was "The report does not say". A step before answering (`esg.qa.followup`) now writes such a question out from the conversation's last three turns: the same model, thinking off, one short call when there is a conversation. A question that already stands on its own comes back as it is, and so does any question when the model gives no answer. The app shows the question as it was understood.
+
+[`eval/qa_followup.yaml`](../eval/qa_followup.yaml) holds 11 follow-ups (a pronoun, "this year", another KPI, another company, "the two") and 6 questions that stand alone, with conversations over one and two reports. A follow-up written out counts as right when two of three jurors (GPT-6.2 Sol, Gemini 4 Hydrogen, Claude Sonnet 5.5) agree that it asks what the asker meant, names what it refers to and adds nothing; a question that stood alone must come back word for word (`python -m esg.eval.followup`).
+
+| Prompt | Follow-ups right | Standalone unchanged | Cost (model and jury) |
+| --- | --- | --- | --- |
+| `qa_followup_v1.md` | 11 of 11 | 4 of 6 | $0.070 |
+| **`qa_followup_v2.md`** | **11 of 11** | **6 of 6** | $0.072 |
+
+v1 added the report's title to two questions that already named the company ("NVIDIA's report" became "NVIDIA's FY25 Sustainability Report"); v2 asks for such a question word for word. One juror of three disagreed on two follow-ups: "What about NVIDIA?" after Amazon's 2025 value was written with 2025 where NVIDIA's year is FY2025, and "How far along are they?" kept the target's 75 % and 2030 from the answer. End to end, "and the year before?" after NVIDIA's Scope 1 is answered with FY2024's 11,896 MT CO2e, on one report and on two.
