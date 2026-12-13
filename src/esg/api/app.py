@@ -46,7 +46,7 @@ from esg.ingestion.manifest import Report, load_companies, load_reports
 from esg.storage import queries
 
 COVERAGE = {"environment only": ["E"], "E, S and G": ["E", "S", "G"]}
-MAX_SCALE = 3.0
+MAX_SCALE = 4.0  # 288 dpi: the page viewer's sharpest zoom on a dense screen
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
 
 
@@ -406,7 +406,8 @@ def latest_kpis(db_path: Path, doc_id: str, year: int) -> list[dict[str, Any]]:
     return out
 
 
-@lru_cache(maxsize=64)  # a rendered page holds megabytes; the last pages looked at are kept
+# A rendered page at scale 2 holds about 6 MB, at 4 about 23 MB: the last ones looked at are kept.
+@lru_cache(maxsize=24)
 def rendered(pdf: str, page: int, scale: float) -> Any:
     return viewer.render_page(Path(pdf), page, scale)
 
