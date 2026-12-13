@@ -44,11 +44,18 @@ function Library() {
   const scope = useScope()
   const [filter, setFilter] = useState('')
   const [more, setMore] = useState(false)
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
   const { pathname } = useLocation()
   const all = scope.reports
-  const match = (r: ReportListItem) => r.company_name.toLowerCase().includes(filter.trim().toLowerCase())
+  const words = filter.trim().toLowerCase()
+  const match = (r: ReportListItem) =>
+    !words || r.company_name.toLowerCase().includes(words) || String(r.fiscal_year).includes(words)
   const processed = all.filter((r) => (r.indexed || r.kpis > 0) && match(r))
   const waiting = all.filter((r) => !r.indexed && r.kpis === 0 && match(r))
+  const companies = byCompany(processed)
+  // A company opens on a click, while a filter is typed, or when one of its reports is on screen.
+  const isOpen = (company: string, reports: ReportListItem[]) =>
+    opened[company] ?? (words !== '' || reports.some((r) => pathname === `/reports/${r.doc_id}`))
   return (
     <aside className="library" aria-label="Report library">
       <Link to="/" className="brand">
@@ -73,7 +80,7 @@ function Library() {
       <input
         id="filter"
         className="filter"
-        placeholder="Filter reports"
+        placeholder="Filter by company or year"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
@@ -83,31 +90,67 @@ function Library() {
       </div>
       {scope.state === 'loading' && <p className="libstate">Loading the reports…</p>}
       {scope.state === 'error' && <p className="libstate">Could not load the reports: {scope.message}</p>}
-      <ul className="cards">
-        {processed.map((r) => {
-          const active = pathname === `/reports/${r.doc_id}`
+      <ul className="companies">
+        {companies.map(([company, reports]) => {
+          const open = isOpen(company, reports)
+          const name = shortName(reports[0])
+          const ticked = reports.filter((r) => scope.docIds.includes(r.doc_id))
           return (
-            <li key={r.doc_id} className={`card${active ? ' active' : ''}`}>
-              <input
-                type="checkbox"
-                aria-label={`Include ${shortName(r)} ${yearLabel(r.fiscal_year)} in questions and comparisons`}
-                checked={scope.docIds.includes(r.doc_id)}
-                disabled={!r.indexed}
-                onChange={() => scope.toggle(r.doc_id)}
-              />
-              <Link to={`/reports/${r.doc_id}`} className="cardlink">
-                <span className="cardtitle">
-                  {shortName(r)} <span className="num">{yearLabel(r.fiscal_year)}</span>
-                </span>
-                <span className="cardmeta">
-                  {r.coverage.map((c) => (
-                    <span key={c} className={`esg ${c}`}>
-                      {c}
+            <li key={company} className={`company${open ? ' open' : ''}`}>
+              <button
+                type="button"
+                className="companyrow"
+                aria-expanded={open}
+                onClick={() => setOpened((o) => ({ ...o, [company]: !open }))}
+              >
+                <svg className="chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                </svg>
+                <span className="companyname">{name}</span>
+                <span className="inscope">
+                  {ticked.map((r) => (
+                    <span key={r.doc_id} className="yearchip num">
+                      {yearLabel(r.fiscal_year)}
                     </span>
                   ))}
-                  {r.pages && <span>{r.pages} p.</span>}
                 </span>
-              </Link>
+                <span className="companycount num" title={`${reports.length} reports`}>
+                  {reports.length}
+                </span>
+              </button>
+              {open && (
+                <ul className="years">
+                  {reports.map((r) => {
+                    const active = pathname === `/reports/${r.doc_id}`
+                    const label = `${name} ${yearLabel(r.fiscal_year)}`
+                    return (
+                      <li key={r.doc_id} className={`year${active ? ' active' : ''}`}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Include ${label} in questions and comparisons`}
+                          checked={scope.docIds.includes(r.doc_id)}
+                          disabled={!r.indexed}
+                          onChange={() => scope.toggle(r.doc_id)}
+                        />
+                        <Link to={`/reports/${r.doc_id}`} className="yearlink" aria-label={`Open ${label}`}>
+                          <span className="num yearnum">{yearLabel(r.fiscal_year)}</span>
+                          <span className="cardmeta">
+                            {r.coverage.map((c) => (
+                              <span key={c} className={`esg ${c}`}>
+                                {c}
+                              </span>
+                            ))}
+                            {r.pages && <span>{r.pages} p.</span>}
+                          </span>
+                          <span className="open" aria-hidden="true">
+                            ›
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </li>
           )
         })}
@@ -135,7 +178,16 @@ function Library() {
           ))}
         </ul>
       )}
-      <p className="libnote">Tick reports to ask or compare across them. Open one for its summary.</p>
+      <p className="libnote">Open a company for its years. Tick reports to ask or compare across them; open one for its summary.</p>
     </aside>
   )
+}
+
+/** The reports grouped by company, companies by name and each one's years newest first. */
+function byCompany(reports: ReportListItem[]): [string, ReportListItem[]][] {
+  const groups = new Map<string, ReportListItem[]>()
+  for (const r of reports) groups.set(r.company, [...(groups.get(r.company) ?? []), r])
+  return [...groups.entries()]
+    .map(([company, list]): [string, ReportListItem[]] => [company, list.sort((a, b) => b.fiscal_year - a.fiscal_year)])
+    .sort(([, a], [, b]) => shortName(a[0]).localeCompare(shortName(b[0])))
 }

@@ -108,6 +108,7 @@ describe('ComparePage', () => {
     const fetch = stubApi()
     renderAt('/compare?metric=scope3')
     await screen.findByRole('table')
+    await userEvent.click(screen.getByRole('button', { name: /^Amazon/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /Include Amazon/ }))
     expect(fetch).toHaveBeenCalledWith('/api/compare?metric=scope3&docs=nvidia_fy2025_sr')
     expect(fetch).toHaveBeenCalledWith('/api/metrics?docs=nvidia_fy2025_sr')

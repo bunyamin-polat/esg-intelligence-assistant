@@ -69,6 +69,32 @@ h1, h2, h3, p { margin: 0; }
 .library .label { color: var(--lib-muted); }
 .libhead { display: flex; justify-content: space-between; padding: 4px 4px 0; }
 .cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+/* The library: one row per company, its years under it when opened */
+.companies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.company { border-radius: 6px; border: 1px solid transparent; }
+.company.open { background: var(--lib-2); border-color: var(--lib-rule); }
+.companyrow {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--lib-text); cursor: pointer; text-align: left;
+}
+.companyrow:hover { background: var(--lib-2); }
+.companyrow .chevron { flex: none; color: var(--lib-muted); transition: transform 0.15s; }
+.company.open .chevron { transform: rotate(90deg); }
+.companyname { font-weight: 600; font-size: 14px; }
+.inscope { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.yearchip { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #7fd1a0; color: var(--lib); font-weight: 600; }
+.companycount { flex: none; min-width: 22px; text-align: right; font-size: 11px; color: var(--lib-muted); }
+.inscope:empty + .companycount { margin-left: auto; }
+.years { list-style: none; margin: 0; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; }
+.year { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 10px; border-radius: 4px; }
+.year:hover { background: var(--lib-rule); }
+.year.active { background: var(--lib-rule); box-shadow: inset 3px 0 0 #7fd1a0; }
+.year input { margin: 0; accent-color: #7fd1a0; width: 15px; height: 15px; cursor: pointer; flex: none; }
+.year input:disabled { cursor: default; }
+.yearlink { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: var(--lib-text); }
+.yearlink:hover { color: #fff; text-decoration: none; }
+.yearnum { font-size: 13px; font-weight: 600; }
+.yearlink .open { margin-left: auto; color: var(--lib-muted); font-size: 16px; line-height: 1; }
 .card {
   display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 6px;
   background: var(--lib-2); border: 1px solid transparent;

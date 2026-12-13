@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -29,8 +29,12 @@ describe('Layout', () => {
     const reports = [report('amazon_fy2025_sr', 'Amazon', 60), report('apple_fy2025_epr', 'Apple', 0)]
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reports }))
     renderLayout()
-    const amazon = await screen.findByRole('link', { name: /Amazon/ })
-    expect(amazon).toHaveAttribute('href', '/reports/amazon_fy2025_sr')
+    const company = await screen.findByRole('button', { name: /Amazon/ })
+    expect(company).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'Open Amazon 2025' })).not.toBeInTheDocument()
+    await userEvent.click(company)
+    expect(company).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Open Amazon 2025' })).toHaveAttribute('href', '/reports/amazon_fy2025_sr')
     expect(screen.queryByText(/Apple/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '1 more, not processed yet' }))
     expect(screen.getByText(/Apple/)).toBeInTheDocument()
@@ -43,6 +47,8 @@ describe('Layout', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reports }))
     renderLayout()
     expect(await screen.findByText('2 in scope')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Amazon/ }))
+    await userEvent.click(screen.getByRole('button', { name: /NVIDIA/ }))
     const amazon = screen.getByRole('checkbox', { name: /Include Amazon/ })
     const nvidia = screen.getByRole('checkbox', { name: /Include NVIDIA/ })
     await userEvent.click(amazon)
@@ -58,9 +64,28 @@ describe('Layout', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reports }))
     renderLayout()
     expect(await screen.findByText('2 in scope')).toBeInTheDocument()
+    const nvidia = screen.getByRole('button', { name: /NVIDIA/ })
+    expect(within(nvidia).getByText('2025')).toBeInTheDocument() // the year in scope, on the closed row
+    await userEvent.click(nvidia)
     expect(screen.getByRole('checkbox', { name: /Include NVIDIA 2025/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Include NVIDIA 2024/ })).not.toBeChecked()
     await userEvent.click(screen.getByRole('checkbox', { name: /Include NVIDIA 2024/ }))
     expect(screen.getByText('3 in scope')).toBeInTheDocument()
+  })
+})
+
+describe('Library filter', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the companies that match a company name or a year', async () => {
+    const reports = [report('nvidia_fy2025_sr', 'NVIDIA', 40), report('nvidia_fy2024_sr', 'NVIDIA', 41, 2024),
+                     report('amazon_fy2025_sr', 'Amazon', 60)]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reports }))
+    renderLayout()
+    await screen.findByText('2 in scope')
+    await userEvent.type(screen.getByLabelText('Filter reports'), '2024')
+    expect(screen.getByRole('link', { name: 'Open NVIDIA 2024' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open NVIDIA 2025' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Amazon/ })).not.toBeInTheDocument()
   })
 })
