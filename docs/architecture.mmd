@@ -27,7 +27,7 @@ flowchart TB
         META["Metadata<br/>manifest.csv · upload form"]
         KPIA["KPI Extraction<br/>LLM node · agent only if needed"]
         VAL{"KPI Validation<br/>units · totals · YoY range"}
-        HR["Human Review<br/>Streamlit data editor"]
+        HR["Flagged values<br/>shown with their source cell in the app"]
         NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
         SUM["Summarizer · LLM<br/>page batches → topics, number check"]
         CHK["Chunking + Embeddings<br/>Sentence Transformers"]
@@ -73,8 +73,8 @@ flowchart TB
     KPIA --> VAL
     VAL -->|pass| DB
     VAL -.->|"fail: retry"| KPIA
-    VAL -->|"flagged after limit"| HR
-    HR -->|approved| DB
+    VAL -->|"flagged"| HR
+    HR -->|"stored with the flag"| DB
     NER --> DB
     SUM --> DB
     CHK --> VDB

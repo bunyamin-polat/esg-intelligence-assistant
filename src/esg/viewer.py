@@ -2,8 +2,8 @@
 
 A page is rendered on demand with pypdfium2 (about 10-20 ms per page), so the app never sends
 a whole PDF to the browser. Boxes use the clean stage's convention: PDF points, top-left
-origin, [left, top, right, bottom]. The Report Inspector uses this module, and so will the
-Streamlit app when an entity, KPI or citation is clicked.
+origin, [left, top, right, bottom]. The web app's backend (esg.api) uses it to show the page of
+an entity, KPI or citation with its boxes framed.
 """
 
 from __future__ import annotations
@@ -61,28 +61,6 @@ def render_page(pdf_path: Path, page_no: int, scale: float = 2.0) -> Image.Image
     pdf = pdfium.PdfDocument(pdf_path)
     try:
         return pdf[page_no - 1].render(scale=scale).to_pil().convert("RGB")
-    finally:
-        pdf.close()
-
-
-def find_text(pdf_path: Path, page_no: int, text: str) -> list[list[float]]:
-    """Boxes of every whole-word occurrence of `text` on a page (1-based), one per line the
-    occurrence spans; PDF points, top-left origin. Used to highlight an entity's name."""
-    pdf = pdfium.PdfDocument(pdf_path)
-    try:
-        page = pdf[page_no - 1]
-        height = page.get_height()
-        textpage = page.get_textpage()
-        searcher = textpage.search(text, match_case=True, match_whole_word=True)
-        boxes = []
-        while (found := searcher.get_next()) is not None:
-            index, count = found
-            for i in range(textpage.count_rects(index, count)):
-                left, bottom, right, top = textpage.get_rect(i)
-                boxes.append([left, height - top, right, height - bottom])
-        searcher.close()
-        textpage.close()
-        return boxes
     finally:
         pdf.close()
 
