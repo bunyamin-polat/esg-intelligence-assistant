@@ -305,3 +305,42 @@ def test_a_cell_the_pdf_reads_with_other_characters_is_kept(monkeypatch) -> None
     monkeypatch.setattr(pdf_tables, "cell_text", lambda path, page, box: "3.27 1 305-1")
     stats: Counter = Counter()
     assert llm.as_set(cell, {"page": 79}, Path("x.pdf"), stats) is cell  # a neighbour caught
+
+
+def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> None:
+    two = table([
+        ["Energy", "Unit", "", "2023", "2024"],
+        ["Total energy consumption", "MWh", "", "100", "110"],
+        ["Water", "Unit", "2023", "", "2024"],  # a section whose years sit in other columns
+        ["Water withdrawal", "Million gallons", "8,653", "", "11,011"],
+        ["Waste", "Unit", "2023", "2024", "2023"],  # column groups: no readable header
+        ["Total waste generated", "Metric", "tons", "52,100", "58,700"],
+    ])  # fmt: skip
+    answer = ROWS(rows=[
+        {"row": 1, "label": "Total energy consumption", "metric": "energy_consumption",
+         "unit": "", "boundary": "ghg_protocol"},
+        {"row": 3, "label": "Water withdrawal", "metric": "water_withdrawal", "unit": "",
+         "boundary": "ghg_protocol"},
+        {"row": 5, "label": "Total waste generated", "metric": "waste_generated", "unit": "",
+         "boundary": "ghg_protocol"},
+        {"row": 2, "label": "Water", "metric": "water_withdrawal", "unit": "",
+         "boundary": "company_specific"},  # a header row is no value row
+    ])  # fmt: skip
+    canned(monkeypatch, answer)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [two], SCHEMA, stats)
+    assert [(o.metric, o.fiscal_year, o.value, o.unit) for o in found] == [
+        ("energy_consumption", 2023, 100, "MWh"),
+        ("energy_consumption", 2024, 110, "MWh"),
+        ("water_withdrawal", 2023, 8653, "Million gallons"),
+        ("water_withdrawal", 2024, 11011, "Million gallons"),
+    ]
+    assert stats["rejected_unread_section"] == 2  # the waste row and the header row
+
+
+def test_a_unit_split_over_two_columns_is_read_whole() -> None:
+    from esg.extraction.tables import layout, unit_text
+
+    rows = [["Waste", "Unit", "", "2023", "2024"], ["Total", "Metric", "tons", "52,100", "1"]]
+    grid = Grid.from_table(table(rows))
+    assert unit_text(grid, layout(grid), 1) == "Metric tons"

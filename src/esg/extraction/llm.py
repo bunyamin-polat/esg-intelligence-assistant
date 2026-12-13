@@ -47,8 +47,11 @@ from esg.extraction.tables import (
     Grid,
     Layout,
     group_rows_above,
+    header_of,
     labels_agree,
     row_unit,
+    sections,
+    unit_text,
 )
 from esg.extraction.values import parse_value
 
@@ -398,13 +401,19 @@ def unparsed(e: Exception) -> bool:
 def checked_rows(
     answer: Any, grid: Grid, lay: Layout, schema: Schema, stats: Counter, one_row: bool
 ) -> list[Any]:
-    """The mappings that pass the checks: the row exists below the header, and the model quotes
-    its label. With `one_row`, a table reports each metric once per boundary: of several rows
-    with values mapped to it, the one whose label is a schema label wins, else the first row."""
+    """The mappings that pass the checks: the row exists below the header and is no header
+    itself, a header above it says which year each column holds (`tables.sections`), and the
+    model quotes its label. With `one_row`, a table reports each metric once per boundary: of
+    several rows with values mapped to it, the one whose label is a schema label wins, else the
+    first row."""
+    found = sections(grid, lay)
+    headers = {header for header, _ in found}
     passed = []
     for mapping in answer.rows:
         if mapping.row not in grid.rows or mapping.row <= lay.header_row:
             stats["rejected_no_row"] += 1
+        elif mapping.row in headers or header_of(found, mapping.row) is None:
+            stats["rejected_unread_section"] += 1
         elif not labels_agree(mapping.label, grid.text(mapping.row, 0)):
             stats["rejected_label"] += 1
         else:
@@ -412,7 +421,10 @@ def checked_rows(
     if not one_row:
         return passed
     # A group row ("Category 1: ...") holds no values; it must not win over the row below it.
-    passed = [m for m in passed if any(parse_value(grid.text(m.row, c)) for c in lay.years)]
+    passed = [
+        m for m in passed
+        if any(parse_value(grid.text(m.row, c)) for c in header_of(found, m.row).years)
+    ]  # fmt: skip
     index = schema.label_index()
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
@@ -455,12 +467,14 @@ def apply_rows(
     """Observations from the rows the model mapped, values read from the year columns. With the
     PDF, a value cell is read from its characters (`as_set`)."""
     out = []
+    found = sections(grid, lay)
     for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
+        row_lay = header_of(found, mapping.row)  # the header of the row's section
         label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
-        unit_cell = grid.text(mapping.row, lay.unit_col) if lay.unit_col is not None else ""
-        groups = group_rows_above(grid, lay, mapping.row)
-        for col, year in lay.years.items():
+        unit_cell = unit_text(grid, row_lay, mapping.row)
+        groups = group_rows_above(grid, row_lay, mapping.row)
+        for col, year in row_lay.years.items():
             cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)
             parsed = parse_value(cell["text"]) if cell else None
             if parsed is None:

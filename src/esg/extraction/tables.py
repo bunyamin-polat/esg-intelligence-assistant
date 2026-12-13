@@ -68,35 +68,81 @@ class Layout:
     unit_col: int | None
 
 
-def layout(grid: Grid) -> Layout | None:
-    """The first row that names at least two different years in order (rising or falling, as a
-    time axis does), with its year columns. Years out of order are a sentence the PDF fallback
-    read as a line ("by CY30 from the CY20 baseline"), not a header. A row that names a year in
-    two cells heads column groups ("Hazardous: 2022 2023 | Total: 2022 2023"): which group a
-    row's value belongs to is not known, so it is no header and the table is not read."""
-    for row in grid.rows:
-        years: dict[int, int] = {}
-        cells: dict[int, int] = {}  # year -> the header cell that names it
-        grouped = False
-        for col in range(grid.n_cols):
-            year = year_of(grid.text(row, col))
-            if year is None:
-                continue
-            cell = id(grid.cell(row, col))
-            if year not in years.values():
-                years[col], cells[year] = year, cell
-            elif cells[year] != cell:  # not one cell spanning columns: the year again
-                grouped = True
-        found = list(years.values())
-        if grouped:
+def row_years(grid: Grid, row: int) -> tuple[dict[int, int], bool]:
+    """The year columns a row names, each year once (a header cell spanning columns names it in
+    each), and whether it names a year again in another cell (column groups)."""
+    years: dict[int, int] = {}
+    cells: dict[int, int] = {}  # year -> the cell that names it
+    grouped = False
+    for col in range(grid.n_cols):
+        year = year_of(grid.text(row, col))
+        if year is None:
             continue
-        if len(found) >= 2 and found in (sorted(found), sorted(found, reverse=True)):
-            unit_col = next(
-                (c for c in range(grid.n_cols) if UNIT_HEADER.fullmatch(grid.text(row, c).strip())),
-                None,
-            )
-            return Layout(row, years, unit_col)
-    return None
+        cell = id(grid.cell(row, col))
+        if year not in years.values():
+            years[col], cells[year] = year, cell
+        elif cells[year] != cell:
+            grouped = True
+    return years, grouped
+
+
+def heads(grid: Grid, row: int) -> Layout | None:
+    """The row as a year header: at least two different years in order (rising or falling, as a
+    time axis does) and none named twice. Years out of order are a sentence the PDF fallback
+    read as a line ("by CY30 from the CY20 baseline"); a year named in two cells heads column
+    groups ("Hazardous: 2022 2023 | Total: 2022 2023"), where which group a row's value belongs
+    to is not known."""
+    years, grouped = row_years(grid, row)
+    found = list(years.values())
+    if grouped or len(found) < 2 or found not in (sorted(found), sorted(found, reverse=True)):
+        return None
+    unit_col = next(
+        (c for c in range(grid.n_cols) if UNIT_HEADER.fullmatch(grid.text(row, c).strip())), None
+    )
+    return Layout(row, years, unit_col)
+
+
+def layout(grid: Grid) -> Layout | None:
+    """The table's first year header, or None when no row heads it (see `heads`)."""
+    return next((lay for row in grid.rows if (lay := heads(grid, row)) is not None), None)
+
+
+def sections(grid: Grid, lay: Layout) -> list[tuple[int, Layout | None]]:
+    """The headers a table's rows read by, from `lay` down. A table may start a section with a
+    header of its own ("Water · Unit · 2021 · 2022 · · 2023" under an energy section) whose
+    columns differ; its rows read by that header. A row that names two different years but heads
+    no section (column groups, years out of order) ends what can be read: None."""
+    out: list[tuple[int, Layout | None]] = [(lay.header_row, lay)]
+    for row in grid.rows:
+        if row <= lay.header_row:
+            continue
+        years, _ = row_years(grid, row)
+        if len(set(years.values())) >= 2:
+            out.append((row, heads(grid, row)))
+    return out
+
+
+def header_of(found: list[tuple[int, Layout | None]], row: int) -> Layout | None:
+    """The header `row` reads by: the nearest section header above it (None: not readable)."""
+    return next((lay for header, lay in reversed(found) if header < row), None)
+
+
+def unit_text(grid: Grid, lay: Layout, row: int) -> str:
+    """A row's Unit cell, joined with the cells after it up to the first year column: a parser
+    can split one unit over two columns ("Metric | tons", Alphabet). A cell with a number is no
+    part of it."""
+    if lay.unit_col is None:
+        return ""
+    first_year = min((c for c in lay.years if c > lay.unit_col), default=grid.n_cols)
+    parts: list[str] = []
+    seen: set[int] = set()
+    for col in range(lay.unit_col, first_year):
+        cell, text = grid.cell(row, col), grid.text(row, col)
+        if not text or id(cell) in seen or parse_value(text) is not None:
+            continue
+        seen.add(id(cell))
+        parts.append(text)
+    return " ".join(parts)
 
 
 def is_group_row(grid: Grid, lay: Layout, row: int) -> bool:
