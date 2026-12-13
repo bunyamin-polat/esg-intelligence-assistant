@@ -45,9 +45,7 @@ export function kpiChange(k: { change_pct: number | null; change_pp: number | nu
 // rise is shown as worse.
 const HIGHER_IS_BETTER = new Set([
   'renewable_electricity_share',
-  'cfe_share',
   'waste_diversion_rate',
-  'recycled_content_share',
 ])
 
 /** "better", "worse" or "" for a change of a metric. */

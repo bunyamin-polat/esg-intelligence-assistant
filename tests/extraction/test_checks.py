@@ -35,10 +35,7 @@ def test_a_consistent_report_gets_no_flags() -> None:
         obs("scope2_market", 2025, 0),
         obs("scope1_2_market", 2025, 12952),
         obs("scope3", 2025, 100),
-        obs("scope3_cat1", 2025, 60),
-        obs("scope3_cat2", 2025, 40),
         obs("renewable_electricity_share", 2025, 100),
-        obs("pue", 2025, 1.09),
         obs("scope1", 2024, 11896),
     ]
     assert all(flags == () for flags in flags_of(found).values())
@@ -60,17 +57,10 @@ def test_a_footprint_row_read_as_scope_1_and_2_breaks_the_total() -> None:
     assert set(flags_of(found).values()) == {("total_mismatch",)}
 
 
-def test_categories_above_scope_3_are_flagged() -> None:
-    found = [obs("scope3", 2025, 100), obs("scope3_cat1", 2025, 90), obs("scope3_cat2", 2025, 30)]
-    assert set(flags_of(found).values()) == {("categories_exceed_total",)}
-    other_boundary = [obs("scope3", 2025, 100), obs("scope3_cat1", 2025, 90, "company_specific")]
-    assert set(flags_of(other_boundary).values()) == {()}
-
-
 def test_a_large_change_from_the_previous_year_is_flagged() -> None:
-    found = [obs("scope3_cat6", 2020, 180000), obs("scope3_cat6", 2021, 37000)]
-    assert flags_of(found)[("scope3_cat6", 2021)] == ("large_change",)
-    assert flags_of(found)[("scope3_cat6", 2020)] == ()
+    found = [obs("scope3", 2020, 180000), obs("scope3", 2021, 37000)]
+    assert flags_of(found)[("scope3", 2021)] == ("large_change",)
+    assert flags_of(found)[("scope3", 2020)] == ()
     dropped_to_zero = [obs("scope2_market", 2024, 40555), obs("scope2_market", 2025, 0)]
     assert set(flags_of(dropped_to_zero).values()) == {()}  # 100 % renewable is plausible
 

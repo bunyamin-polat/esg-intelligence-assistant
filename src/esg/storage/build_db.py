@@ -154,6 +154,12 @@ def build(
     schema = load_schema()
     reports = load_reports()
     records = read_records(kpi_dir)
+    stale = [r for r in records if r["metric"] not in schema.metrics]
+    if stale:  # written before the schema dropped the metric (D102); the kpi stage redoes them
+        docs = sorted({r["doc_id"] for r in stale})
+        print(f"skipped {len(stale)} values of metrics the schema no longer has, from {docs}:"
+              " run the kpi stage again", file=sys.stderr)  # fmt: skip
+        records = [r for r in records if r["metric"] in schema.metrics]
     entities = read_records(entities_dir)
     summaries = read_summaries(summaries_dir)
     db_path.parent.mkdir(parents=True, exist_ok=True)

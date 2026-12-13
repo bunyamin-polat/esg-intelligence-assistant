@@ -1,6 +1,6 @@
 """The KPI schema in configs/kpi_schema.yaml: the metrics to extract and their units.
 
-`load_schema()` reads the file, expands the 15 Scope 3 categories into metrics and checks it:
+`load_schema()` reads the file and checks it:
 every metric names a known dimension, every dimension lists its own standard unit with factor
 1, and no row label belongs to two metrics, even after dropping case and punctuation (the
 rule-based mapper relies on that).
@@ -95,24 +95,9 @@ class Schema(BaseModel):
         return None if factor is None else value * factor
 
 
-def scope3_category(n: int, name: str) -> Metric:
-    return Metric(
-        key=f"scope3_cat{n}",
-        name=f"Scope 3 category {n}: {name}",
-        topic="climate",
-        definition=f"Scope 3 emissions in GHG Protocol category {n}, {name[0].lower()}{name[1:]}.",
-        labels=(f"Category {n}: {name}", name),
-        dimension="emissions",
-        gri="305-3",
-    )
-
-
 def load_schema(path: Path = paths.KPI_SCHEMA) -> Schema:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     metrics = {key: Metric(key=key, **spec) for key, spec in raw["metrics"].items()}
-    for n, name in raw.get("scope3_categories", {}).items():
-        metric = scope3_category(int(n), name)
-        metrics[metric.key] = metric
     return Schema(
         version=raw["version"],
         dimensions=raw["dimensions"],

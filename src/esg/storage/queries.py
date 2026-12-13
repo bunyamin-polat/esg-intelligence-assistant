@@ -17,7 +17,6 @@ FLAG_TEXT = {
     "unit_unknown": "No known unit, so the value cannot be compared",
     "out_of_range": "Outside the possible range",
     "total_mismatch": "Scope 1 + Scope 2 does not match the reported total",
-    "categories_exceed_total": "The Scope 3 categories add up to more than Scope 3",
     "large_change": "More than a threefold change from the year before",
     "conflicting_values": "Another table of the report gives a different value",
 }

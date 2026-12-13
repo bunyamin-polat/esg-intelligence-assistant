@@ -15,6 +15,8 @@ two tables counts once.
 - out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored;
   methods only see the tables on those pages anyway, so an LLM is not asked in vain
 - variant: values on a company-specific boundary (Alphabet's "Ambition-based"), not scored
+- gold facts of metrics the schema no longer has (Scope 3 categories, intensities, data-centre
+  metrics; D102) are not scored, so the gold files stay as they were checked
 - flagged_errors / flagged_correct: how many wrong and how many correct facts the plausibility
   checks (`esg.extraction.checks`) flag, to see whether the flags point at the errors
 
@@ -54,6 +56,21 @@ METHODS: dict[str, Method] = {
 }
 
 
+# Metrics the schema had until D102 kept it to ten core metrics. Gold files still hold them as
+# they were checked; they are not scored. Any other key a gold file names is an error.
+FORMER_METRICS = frozenset(
+    {
+        "ghg_intensity_revenue", "carbon_removal_contracted", "cfe_share", "pue",
+        "energy_intensity_revenue", "water_discharge", "wue", "recycled_content_share",
+        *(f"scope3_cat{n}" for n in range(1, 16)),
+    }
+)  # fmt: skip
+
+
+def is_former_metric(metric: str) -> bool:
+    return metric in FORMER_METRICS
+
+
 @dataclass(frozen=True)
 class Gold:
     doc_id: str
@@ -78,6 +95,8 @@ def load_gold(doc_id: str, schema: Schema, gold_dir: Path = GOLD_DIR) -> Gold:
     raw = yaml.safe_load((gold_dir / f"{doc_id}.yaml").read_text(encoding="utf-8"))
     facts, labels = {}, {}
     for obs in raw["observations"]:
+        if is_former_metric(obs["metric"]):
+            continue
         key = (obs["metric"], obs["fiscal_year"])
         facts[key] = schema.to_standard(obs["value"], obs["unit"], obs["metric"])
         labels[key] = (obs["page"], obs["label"])
