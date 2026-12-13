@@ -23,21 +23,22 @@ from esg import paths
 class Stage:
     name: str
     module: str
+    gate: bool = False  # checks the catalogue: a failure stops the run (configs/pipeline.yaml)
 
 
 def load_stages(path: Path = paths.PIPELINE) -> list[Stage]:
     with path.open(encoding="utf-8") as f:
         config = yaml.safe_load(f)
-    return [Stage(name=stage["name"], module=stage["module"]) for stage in config["stages"]]
-
-
-# Not run for an upload: its PDF comes with it, and adding it registered and checked it.
-NOT_PER_DOCUMENT = frozenset({"download", "register", "validate"})
+    return [
+        Stage(name=stage["name"], module=stage["module"], gate=bool(stage.get("gate")))
+        for stage in config["stages"]
+    ]
 
 
 def document_stages(path: Path = paths.PIPELINE) -> list[Stage]:
-    """The stages that build one report's artifacts, ending with the database."""
-    return [stage for stage in load_stages(path) if stage.name not in NOT_PER_DOCUMENT]
+    """The stages that build one report's artifacts, ending with the database. The gates do not
+    run for an upload: its PDF comes with it, and adding it registered and checked it."""
+    return [stage for stage in load_stages(path) if not stage.gate]
 
 
 def run_document(
@@ -64,12 +65,23 @@ def run_document(
 
 
 def main(path: Path = paths.PIPELINE) -> int:
+    """Run every stage. A failing download, register or validate stops the run: the catalogue
+    is not fit to build from. A later stage that fails for some reports (each stage goes on with
+    the others) does not: the next stages and the database are built from what succeeded, and
+    the run ends with 1 and the stages that failed."""
+    failed = []
     for stage in load_stages(path):
         print(f"--- {stage.name}", flush=True)
         result = subprocess.run([sys.executable, "-m", stage.module], cwd=paths.ROOT)
-        if result.returncode != 0:
-            print(f"stage {stage.name} failed (exit {result.returncode})", file=sys.stderr)
+        if result.returncode == 0:
+            continue
+        print(f"stage {stage.name} failed (exit {result.returncode})", file=sys.stderr)
+        if stage.gate:
             return result.returncode
+        failed.append(stage.name)
+    if failed:
+        print(f"finished; stages with failed reports: {', '.join(failed)}", file=sys.stderr)
+        return 1
     return 0
 
 
