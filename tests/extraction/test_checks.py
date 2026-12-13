@@ -68,3 +68,19 @@ def test_a_large_change_from_the_previous_year_is_flagged() -> None:
 def test_two_tables_disagreeing_on_a_fact_are_flagged() -> None:
     found = [obs("scope1", 2025, 12952, page=29), obs("scope1", 2025, 12950, page=8)]
     assert [o.flags for o in check(found, SCHEMA)] == [("conflicting_values",)] * 2
+
+
+def test_flags_given_while_the_table_was_read_are_kept() -> None:
+    from dataclasses import replace
+
+    read = replace(obs("scope2_market", 2025, 3.74), flags=("method_not_stated",))
+    assert check([read], SCHEMA)[0].flags == ("method_not_stated",)
+
+
+def test_a_scope_2_method_is_stated_by_the_row_or_a_group_above_it() -> None:
+    from esg.extraction.checks import method_not_stated
+
+    assert method_not_stated("scope2_market", ["Emissions from Purchased Electricity (Scope 2)"])
+    assert not method_not_stated("scope2_market", ["Total", "Scope 2 (market-based)"])
+    assert not method_not_stated("scope2_location", ["GHG Emissions: Scope 2 (location-based)"])
+    assert not method_not_stated("scope1", ["Scope 1"])  # one method only

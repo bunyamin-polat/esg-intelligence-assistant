@@ -9,11 +9,16 @@ can look at the source cell. Flags:
   than 1 % (also catches a footprint row read as that total)
 - large_change: more than 3 times, or less than a third of, the value one year earlier
 - conflicting_values: two tables of the report give different values for the same fact
+- method_not_stated: a Scope 2 value whose row, group rows and table title name no method
+  (market- or location-based); set while the table is read (`method_not_stated`), as only
+  then are the group rows known. Read as the method the model chose, usually market-based,
+  which is what most reports give when they give one Scope 2 figure (Amazon)
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import replace
 
 from esg.extraction.records import Observation
@@ -24,6 +29,20 @@ CHANGE = 3.0
 RANGES = {"percent": (0.0, 100.0)}
 
 Fact = tuple[str, int, str]  # metric, fiscal year, boundary
+# The word a table must write for a metric that one of two methods defines (GHG Protocol Scope 2
+# Guidance: market- and location-based).
+METHOD_WORD = {
+    "scope2_market": "market",
+    "scope2_location": "location",
+    "scope1_2_market": "market",
+}
+
+
+def method_not_stated(metric: str, texts: Iterable[str]) -> bool:
+    """Whether `metric` depends on a method that none of `texts` (the row label, its group rows,
+    the table title) names."""
+    word = METHOD_WORD.get(metric)
+    return word is not None and not any(word in text.casefold() for text in texts)
 
 
 def differ(a: float, b: float, tolerance: float = TOLERANCE) -> bool:
@@ -31,10 +50,12 @@ def differ(a: float, b: float, tolerance: float = TOLERANCE) -> bool:
 
 
 def check(observations: list[Observation], schema: Schema) -> list[Observation]:
-    """The observations of one report, each with the flags that apply to it."""
+    """The observations of one report, each with the flags that apply to it, besides those it
+    got while its table was read."""
     flags: dict[int, set[str]] = defaultdict(set)
     facts: dict[Fact, list[int]] = defaultdict(list)
     for i, obs in enumerate(observations):
+        flags[i].update(obs.flags)
         if obs.value_std is None:
             flags[i].add("unit_unknown")
             continue

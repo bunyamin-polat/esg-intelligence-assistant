@@ -229,6 +229,34 @@ def test_of_rows_mapped_to_one_metric_the_one_under_its_named_group_wins(monkeyp
     assert [(o.row, o.value) for o in found] == [(4, 12967000), (4, 15946000)]
 
 
+def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> None:
+    amazon_like = table(
+        [
+            ["", "2024", "2025"],
+            ["Emissions Category (MMT CO2e)"],
+            ["Emissions from Purchased Electricity (Scope 2)", "2.80", "3.74"],
+            ["Scope 2 (market-based)"],
+            ["Total", "2.81", "3.75"],
+        ]
+    )  # the method is in neither the row nor its group (Amazon p. 46), then in the group
+    answer = ROWS(
+        rows=[
+            {"row": 2, "label": "Emissions from Purchased Electricity (Scope 2)",
+             "metric": "scope2_market", "unit": "MMT CO2e", "boundary": "ghg_protocol"},
+            {"row": 4, "label": "Total", "metric": "scope2_location", "unit": "MMT CO2e",
+             "boundary": "company_specific"},  # another metric, so both rows are kept
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, answer)
+    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA)
+    flagged = {(o.row, o.flags) for o in found}
+    assert flagged == {(2, ("method_not_stated",)), (4, ("method_not_stated",))}
+    # a row under a group that names the method is not flagged
+    answer.rows[1].metric = "scope2_market"
+    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
+    assert {(o.row, o.flags) for o in found} == {(2, ("method_not_stated",)), (4, ())}
+
+
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
     merged = table(
         [

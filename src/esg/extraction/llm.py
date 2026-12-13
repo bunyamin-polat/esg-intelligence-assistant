@@ -39,6 +39,7 @@ from pydantic import BaseModel
 
 from esg import paths
 from esg.extraction import pdf_tables
+from esg.extraction.checks import method_not_stated
 from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
@@ -500,6 +501,8 @@ def apply_rows(
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
         unit_cell = unit_text(grid, row_lay, mapping.row)
         groups = group_rows_above(grid, row_lay, mapping.row)
+        stated = not method_not_stated(mapping.metric, [label, *groups])
+        unstated = () if stated else ("method_not_stated",)
         for col, year in row_lay.years.items():
             cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)
             parsed = parse_value(cell["text"]) if cell else None
@@ -527,6 +530,7 @@ def apply_rows(
                     qualifier=parsed.qualifier,
                     boundary=mapping.boundary,
                     combined_with=tuple(mapping.combined_with),
+                    flags=unstated,
                 )
             )
     return out
