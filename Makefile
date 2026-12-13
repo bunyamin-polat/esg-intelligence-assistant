@@ -43,12 +43,11 @@ eval-retrieval:  ## Score every chunking and retriever on the QA gold sets, logg
 eval-qa:  ## Answer the QA gold questions and score the answers (needs the index), logged to MLflow
 	uv run python -m esg.eval.answers
 
-eval:  ## Quality gate: retrieval and answers on the pilot; fails below configs/eval_thresholds.yaml (~3 min)
+eval:  ## Quality gate: retrieval and answers on the pilot, the graph across the five companies; fails below configs/eval_thresholds.yaml (~4 min)
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording question --origin hand --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --origin hand --check
 	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --origin hand --check
-# The check across reports (esg.eval.corpus, eval/qa_corpus/fy2025.yaml) asks about NVIDIA, Alphabet
-# and Amazon; Alphabet left the corpus, so it is back once the questions cover the new companies.
+	uv run python -m esg.eval.corpus --set esg5 --system graph --wording question --check
 
 # --- App --------------------------------------------------------------------
 api:  ## Start the web UI's backend (FastAPI) on http://localhost:8000 (docs at /api/docs)

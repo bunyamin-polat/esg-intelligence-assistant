@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     from esg.indexing.index import load_chunks, load_retriever
 
     parser = argparse.ArgumentParser(description="Score answers to questions across reports.")
-    parser.add_argument("--set", default="fy2025", help="a file in eval/qa_corpus/")
+    parser.add_argument("--set", default="esg5", help="a file in eval/qa_corpus/")
     parser.add_argument("--system", nargs="+", choices=SYSTEMS, default=list(SYSTEMS))
     parser.add_argument(
         "--wording", nargs="+", choices=["question", "paraphrase"], default=["question"]
