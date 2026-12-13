@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { pageUrl } from '../api'
+import { renderScale, stepZoom, ZOOMS } from '../lib/zoom'
 
 export interface PageRef {
   docId: string
@@ -8,27 +9,53 @@ export interface PageRef {
   title: string
 }
 
-/** A report page beside the content, the cited cell or text framed. */
+/** A report page over the content, the cited cell or text framed: zoom in and out, and go back to
+ * where it was opened with Back, Escape or a click beside it. */
 export function PageDrawer({ at, onClose }: { at: PageRef; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1)
+  const step = useCallback((by: number) => setZoom((z) => stepZoom(z, by)), [])
   useEffect(() => {
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [onClose])
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === '+' || e.key === '=') step(1)
+      else if (e.key === '-') step(-1)
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [onClose, step])
+  const scale = renderScale(zoom, window.devicePixelRatio || 1)
   return (
-    <aside className="drawer" aria-label={`Page ${at.page}`}>
-      <header>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span className="label">Page {at.page}</span>
-          <span style={{ fontWeight: 600 }}>{at.title}</span>
+    <div className="drawerlayer">
+      <div className="backdrop" aria-hidden="true" onClick={onClose} />
+      <aside className="drawer" aria-label={`Page ${at.page}`}>
+        <header>
+          <button type="button" className="btn back" onClick={onClose}>
+            ← Back
+          </button>
+          <div className="drawertitle">
+            <span className="label">Page {at.page}</span>
+            <span>{at.title}</span>
+          </div>
+          <div className="zoom" role="group" aria-label="Zoom">
+            <button type="button" aria-label="Zoom out" onClick={() => step(-1)} disabled={zoom === ZOOMS[0]}>
+              −
+            </button>
+            <button type="button" className="num" aria-label="Fit to width" onClick={() => setZoom(1)}>
+              {Math.round(zoom * 100)}%
+            </button>
+            <button type="button" aria-label="Zoom in" onClick={() => step(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]}>
+              +
+            </button>
+          </div>
+        </header>
+        <div className="body">
+          <img
+            src={pageUrl(at.docId, at.page, at.boxes, scale)}
+            alt={`${at.title}, page ${at.page}`}
+            style={{ width: `${zoom * 100}%` }}
+          />
         </div>
-        <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={onClose}>
-          Close
-        </button>
-      </header>
-      <div className="body">
-        <img src={pageUrl(at.docId, at.page, at.boxes)} alt={`${at.title}, page ${at.page}`} />
-      </div>
-    </aside>
+      </aside>
+    </div>
   )
 }

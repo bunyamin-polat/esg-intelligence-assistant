@@ -46,7 +46,7 @@ describe('AskBox', () => {
     expect(source).not.toHaveTextContent('Sustainability Report')
     await userEvent.click(source)
     expect(screen.getByRole('img', { name: /page 46/ })).toHaveAttribute(
-      'src', '/api/reports/amazon_fy2025_sr/pages/46?box=391.3%2C191.8%2C409.5%2C196.9')
+      'src', '/api/reports/amazon_fy2025_sr/pages/46?box=391.3%2C191.8%2C409.5%2C196.9&scale=2')
   })
 
   it('asks an example question and shows an error from the API', async () => {
@@ -55,5 +55,24 @@ describe('AskBox', () => {
     inRouter(<AskBox docIds={['nvidia_fy2025_sr']} names={NAMES} placeholder="Ask" examples={['What is Scope 1?']} />)
     await userEvent.click(screen.getByRole('button', { name: 'What is Scope 1?' }))
     expect(await screen.findByText('x is not indexed yet')).toBeInTheDocument()
+  })
+})
+
+describe('AskBox sources', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens a source over the answer and goes back to it, zooming in between', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ANSWER }))
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: /View source: Amazon · 2025, p. 46/ }))
+    const page = screen.getByRole('img', { name: /page 46/ })
+    expect(page).toHaveStyle({ width: '100%' })
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(page).toHaveStyle({ width: '125%' })
+    expect(page.getAttribute('src')).toContain('scale=2')
+    await userEvent.click(screen.getByRole('button', { name: '← Back' }))
+    expect(screen.queryByRole('img', { name: /page 46/ })).not.toBeInTheDocument()
+    expect(screen.getByText(ANSWER.answer)).toBeInTheDocument()
   })
 })

@@ -209,15 +209,30 @@ h1, h2, h3, p { margin: 0; }
 .topic ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .warn { color: var(--worse); font-size: 12px; }
 
-/* Page drawer */
+/* Page drawer: over the content, which stays as it was behind it */
+.drawerlayer { position: fixed; inset: 0; z-index: 10; }
+.backdrop { position: absolute; inset: 0; background: rgba(19, 32, 26, 0.32); cursor: pointer; }
 .drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--panel);
-  border-left: 1px solid var(--rule-strong); box-shadow: -8px 0 24px rgba(19, 32, 26, 0.08);
-  display: flex; flex-direction: column; z-index: 10;
+  position: absolute; top: 0; right: 0; bottom: 0; width: min(860px, 100vw); background: var(--panel);
+  border-left: 1px solid var(--rule-strong); box-shadow: -8px 0 24px rgba(19, 32, 26, 0.18);
+  display: flex; flex-direction: column;
 }
-.drawer header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
-.drawer .body { overflow: auto; padding: 16px; }
-.drawer img { width: 100%; height: auto; border: 1px solid var(--rule-strong); background: #fff; }
+.drawer header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--rule); background: var(--paper); }
+.drawer .back { height: 36px; font-weight: 600; border-color: var(--accent); color: var(--accent); }
+.drawer .back:hover { background: var(--accent-tint); }
+.drawertitle { display: flex; flex-direction: column; min-width: 0; font-weight: 600; }
+.drawertitle > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zoom { display: flex; margin-left: auto; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; flex: none; }
+.zoom button {
+  height: 34px; min-width: 36px; padding: 0 8px; border: 0; border-right: 1px solid var(--rule-strong);
+  background: var(--paper); cursor: pointer; font-size: 15px;
+}
+.zoom button:last-child { border-right: 0; }
+.zoom button.num { font-size: 12px; min-width: 56px; }
+.zoom button:hover:not(:disabled) { background: var(--accent-tint); }
+.zoom button:disabled { color: var(--rule-strong); cursor: default; }
+.drawer .body { overflow: auto; padding: 16px; flex: 1; }
+.drawer img { display: block; max-width: none; height: auto; border: 1px solid var(--rule-strong); background: #fff; }
 
 .loading, .error { padding: 32px; color: var(--muted); }
 .error { color: var(--worse); }

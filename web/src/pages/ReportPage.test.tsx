@@ -126,7 +126,7 @@ describe('ReportPage', () => {
     const image = screen.getByRole('img', { name: /page 29/ })
     expect(image).toHaveAttribute(
       'src',
-      '/api/reports/nvidia_fy2025_sr/pages/29?box=376.6%2C156.3%2C406.5%2C165.5',
+      '/api/reports/nvidia_fy2025_sr/pages/29?box=376.6%2C156.3%2C406.5%2C165.5&scale=2',
     )
   })
 

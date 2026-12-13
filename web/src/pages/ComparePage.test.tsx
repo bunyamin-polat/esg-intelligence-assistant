@@ -100,7 +100,7 @@ describe('ComparePage', () => {
     await userEvent.click(within(table).getByRole('button', { name: '15,370,000' }))
     expect(screen.getByRole('img', { name: /page 46/ })).toHaveAttribute(
       'src',
-      '/api/reports/amazon_fy2025_sr/pages/46?box=300%2C120%2C340%2C130',
+      '/api/reports/amazon_fy2025_sr/pages/46?box=300%2C120%2C340%2C130&scale=2',
     )
   })
 
