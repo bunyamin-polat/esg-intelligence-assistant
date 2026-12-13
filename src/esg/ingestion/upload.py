@@ -129,6 +129,32 @@ def year_in(text: str) -> int | None:
     return max(years) if years else None
 
 
+def covered_year(text: str, company: str | None, reports: list[Report], published: date) -> int:
+    """The year a report covers: of the years its cover names ("FY25" first, then the latest),
+    the first whose period ended before the report came out. A report cannot cover a year still
+    running, so a title year that is the publication year ("Google 2026 Environmental Report",
+    out in June 2026) or a goal year ("our goals for 2030") is not it. Without one, the last
+    period that ended before publication."""
+    named = sorted({int(y) for y in _YEAR.findall(text) if int(y) in YEARS}, reverse=True)
+    first = year_in(text)
+    for year in ([first] if first else []) + named:
+        if period_of(company, year, reports)[1] <= published:
+            return year
+    year = published.year
+    while period_of(company, year, reports)[1] > published:
+        year -= 1
+    return year
+
+
+def published_on(row: dict[str, Any]) -> date:
+    """When a PDF came out: its creation date, if it has one that is not in the future."""
+    try:
+        created = date.fromisoformat(str(row.get("pdf_created") or ""))
+    except ValueError:
+        return date.today()
+    return min(created, date.today())
+
+
 def period_of(company: str | None, year: int, reports: list[Report]) -> tuple[date, date]:
     """A known company's period for `year`, shifted from one of its catalogued reports; else
     the calendar year."""
@@ -152,7 +178,7 @@ def inspect(
     title = _pdf_title(path)
     text = f"{title} {row['cover_text']}"
     company = known_company(text, companies)
-    year = year_in(text) or date.today().year - 1
+    year = covered_year(text, company, reports, published_on(row))
     start, end = period_of(company, year, reports)
     words = str(row["cover_text"]).split()
     guess = Details(

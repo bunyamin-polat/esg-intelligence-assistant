@@ -1,5 +1,5 @@
 import csv
-from datetime import date
+from datetime import UTC, date
 from pathlib import Path
 
 import pytest
@@ -65,8 +65,8 @@ def test_guesses_an_unknown_company_as_a_calendar_year(make_pdf, tmp_path: Path)
     seen = inspect(pdf, tmp_path / "registry.csv", [NVIDIA_FY2025], COMPANIES)
     assert seen.company is None
     assert seen.guess.company_name == ""
-    assert seen.guess.fiscal_year == 2030  # the latest year named: the user corrects it
-    assert seen.guess.period_start == date(2030, 1, 1)
+    assert seen.guess.fiscal_year == 2024  # 2030, a goal year, has not ended yet
+    assert seen.guess.period_start == date(2024, 1, 1)
     assert seen.guess.report_title == "Acme AG Environmental Report 2024 and our goals"
     assert seen.guess.report_type == "environmental"
 
@@ -162,3 +162,25 @@ def test_uploads_nobody_confirmed_for_a_day_are_dropped(tmp_path: Path) -> None:
     os.utime(old, (day_ago, day_ago))
     drop_stale(tmp_path)
     assert not old.exists() and fresh.exists()
+
+
+def test_a_title_year_that_is_the_publication_year_is_the_year_after_the_one_covered(
+    tmp_path: Path,
+) -> None:
+    from datetime import datetime
+
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.set_creation_date(datetime(2026, 6, 24, tzinfo=UTC))  # out in June 2026
+    pdf.add_page()
+    pdf.set_font("helvetica", size=12)
+    pdf.text(20, 20, "Acme 2026 Environmental Report")
+    path = tmp_path / "in.pdf"
+    pdf.output(str(path))
+    seen = inspect(path, tmp_path / "registry.csv", [NVIDIA_FY2025], COMPANIES)
+    assert seen.guess.fiscal_year == 2025  # 2026 was still running when it came out
+    assert (seen.guess.period_start, seen.guess.period_end) == (
+        date(2025, 1, 1),
+        date(2025, 12, 31),
+    )
