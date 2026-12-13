@@ -5,6 +5,7 @@ import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { changeBetween, direction, number, shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
+import { styleOf } from '../lib/palette'
 import { useApi } from '../lib/useApi'
 
 const MAIN_METRICS: [string, string][] = [
@@ -12,16 +13,6 @@ const MAIN_METRICS: [string, string][] = [
   ['scope2_market', 'Scope 2 market-based'],
   ['scope3', 'Scope 3'],
 ]
-
-// A colour per company that stays the same on every chart; lines also differ in dash.
-const STYLE: Record<string, { color: string; dash: string }> = {
-  nvidia: { color: '#1b6b4a', dash: '' },
-  amazon: { color: '#2b4c6f', dash: '8 5' },
-  amd: { color: '#b42318', dash: '' },
-  micron: { color: '#6b4fa0', dash: '2 4' },
-  equinix: { color: '#b7791f', dash: '12 4 2 4' },
-  alphabet: { color: '#4a5568', dash: '' },
-}
 
 type View = 'log' | 'index'
 
@@ -85,6 +76,7 @@ function CompareView({
   docs: string[]
   set: (key: string, value: string) => void
 }) {
+  const companies = processed.map((r) => r.company)
   const data = useApi(() => api.compare(metric, docs), `${metric}|${docs.join(',')}`)
   const listed = useApi(() => api.metrics(docs), `metrics|${docs.join(',')}`)
   const metrics: Metric[] = listed.state === 'ready' ? listed.data.filter((m) => m.role === 'kpi') : []
@@ -136,7 +128,7 @@ function CompareView({
               .filter((r) => docs.includes(r.doc_id))
               .map((r) => (
                 <li key={r.doc_id}>
-                  <span className="swatch" style={{ background: STYLE[r.company]?.color ?? 'var(--line)' }} />
+                  <span className="swatch" style={{ background: styleOf(r.company, companies).color }} />
                   {shortName(r)} · {yearLabel(r.fiscal_year)}
                 </li>
               ))}
@@ -151,7 +143,9 @@ function CompareView({
       </div>
       {data.state === 'loading' && <p className="loading">Loading…</p>}
       {data.state === 'error' && <p className="error">{data.message}</p>}
-      {data.state === 'ready' && <Results data={data.data} view={view} set={set} open={open} />}
+      {data.state === 'ready' && (
+        <Results data={data.data} companies={companies} view={view} set={set} open={open} />
+      )}
       {page && <PageDrawer at={page} onClose={() => setPage(null)} />}
     </main>
   )
@@ -159,11 +153,13 @@ function CompareView({
 
 function Results({
   data,
+  companies,
   view,
   set,
   open,
 }: {
   data: Comparison
+  companies: string[]
   view: View
   set: (key: string, value: string) => void
   open: (s: Series, year: number) => void
@@ -176,7 +172,7 @@ function Results({
   const chart: ChartSeries[] = withValues.map((s) => {
     const points = s.values.map((v) => ({ year: v.year, value: v.value_std ?? 0 }))
     const last = s.values[s.values.length - 1]
-    const style = { ...STYLE[s.company], ...(older(s, withValues) ? { dash: '2 4' } : {}) }
+    const style = { ...styleOf(s.company, companies), ...(older(s, withValues) ? { dash: '2 4' } : {}) }
     const name = seriesName(s, withValues)
     if (view === 'index') {
       const base = points.find((p) => p.year === baseYear)?.value ?? 0

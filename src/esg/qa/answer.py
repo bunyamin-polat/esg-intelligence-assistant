@@ -104,14 +104,12 @@ def passages(
 
 def report_name(doc_id: str) -> str:
     """A report's company and title, such as "Amazon, 2025 Sustainability Report"."""
-    from esg.ingestion.manifest import load_reports
-    from esg.ner.extractors import company_name
+    from esg.ingestion.manifest import display_name, load_reports
 
     report = next((r for r in load_reports() if r.doc_id == doc_id), None)
     if report is None:
         return doc_id
-    company = "Alphabet" if report.company == "alphabet" else company_name(doc_id)
-    return f"{company}, {report.report_title}"
+    return f"{display_name(report.company)}, {report.report_title}"
 
 
 def report_period(doc_id: str) -> str:

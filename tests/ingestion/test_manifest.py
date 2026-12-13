@@ -108,3 +108,11 @@ def test_uploaded_companies_never_replace_the_configured_ones(tmp_path: Path) ->
         "nvidia": {"name": "NVIDIA"},
         "acme": {"name": "Acme AG"},
     }
+
+
+def test_a_company_is_named_by_the_catalogue_or_by_its_key() -> None:
+    from esg.ingestion.manifest import display_name
+
+    assert display_name("nvidia") == "NVIDIA"
+    assert display_name("alphabet") == "Alphabet"  # "Alphabet (Google)": the alias is dropped
+    assert display_name("acme") == "Acme"  # a company no catalogue or upload names
