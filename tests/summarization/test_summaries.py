@@ -180,3 +180,8 @@ def test_batches_and_topics_written_in_parallel_give_the_same_summary(monkeypatc
     sequential, parallel = run("1"), run("4")
     assert sequential == parallel
     assert parallel[0]["topics"] and parallel[1]["calls"] == sequential[1]["calls"] > 1
+
+
+def test_a_source_that_groups_thousands_with_spaces_writes_the_number() -> None:
+    source = "Energy consumption (gigajoules) 82 779 476 80 131 120 76 824 313"
+    assert stage.unverified("Energy use was 76,824,313 GJ in 2023.", source) == ["2023"]
