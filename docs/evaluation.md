@@ -695,3 +695,31 @@ The test that matters is the pilot's QA gold set, which the step was not tuned o
 v3 refused four report questions as off topic, among them "Which companies produce NVIDIA's semiconductor wafers?" and "Who manufactures the chips for NVIDIA?": it read "off topic" as "not about sustainability". v4 counts as off topic only a question no company report could answer (a task such as writing code, or the world outside the companies), and code adds a guard: a question that names a company in scope, or one of its aliases, is never off topic. A wrong refusal costs more than looking up a question the reports cannot answer. On the gold set v4 changes no answer as written; in a user's words one answer scored 0.80 instead of 1.00, within the answer model's run-to-run variation.
 
 **Chosen:** `qa_understand_v4.md`. On the gold set, already at its ceiling, the step brings nothing and costs nothing; it is for what the gold set does not ask: follow-ups, short and everyday questions, long ones, and questions outside the reports. Still wrong: "how much of it was diverted from landfill" was read as the diversion rate (a share, where the jury read an amount), and "Who uses more green power" as the renewable electricity share.
+
+
+## Held-out KPI generalization (E24)
+
+Amazon's carbon table (`eval/kpi/amazon_fy2025_sr.yaml`, page 46) was held out during E1–E4, but it was inspected during E12 and E21 and only covers emissions (Scope 1, Scope 2 market-based, Scope 3). To measure the pinned KPI mapper (`Qwen3.8 27B`, DeepInfra/Wafer fp8, thinking off) on untouched reports across all ten core KPIs, `esg.eval.kpi_jury` built two new `split: test` reference sets from the five-company corpus: `amd_fy2025_crr` (page 100, two environmental tables) and `micron_fy2025_sr` (pages 92–95, energy, GHG, water, and waste tables).
+
+To avoid circularity with the extractor under test, three model families distinct from Qwen (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) read the raw Markdown tables and page notes directly (`prompts/kpi_jury_v1.md`) without sharing layout parsing, unit resolution, or mapper prompts with `llm_mapper`. Deterministic code checked every proposed observation against the schema units and against numbers printed verbatim in the page's table cells, then kept only observations with at least 2-of-3 agreement on `(metric, fiscal_year, value_std)`:
+
+- [`eval/kpi/amd_fy2025_crr.yaml`](../eval/kpi/amd_fy2025_crr.yaml): **28 of 28** observations unanimous (3/3), 0 dropped, 0 rejected ($0.073; [`amd_fy2025_crr.jury.md`](../eval/kpi/amd_fy2025_crr.jury.md)).
+- [`eval/kpi/micron_fy2025_sr.yaml`](../eval/kpi/micron_fy2025_sr.yaml): **32 of 32** kept observations unanimous (3/3), 4 dropped (1/3), 0 rejected ($0.144; [`micron_fy2025_sr.jury.md`](../eval/kpi/micron_fy2025_sr.jury.md)). The 4 dropped rows were Micron's 2022–2025 `Waste reuse/recycle/recovery rate` (93–96%), which only Gemini mapped to `waste_diversion_rate`; GPT and Claude read page 95 footnotes 2 and 4 ("Waste diverted excludes energy recovery" vs. "reuse/recycle/recovery percentage includes energy recovery") and excluded it.
+
+Scored once, blind, with no changes to the prompt or schema (`uv run python -m esg.eval.kpi --method llm_mapper --split test`; all 7 calls served by DeepInfra, $0.005 total):
+
+| Report (`split: test`) | Origin | Facts | Rules F1 | `llm_mapper` P | `llm_mapper` R | `llm_mapper` F1 | Wrong value / Ungrounded | Wall time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `amazon_fy2025_sr` (p. 46) | hand | 21 | 0.000 | 1.000 | 1.000 | **1.000** | 0 / 0 | 5.1 s |
+| `amd_fy2025_crr` (p. 100) | 3-model jury (3/3) | 28 | 0.526 | 1.000 | 1.000 | **1.000** | 0 / 0 | 7.8 s |
+| `micron_fy2025_sr` (p. 92–95) | 3-model jury (3/3) | 32 | 0.545 | 0.875 | 0.875 | **0.875** | 0 / 0 | 3.7 s |
+| **Untouched jury set (AMD + Micron)** | **jury** | **60** | **0.537** | **0.933** | **0.933** | **0.933** | **0 / 0** | **11.5 s** |
+| **All `split: test` pooled** | **hand + jury** | **81** | **0.427** | **0.951** | **0.951** | **0.951** | **0 / 0** | **16.6 s** |
+
+Across all 81 test facts, the pinned hybrid mapper produced **zero wrong values, zero unit errors, and zero ungrounded numbers** (77/81 exact). Both differences on Micron trace to two table rows, highlighting concrete architectural boundaries rather than extraction noise:
+
+- **Footnote-gated definitions (`extra`, 4 facts):** `llm_mapper` reads the table grid without page footnotes, so like Gemini it mapped Micron's `Waste reuse/recycle/recovery rate4` (93–96%) to `waste_diversion_rate` without seeing footnote 4's inclusion of energy recovery.
+- **Unlabeled check totals (`missing`, 4 facts):** Micron's page 93 total row reads `"Total GHG"` rather than `"Scope 1 and 2"`; `llm_mapper` skipped it for the `scope1_2_market` check metric (not one of the ten user-facing KPIs). Across the ten user-facing KPIs alone, recall on all three test reports is 100%.
+
+Per the held-out protocol, the mapper is not tuned on these test sets; the result closes Phase 8 KPI generalization.
+
