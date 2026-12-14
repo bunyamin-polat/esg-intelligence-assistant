@@ -1,0 +1,110 @@
+# Independent 3-model jury NER silver set for equinix_fy2025_sr (pages [4, 17, 28]).
+# Built by `python -m esg.eval.ner_jury silver`; see esg3_silver.jury.md.
+doc_id: equinix_fy2025_sr
+status: verified
+verified_by: 'Independent 3-model jury (2/3 exact grounded spans: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  on 2026-12-14.'
+pages:
+- 4
+- 17
+- 28
+entities:
+  '#/texts/49':
+  - - Equinix Foundation
+    - organization
+  '#/texts/510':
+  - - IBX
+    - product
+  '#/texts/512':
+  - - IBX
+    - product
+  - - Australia
+    - location
+  '#/texts/518':
+  - - India
+    - location
+  - - Brazil
+    - location
+  - - Japan
+    - location
+  - - Singapore
+    - location
+  '#/texts/525':
+  - - vertical solar farm
+    - technology
+  - - SG6
+    - location
+  - - Singapore
+    - location
+  '#/texts/527':
+  - - fuel cells
+    - technology
+  '#/texts/528':
+  - - fuel cells
+    - technology
+  - - hydrogen
+    - material
+  '#/texts/529':
+  - - SV11
+    - location
+  - - California
+    - location
+  - - U.S
+    - location
+  '#/texts/530':
+  - - fuel cells
+    - technology
+  '#/texts/532':
+  - - fuel cells
+    - technology
+  '#/texts/534':
+  - - fuel cells
+    - technology
+  '#/texts/55':
+  - - International Business Exchange
+    - product
+  - - IBX
+    - product
+  '#/texts/56':
+  - - EcoVadis
+    - organization
+  '#/texts/62':
+  - - Adaire Fox-Martin
+    - person
+  '#/texts/63':
+  - - Chief Executive Officer and President
+    - role
+  '#/texts/964':
+  - - HE6/HE7
+    - location
+  '#/texts/965':
+  - - Helsinki
+    - location
+  - - Finland
+    - location
+  '#/texts/973':
+  - - North America
+    - location
+  - - International District Energy Association
+    - organization
+  - - European Union Data Centre Alliance
+    - organization
+  - - EUDCA
+    - organization
+  '#/texts/975':
+  - - ISO 14001
+    - standard
+  '#/texts/977':
+  - - ISO 14001
+    - standard
+  '#/texts/982':
+  - - ISO 14001
+    - standard
+  - - ISO 9001
+    - standard
+  - - NIST
+    - organization
+  - - e-Stewards
+    - standard
+  - - R2
+    - standard

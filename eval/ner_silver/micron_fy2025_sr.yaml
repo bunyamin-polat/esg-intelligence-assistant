@@ -1,0 +1,238 @@
+# Independent 3-model jury NER silver set for micron_fy2025_sr (pages [9, 50, 56]).
+# Built by `python -m esg.eval.ner_jury silver`; see esg3_silver.jury.md.
+doc_id: micron_fy2025_sr
+status: verified
+verified_by: 'Independent 3-model jury (2/3 exact grounded spans: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  on 2026-12-14.'
+pages:
+- 9
+- 50
+- 56
+entities:
+  '#/texts/1026':
+  - - tin
+    - material
+  - - tungsten
+    - material
+  - - tantalum
+    - material
+  - - gold
+    - material
+  - - 3TG
+    - material
+  - - cobalt
+    - material
+  - - Democratic Republic of the Congo
+    - location
+  '#/texts/1027':
+  - - rare earth elements
+    - material
+  - - 3TG
+    - material
+  '#/texts/1028':
+  - - RBA
+    - organization
+  - - Responsible Minerals Initiative
+    - organization
+  - - RMI
+    - organization
+  - - 3TG
+    - material
+  - - cobalt
+    - material
+  '#/texts/1029':
+  - - RMI
+    - organization
+  - - Smelter Engagement Team
+    - organization
+  - - lithium
+    - material
+  - - nickel
+    - material
+  - - copper
+    - material
+  - - aluminum
+    - material
+  - - gallium
+    - material
+  '#/texts/1030':
+  - - RMI
+    - organization
+  - - Responsible Minerals Assurance Process
+    - standard
+  - - RMAP
+    - standard
+  - - Responsible Jewellery Council
+    - organization
+  - - London Bullion Market Association
+    - organization
+  - - LBMA
+    - organization
+  - - Organisation for Economic Co-operation and Development
+    - organization
+  - - Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk
+      Areas
+    - standard
+  - - Dodd-Frank Wall Street Reform and Consumer Protection Act
+    - standard
+  '#/texts/1033':
+  - - CMRT
+    - standard
+  - - EMRT
+    - standard
+  '#/texts/1038':
+  - - RMI
+    - organization
+  - - RMAP
+    - standard
+  '#/texts/1147':
+  - - Deloitte
+    - organization
+  '#/texts/1148':
+  - - Asia
+    - location
+  - - Europe
+    - location
+  - - Middle East
+    - location
+  - - Africa
+    - location
+  - - North America
+    - location
+  '#/texts/1150':
+  - - U.S
+    - location
+  - - New York
+    - location
+  - - Idaho
+    - location
+  - - American Federation of Teachers
+    - organization
+  - - United Federation of Teachers
+    - organization
+  '#/texts/1151':
+  - - New York
+    - location
+  - - Onondaga Community College
+    - organization
+  - - Idaho
+    - location
+  - - College of Western Idaho
+    - organization
+  - - Boise
+    - location
+  '#/texts/1152':
+  - - India
+    - location
+  - - Indian Institute of Technology, Hyderabad
+    - organization
+  - - Universiti Sains Malaysia
+    - organization
+  - - University of Wollongong Malaysia
+    - organization
+  - - Taiwan
+    - location
+  '#/texts/1153':
+  - - Semiconductor Equipment and Materials International
+    - organization
+  - - SEMI
+    - organization
+  '#/texts/1154':
+  - - University Partnership for Workforce Advancement and Research and Development in Semiconductors
+    - organization
+  - - UPWARDS
+    - organization
+  - - U.S
+    - location
+  - - Japan
+    - location
+  - - Minority Serving Institution Semiconductor Network
+    - organization
+  - - mainland China
+    - location
+  - - Malaysia
+    - location
+  - - Singapore
+    - location
+  '#/texts/1155':
+  - - Transformative Approaches to Educating the Semiconductor Workforce
+    - organization
+  - - TA-ESW
+    - organization
+  - - National Science Foundation
+    - organization
+  '#/texts/1157':
+  - - April Arnzen
+    - person
+  '#/texts/1158':
+  - - Executive Vice President and Chief People Officer
+    - role
+  - - Improving Undergraduate STEM Education
+    - organization
+  - - IUSE
+    - organization
+  - - Experiential Learning for Emerging and Novel Technologies
+    - organization
+  - - ExLENT
+    - organization
+  - - National Science Foundation
+    - organization
+  '#/texts/181':
+  - - JUST Capital
+    - organization
+  '#/texts/182':
+  - - U.S
+    - location
+  '#/texts/184':
+  - - International Organization for Standardization
+    - organization
+  - - ISO
+    - organization
+  - - Society of Automotive Engineers
+    - organization
+  - - SAE
+    - organization
+  - - 21434:2021
+    - standard
+  '#/texts/185':
+  - - DDR5
+    - product
+  '#/texts/186':
+  - - LPDDR5X
+    - product
+  '#/texts/188':
+  - - U.S
+    - location
+  - - Texas
+    - location
+  - - Boise
+    - location
+  '#/texts/189':
+  - - Singapore
+    - location
+  '#/texts/190':
+  - - Taiwan
+    - location
+  - - Singapore
+    - location
+  '#/texts/191':
+  - - Idaho
+    - location
+  - - India
+    - location
+  '#/texts/194':
+  - - Responsible Business Alliance
+    - organization
+  - - RBA
+    - organization
+  '#/texts/197':
+  - - SEMI Foundation
+    - organization
+  - - Boise
+    - location
+  '#/texts/200':
+  - - Micron Foundation
+    - organization
+  '#/texts/202':
+  - - Micron Foundation
+    - organization

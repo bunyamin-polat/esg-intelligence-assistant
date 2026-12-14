@@ -160,6 +160,8 @@ class LLMExtractor:
         normalize: bool = True,
         model: str | None = None,
         context: bool | None = None,
+        providers: Sequence[str] | None = None,
+        reasoning_effort: str | None = None,
     ) -> None:
         settings = config()["models"]["llm"]
         self.prompt_file = prompt or settings["prompt"]
@@ -177,18 +179,33 @@ class LLMExtractor:
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
         from esg.extraction.llm import with_call_settings  # imported here: LLM runs only
 
-        self.run_config = with_call_settings(
-            {
-                "model": model or settings["name"],  # `openrouter:<id>` runs through the API (E12)
-                "temperature": 0,
-                "seed": 42,
-                "reasoning": False,
-                "num_ctx": settings["num_ctx"],
-                "num_predict": settings["num_predict"],
-                "quantizations": settings.get("quantizations"),  # API models: which precisions
-            },
-            "entities",
+        actual_model = model or settings["name"]
+        same_model = actual_model == settings["name"]
+        cfg: dict[str, Any] = {
+            "model": actual_model,  # `openrouter:<id>` runs through the API (E12)
+            "temperature": 0,
+            "seed": 42,
+            "reasoning": False,
+            "num_ctx": settings["num_ctx"],
+            "num_predict": settings["num_predict"],
+        }
+        if same_model and settings.get("quantizations"):
+            cfg["quantizations"] = settings["quantizations"]
+        pinned = (
+            list(providers)
+            if providers is not None
+            else (settings.get("providers") if same_model else None)
         )
+        if pinned:
+            cfg["providers"] = pinned
+        effort = (
+            reasoning_effort
+            if reasoning_effort is not None
+            else (settings.get("reasoning_effort") if same_model else None)
+        )
+        if effort is not None:
+            cfg["reasoning_effort"] = effort
+        self.run_config = with_call_settings(cfg, "entities")
 
     def build_prompt(self, doc_id: str, text: str) -> str:
         labels = "\n".join(f"- {name}: {desc}" for name, desc in config()["labels"].items())
