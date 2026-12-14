@@ -1,0 +1,199 @@
+# Independent 3-model jury NER silver set for amd_fy2025_crr (pages [31, 73, 79]).
+# Built by `python -m esg.eval.ner_jury silver`; see esg3_silver.jury.md.
+doc_id: amd_fy2025_crr
+status: verified
+verified_by: 'Independent 3-model jury (2/3 exact grounded spans: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  on 2026-12-14.'
+pages:
+- 31
+- 73
+- 79
+entities:
+  '#/texts/1249':
+  - - OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and
+      High-Risk Areas
+    - standard
+  - - OECD Guidance
+    - standard
+  '#/texts/1251':
+  - - Responsible Minerals Initiative
+    - organization
+  - - RMI
+    - organization
+  '#/texts/1252':
+  - - RMI
+    - organization
+  - - RMAP
+    - standard
+  '#/texts/1253':
+  - - RMI
+    - organization
+  '#/texts/1255':
+  - - RMI
+    - organization
+  - - Minerals Reporting Templates
+    - standard
+  - - MRTs
+    - standard
+  - - Conflict Minerals Reporting Template
+    - standard
+  - - CMRT
+    - standard
+  - - Extended Minerals Reporting Template
+    - standard
+  - - EMRT
+    - standard
+  - - Additional Minerals Reporting Template
+    - standard
+  - - AMRT
+    - standard
+  '#/texts/1256':
+  - - RMI
+    - organization
+  - - AMRT
+    - standard
+  - - EMRT
+    - standard
+  - - tin
+    - material
+  - - tungsten
+    - material
+  - - tantalum
+    - material
+  - - gold
+    - material
+  - - 3TG
+    - material
+  - - RMAP
+    - standard
+  '#/texts/1259':
+  - - RMAP
+    - standard
+  - - Responsible Minerals Assurance Process
+    - standard
+  '#/texts/1260':
+  - - RMAP
+    - standard
+  - - 3TG
+    - material
+  - - RMI
+    - organization
+  '#/texts/1265':
+  - - Asia
+    - location
+  - - Europe
+    - location
+  - - North America
+    - location
+  '#/texts/1333':
+  - - North America
+    - location
+  - - Europe
+    - location
+  - - Asia
+    - location
+  - - Armenia
+    - location
+  - - Bellevue
+    - location
+  - - Iasi
+    - location
+  - - Markham
+    - location
+  - - Shanghai
+    - location
+  - - Suzhou
+    - location
+  - - United Kingdom
+    - location
+  '#/texts/1334':
+  - - Markham
+    - location
+  - - 10,000 Trees for the Rouge
+    - organization
+  '#/texts/1335':
+  - - Austin
+    - location
+  - - Fishkill
+    - location
+  - - Ottawa
+    - location
+  - - Rochester
+    - location
+  - - Singapore
+    - location
+  - - Shanghai
+    - location
+  - - Jurong Lake
+    - location
+  '#/texts/1336':
+  - - Fang-Jie Foo
+    - person
+  - - manager, Device Analysis Lab
+    - role
+  '#/texts/1337':
+  - - India
+    - location
+  - - United Way of Bengaluru
+    - organization
+  '#/texts/1338':
+  - - Neighborhood Forest
+    - organization
+  - - Give One, Get One
+    - organization
+  - - North America
+    - location
+  '#/texts/487':
+  - - Framework
+    - organization
+  '#/texts/488':
+  - - Framework
+    - organization
+  '#/texts/489':
+  - - Framework
+    - organization
+  - - Framework Laptop 13
+    - product
+  - - Framework Laptop 16
+    - product
+  - - AMD Ryzen™ AI 300 Series
+    - product
+  - - Laptop 16
+    - product
+  - - AMD Ryzen™ AI 7 350
+    - product
+  - - AMD Ryzen™ AI 9 HX 370
+    - product
+  '#/texts/490':
+  - - Framework
+    - organization
+  - - AMD Ryzen™ AI MAX Series
+    - product
+  - - Framework Desktop
+    - product
+  - - AMD Ryzen™ AI MAX
+    - product
+  '#/texts/491':
+  - - Framework Desktop
+    - product
+  - - plastic
+    - material
+  - - aluminum
+    - material
+  - - ENERGY STAR 9.0
+    - standard
+  '#/texts/492':
+  - - Nirav Patel
+    - person
+  - - founder and CEO
+    - role
+  - - Framework
+    - organization
+  - - Ryzen AI
+    - product
+  '#/texts/493':
+  - - Framework
+    - organization
+  '#/texts/494':
+  - - Framework
+    - organization

@@ -1,0 +1,5248 @@
+{
+ "amd_fy2025_crr": {
+  "gpt-6.2-sol": [
+   {
+    "element_id": "#/texts/487",
+    "start": 155,
+    "end": 164,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 0,
+    "end": 9,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 238,
+    "end": 247,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 9,
+    "end": 18,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 74,
+    "end": 93,
+    "text": "Framework Laptop 13",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 98,
+    "end": 117,
+    "text": "Framework Laptop 16",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 131,
+    "end": 155,
+    "text": "AMD Ryzen™ AI 300 Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 172,
+    "end": 181,
+    "text": "Laptop 16",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 196,
+    "end": 215,
+    "text": "AMD Ryzen™ AI 7 350",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 228,
+    "end": 250,
+    "text": "AMD Ryzen™ AI 9 HX 370",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 4,
+    "end": 13,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 43,
+    "end": 67,
+    "text": "AMD Ryzen™ AI MAX Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 158,
+    "end": 175,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 226,
+    "end": 233,
+    "text": "Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 330,
+    "end": 347,
+    "text": "AMD Ryzen™ AI MAX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 85,
+    "end": 102,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 120,
+    "end": 150,
+    "text": "post-consumer recycled plastic",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 167,
+    "end": 198,
+    "text": "post-consumer recycled aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 205,
+    "end": 220,
+    "text": "ENERGY STAR 9.0",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 153,
+    "end": 164,
+    "text": "Nirav Patel",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 166,
+    "end": 181,
+    "text": "founder and CEO",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 183,
+    "end": 192,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 210,
+    "end": 218,
+    "text": "Ryzen AI",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/493",
+    "start": 13,
+    "end": 22,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/494",
+    "start": 17,
+    "end": 26,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 233,
+    "end": 345,
+    "text": "OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 347,
+    "end": 360,
+    "text": "OECD Guidance",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 23,
+    "end": 54,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 56,
+    "end": 59,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 109,
+    "end": 112,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 248,
+    "end": 251,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 321,
+    "end": 325,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 23,
+    "end": 26,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 155,
+    "end": 158,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 218,
+    "end": 221,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 224,
+    "end": 252,
+    "text": "Minerals Reporting Templates",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 254,
+    "end": 258,
+    "text": "MRTs",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 275,
+    "end": 311,
+    "text": "Conflict Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 313,
+    "end": 317,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 320,
+    "end": 356,
+    "text": "Extended Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 358,
+    "end": 362,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 368,
+    "end": 406,
+    "text": "Additional Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 408,
+    "end": 412,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 27,
+    "end": 30,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 68,
+    "end": 72,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 77,
+    "end": 81,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 128,
+    "end": 131,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 133,
+    "end": 141,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 143,
+    "end": 151,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 156,
+    "end": 160,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 162,
+    "end": 165,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 273,
+    "end": 276,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 308,
+    "end": 312,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 23,
+    "end": 26,
+    "text": "MRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 47,
+    "end": 51,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 182,
+    "end": 220,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 222,
+    "end": 226,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 249,
+    "end": 253,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 28,
+    "end": 32,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 54,
+    "end": 57,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 606,
+    "end": 610,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 703,
+    "end": 706,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 85,
+    "end": 89,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 91,
+    "end": 97,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 102,
+    "end": 115,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 58,
+    "end": 71,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 73,
+    "end": 79,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 84,
+    "end": 88,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 174,
+    "end": 181,
+    "text": "Armenia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 183,
+    "end": 191,
+    "text": "Bellevue",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 193,
+    "end": 197,
+    "text": "Iasi",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 199,
+    "end": 206,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 208,
+    "end": 216,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 221,
+    "end": 227,
+    "text": "Suzhou",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 329,
+    "end": 343,
+    "text": "United Kingdom",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 3,
+    "end": 10,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 68,
+    "end": 94,
+    "text": "10,000 Trees for the Rouge",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 7,
+    "end": 13,
+    "text": "Austin",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 15,
+    "end": 23,
+    "text": "Fishkill",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 25,
+    "end": 31,
+    "text": "Ottawa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 33,
+    "end": 42,
+    "text": "Rochester",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 44,
+    "end": 53,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 58,
+    "end": 66,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 174,
+    "end": 183,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 250,
+    "end": 261,
+    "text": "Jurong Lake",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 274,
+    "end": 281,
+    "text": "plastic",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 37,
+    "end": 45,
+    "text": "plastics",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 134,
+    "end": 146,
+    "text": "Fang-Jie Foo",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 35,
+    "end": 58,
+    "text": "United Way of Bengaluru",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 75,
+    "end": 94,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 98,
+    "end": 115,
+    "text": "Give One, Get One",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 126,
+    "end": 145,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 231,
+    "end": 244,
+    "text": "North America",
+    "label": "location"
+   }
+  ],
+  "gemini-4-hydrogen": [
+   {
+    "element_id": "#/texts/487",
+    "start": 155,
+    "end": 164,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 0,
+    "end": 9,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 238,
+    "end": 247,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 9,
+    "end": 18,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 74,
+    "end": 93,
+    "text": "Framework Laptop 13",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 98,
+    "end": 117,
+    "text": "Framework Laptop 16",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 131,
+    "end": 155,
+    "text": "AMD Ryzen™ AI 300 Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 196,
+    "end": 215,
+    "text": "AMD Ryzen™ AI 7 350",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 228,
+    "end": 250,
+    "text": "AMD Ryzen™ AI 9 HX 370",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 4,
+    "end": 13,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 43,
+    "end": 67,
+    "text": "AMD Ryzen™ AI MAX Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 158,
+    "end": 175,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 330,
+    "end": 347,
+    "text": "AMD Ryzen™ AI MAX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 85,
+    "end": 102,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 143,
+    "end": 150,
+    "text": "plastic",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 190,
+    "end": 198,
+    "text": "aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 205,
+    "end": 220,
+    "text": "ENERGY STAR 9.0",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 153,
+    "end": 164,
+    "text": "Nirav Patel",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 166,
+    "end": 181,
+    "text": "founder and CEO",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 183,
+    "end": 192,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 210,
+    "end": 218,
+    "text": "Ryzen AI",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/493",
+    "start": 13,
+    "end": 22,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/494",
+    "start": 17,
+    "end": 26,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 233,
+    "end": 345,
+    "text": "OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 347,
+    "end": 360,
+    "text": "OECD Guidance",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 23,
+    "end": 54,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 56,
+    "end": 59,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 109,
+    "end": 112,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 248,
+    "end": 251,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 321,
+    "end": 325,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 23,
+    "end": 26,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 155,
+    "end": 158,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 218,
+    "end": 221,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 224,
+    "end": 252,
+    "text": "Minerals Reporting Templates",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 254,
+    "end": 258,
+    "text": "MRTs",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 275,
+    "end": 311,
+    "text": "Conflict Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 313,
+    "end": 317,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 320,
+    "end": 356,
+    "text": "Extended Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 358,
+    "end": 362,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 368,
+    "end": 406,
+    "text": "Additional Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 408,
+    "end": 412,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 27,
+    "end": 30,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 68,
+    "end": 72,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 77,
+    "end": 81,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 128,
+    "end": 131,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 133,
+    "end": 141,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 143,
+    "end": 151,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 156,
+    "end": 160,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 162,
+    "end": 165,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 273,
+    "end": 276,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 308,
+    "end": 312,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 47,
+    "end": 51,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 182,
+    "end": 220,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 222,
+    "end": 226,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 249,
+    "end": 253,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 28,
+    "end": 32,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 54,
+    "end": 57,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 606,
+    "end": 610,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 703,
+    "end": 706,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 85,
+    "end": 89,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 91,
+    "end": 97,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 102,
+    "end": 115,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 58,
+    "end": 71,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 73,
+    "end": 79,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 84,
+    "end": 88,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 174,
+    "end": 181,
+    "text": "Armenia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 183,
+    "end": 191,
+    "text": "Bellevue",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 193,
+    "end": 197,
+    "text": "Iasi",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 199,
+    "end": 206,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 208,
+    "end": 216,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 221,
+    "end": 227,
+    "text": "Suzhou",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 329,
+    "end": 343,
+    "text": "United Kingdom",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 3,
+    "end": 10,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 68,
+    "end": 94,
+    "text": "10,000 Trees for the Rouge",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 7,
+    "end": 13,
+    "text": "Austin",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 15,
+    "end": 23,
+    "text": "Fishkill",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 25,
+    "end": 31,
+    "text": "Ottawa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 33,
+    "end": 42,
+    "text": "Rochester",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 44,
+    "end": 53,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 58,
+    "end": 66,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 174,
+    "end": 183,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 250,
+    "end": 261,
+    "text": "Jurong Lake",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 134,
+    "end": 146,
+    "text": "Fang-Jie Foo",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 148,
+    "end": 176,
+    "text": "manager, Device Analysis Lab",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 35,
+    "end": 58,
+    "text": "United Way of Bengaluru",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 75,
+    "end": 94,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 98,
+    "end": 115,
+    "text": "Give One, Get One",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 126,
+    "end": 145,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 231,
+    "end": 244,
+    "text": "North America",
+    "label": "location"
+   }
+  ],
+  "claude-sonnet-5.5": [
+   {
+    "element_id": "#/texts/487",
+    "start": 155,
+    "end": 164,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 0,
+    "end": 9,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/488",
+    "start": 238,
+    "end": 247,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 9,
+    "end": 18,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 74,
+    "end": 93,
+    "text": "Framework Laptop 13",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 98,
+    "end": 117,
+    "text": "Framework Laptop 16",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 131,
+    "end": 155,
+    "text": "AMD Ryzen™ AI 300 Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 172,
+    "end": 181,
+    "text": "Laptop 16",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 196,
+    "end": 215,
+    "text": "AMD Ryzen™ AI 7 350",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/489",
+    "start": 228,
+    "end": 250,
+    "text": "AMD Ryzen™ AI 9 HX 370",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 4,
+    "end": 13,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 43,
+    "end": 67,
+    "text": "AMD Ryzen™ AI MAX Series",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 158,
+    "end": 175,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/490",
+    "start": 330,
+    "end": 347,
+    "text": "AMD Ryzen™ AI MAX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 85,
+    "end": 102,
+    "text": "Framework Desktop",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 143,
+    "end": 150,
+    "text": "plastic",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 190,
+    "end": 198,
+    "text": "aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/491",
+    "start": 205,
+    "end": 220,
+    "text": "ENERGY STAR 9.0",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 153,
+    "end": 164,
+    "text": "Nirav Patel",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 166,
+    "end": 181,
+    "text": "founder and CEO",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/492",
+    "start": 183,
+    "end": 192,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/493",
+    "start": 13,
+    "end": 22,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/494",
+    "start": 17,
+    "end": 26,
+    "text": "Framework",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 233,
+    "end": 345,
+    "text": "OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1249",
+    "start": 347,
+    "end": 360,
+    "text": "OECD Guidance",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 23,
+    "end": 54,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 56,
+    "end": 59,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1251",
+    "start": 109,
+    "end": 112,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 248,
+    "end": 251,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1252",
+    "start": 321,
+    "end": 325,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 23,
+    "end": 26,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1253",
+    "start": 155,
+    "end": 158,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 218,
+    "end": 221,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 224,
+    "end": 252,
+    "text": "Minerals Reporting Templates",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 254,
+    "end": 258,
+    "text": "MRTs",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 275,
+    "end": 311,
+    "text": "Conflict Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 313,
+    "end": 317,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 320,
+    "end": 356,
+    "text": "Extended Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 358,
+    "end": 362,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 368,
+    "end": 406,
+    "text": "Additional Minerals Reporting Template",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1255",
+    "start": 408,
+    "end": 412,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 27,
+    "end": 30,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 68,
+    "end": 72,
+    "text": "AMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 77,
+    "end": 81,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 128,
+    "end": 131,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 133,
+    "end": 141,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 143,
+    "end": 151,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 156,
+    "end": 160,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 162,
+    "end": 165,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 273,
+    "end": 276,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1256",
+    "start": 308,
+    "end": 312,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 47,
+    "end": 51,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 182,
+    "end": 220,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 222,
+    "end": 226,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1259",
+    "start": 249,
+    "end": 253,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 28,
+    "end": 32,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 54,
+    "end": 57,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 606,
+    "end": 610,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1260",
+    "start": 703,
+    "end": 706,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 85,
+    "end": 89,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 91,
+    "end": 97,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1265",
+    "start": 102,
+    "end": 115,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 58,
+    "end": 71,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 73,
+    "end": 79,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 84,
+    "end": 88,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 174,
+    "end": 181,
+    "text": "Armenia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 183,
+    "end": 191,
+    "text": "Bellevue",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 193,
+    "end": 197,
+    "text": "Iasi",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 199,
+    "end": 206,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 208,
+    "end": 216,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 221,
+    "end": 227,
+    "text": "Suzhou",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1333",
+    "start": 329,
+    "end": 343,
+    "text": "United Kingdom",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 3,
+    "end": 10,
+    "text": "Markham",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1334",
+    "start": 68,
+    "end": 94,
+    "text": "10,000 Trees for the Rouge",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 7,
+    "end": 13,
+    "text": "Austin",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 15,
+    "end": 23,
+    "text": "Fishkill",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 25,
+    "end": 31,
+    "text": "Ottawa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 33,
+    "end": 42,
+    "text": "Rochester",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 44,
+    "end": 53,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 58,
+    "end": 66,
+    "text": "Shanghai",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 174,
+    "end": 183,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1335",
+    "start": 250,
+    "end": 261,
+    "text": "Jurong Lake",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 134,
+    "end": 146,
+    "text": "Fang-Jie Foo",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1336",
+    "start": 148,
+    "end": 176,
+    "text": "manager, Device Analysis Lab",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1337",
+    "start": 35,
+    "end": 58,
+    "text": "United Way of Bengaluru",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 75,
+    "end": 94,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 98,
+    "end": 115,
+    "text": "Give One, Get One",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 126,
+    "end": 145,
+    "text": "Neighborhood Forest",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1338",
+    "start": 231,
+    "end": 244,
+    "text": "North America",
+    "label": "location"
+   }
+  ]
+ },
+ "micron_fy2025_sr": {
+  "gpt-6.2-sol": [
+   {
+    "element_id": "#/texts/181",
+    "start": 64,
+    "end": 76,
+    "text": "JUST Capital",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/182",
+    "start": 55,
+    "end": 130,
+    "text": "2025 CPA-Zicklin Index of Corporate Political Disclosure and Accountability",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/182",
+    "start": 243,
+    "end": 246,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 11,
+    "end": 57,
+    "text": "International Organization for Standardization",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 59,
+    "end": 62,
+    "text": "ISO",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 68,
+    "end": 99,
+    "text": "Society of Automotive Engineers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 101,
+    "end": 104,
+    "text": "SAE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 106,
+    "end": 116,
+    "text": "21434:2021",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/185",
+    "start": 28,
+    "end": 32,
+    "text": "DDR5",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/186",
+    "start": 28,
+    "end": 35,
+    "text": "LPDDR5X",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 56,
+    "end": 59,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 219,
+    "end": 224,
+    "text": "Texas",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 244,
+    "end": 268,
+    "text": "Black Mesa solar project",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 309,
+    "end": 314,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/189",
+    "start": 16,
+    "end": 46,
+    "text": "GHG emissions-abatement system",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/189",
+    "start": 61,
+    "end": 70,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 37,
+    "end": 67,
+    "text": "smart energy management system",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 102,
+    "end": 108,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 137,
+    "end": 146,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 30,
+    "end": 66,
+    "text": "water recycling and reuse facilities",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 108,
+    "end": 113,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 118,
+    "end": 123,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 9,
+    "end": 37,
+    "text": "Platinum-level certification",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 98,
+    "end": 127,
+    "text": "Responsible Business Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 129,
+    "end": 132,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 206,
+    "end": 221,
+    "text": "SEMI Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 265,
+    "end": 270,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/198",
+    "start": 15,
+    "end": 25,
+    "text": "Live Safe+",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/200",
+    "start": 65,
+    "end": 82,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/202",
+    "start": 6,
+    "end": 23,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 49,
+    "end": 52,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 54,
+    "end": 62,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 64,
+    "end": 72,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 74,
+    "end": 78,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 80,
+    "end": 83,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 86,
+    "end": 92,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 161,
+    "end": 164,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 224,
+    "end": 256,
+    "text": "Democratic Republic of the Congo",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1027",
+    "start": 11,
+    "end": 30,
+    "text": "rare earth elements",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1027",
+    "start": 370,
+    "end": 373,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 346,
+    "end": 349,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 352,
+    "end": 383,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 385,
+    "end": 388,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 594,
+    "end": 597,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 609,
+    "end": 615,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 686,
+    "end": 689,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 44,
+    "end": 47,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 104,
+    "end": 107,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 110,
+    "end": 133,
+    "text": "Smelter Engagement Team",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 226,
+    "end": 233,
+    "text": "lithium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 235,
+    "end": 241,
+    "text": "nickel",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 243,
+    "end": 249,
+    "text": "copper",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 251,
+    "end": 259,
+    "text": "aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 261,
+    "end": 268,
+    "text": "gallium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 507,
+    "end": 510,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 111,
+    "end": 114,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 117,
+    "end": 155,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 157,
+    "end": 161,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 209,
+    "end": 238,
+    "text": "Responsible Jewellery Council",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 242,
+    "end": 275,
+    "text": "London Bullion Market Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 277,
+    "end": 281,
+    "text": "LBMA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 372,
+    "end": 426,
+    "text": "Organisation for Economic Co-operation and Development",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 429,
+    "end": 536,
+    "text": "Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 558,
+    "end": 635,
+    "text": "section 1502 of the Dodd-Frank Wall Street Reform and Consumer Protection Act",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 70,
+    "end": 74,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 118,
+    "end": 122,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 127,
+    "end": 130,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 133,
+    "end": 137,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 244,
+    "end": 247,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 250,
+    "end": 254,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1147",
+    "start": 136,
+    "end": 144,
+    "text": "Deloitte",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 183,
+    "end": 187,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 189,
+    "end": 195,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 201,
+    "end": 212,
+    "text": "Middle East",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 217,
+    "end": 223,
+    "text": "Africa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 229,
+    "end": 242,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 272,
+    "end": 275,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 480,
+    "end": 488,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 493,
+    "end": 498,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 590,
+    "end": 621,
+    "text": "American Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 627,
+    "end": 656,
+    "text": "United Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 665,
+    "end": 682,
+    "text": "state of New York",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 700,
+    "end": 729,
+    "text": "Advanced Technology Framework",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 738,
+    "end": 746,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 8,
+    "end": 16,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 36,
+    "end": 62,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 78,
+    "end": 109,
+    "text": "Micron Cleanroom Simulation Lab",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 213,
+    "end": 239,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 335,
+    "end": 340,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 366,
+    "end": 390,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 504,
+    "end": 528,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 620,
+    "end": 653,
+    "text": "Registered Apprenticeship Program",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 657,
+    "end": 662,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 664,
+    "end": 669,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 24,
+    "end": 65,
+    "text": "Indian Institute of Technology, Hyderabad",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 300,
+    "end": 325,
+    "text": "Universiti Sains Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 330,
+    "end": 363,
+    "text": "University of Wollongong Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 512,
+    "end": 518,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 614,
+    "end": 635,
+    "text": "Semiconductor Academy",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 133,
+    "end": 184,
+    "text": "Semiconductor Equipment and Materials International",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 186,
+    "end": 190,
+    "text": "SEMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 515,
+    "end": 534,
+    "text": "Micron Educator Hub",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 161,
+    "end": 256,
+    "text": "University Partnership for Workforce Advancement and Research and Development in Semiconductors",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 258,
+    "end": 265,
+    "text": "UPWARDS",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 311,
+    "end": 314,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 320,
+    "end": 325,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 394,
+    "end": 397,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 407,
+    "end": 457,
+    "text": "Minority Serving Institution Semiconductor Network",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 657,
+    "end": 671,
+    "text": "mainland China",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 673,
+    "end": 681,
+    "text": "Malaysia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 683,
+    "end": 692,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 701,
+    "end": 704,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 65,
+    "end": 131,
+    "text": "Transformative Approaches to Educating the Semiconductor Workforce",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 133,
+    "end": 139,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 152,
+    "end": 179,
+    "text": "National Science Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 181,
+    "end": 187,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1157",
+    "start": 3,
+    "end": 15,
+    "text": "April Arnzen",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 0,
+    "end": 49,
+    "text": "Executive Vice President and Chief People Officer",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 277,
+    "end": 315,
+    "text": "Improving Undergraduate STEM Education",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 317,
+    "end": 321,
+    "text": "IUSE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 327,
+    "end": 384,
+    "text": "Experiential Learning for Emerging and Novel Technologies",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 386,
+    "end": 392,
+    "text": "ExLENT",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 395,
+    "end": 399,
+    "text": "IUSE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 532,
+    "end": 538,
+    "text": "ExLENT",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 676,
+    "end": 703,
+    "text": "National Science Foundation",
+    "label": "organization"
+   }
+  ],
+  "gemini-4-hydrogen": [
+   {
+    "element_id": "#/texts/181",
+    "start": 64,
+    "end": 76,
+    "text": "JUST Capital",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/182",
+    "start": 243,
+    "end": 246,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 11,
+    "end": 57,
+    "text": "International Organization for Standardization",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 59,
+    "end": 62,
+    "text": "ISO",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 68,
+    "end": 99,
+    "text": "Society of Automotive Engineers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 101,
+    "end": 104,
+    "text": "SAE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 106,
+    "end": 116,
+    "text": "21434:2021",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/185",
+    "start": 28,
+    "end": 39,
+    "text": "DDR5 memory",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/186",
+    "start": 28,
+    "end": 42,
+    "text": "LPDDR5X memory",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 56,
+    "end": 59,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 219,
+    "end": 224,
+    "text": "Texas",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 309,
+    "end": 314,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/189",
+    "start": 61,
+    "end": 70,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 102,
+    "end": 108,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 137,
+    "end": 146,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 108,
+    "end": 113,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 118,
+    "end": 123,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 98,
+    "end": 127,
+    "text": "Responsible Business Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 129,
+    "end": 132,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 206,
+    "end": 221,
+    "text": "SEMI Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 265,
+    "end": 270,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/200",
+    "start": 65,
+    "end": 82,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/202",
+    "start": 6,
+    "end": 23,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 49,
+    "end": 52,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 54,
+    "end": 62,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 64,
+    "end": 72,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 74,
+    "end": 78,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 80,
+    "end": 83,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 86,
+    "end": 92,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 161,
+    "end": 164,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 224,
+    "end": 256,
+    "text": "Democratic Republic of the Congo",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1027",
+    "start": 11,
+    "end": 30,
+    "text": "rare earth elements",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1027",
+    "start": 370,
+    "end": 373,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 346,
+    "end": 349,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 352,
+    "end": 383,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 385,
+    "end": 388,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 594,
+    "end": 597,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 609,
+    "end": 615,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 686,
+    "end": 689,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 44,
+    "end": 47,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 104,
+    "end": 107,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 226,
+    "end": 233,
+    "text": "lithium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 235,
+    "end": 241,
+    "text": "nickel",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 243,
+    "end": 249,
+    "text": "copper",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 251,
+    "end": 259,
+    "text": "aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 261,
+    "end": 268,
+    "text": "gallium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 507,
+    "end": 510,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 111,
+    "end": 114,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 117,
+    "end": 155,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 157,
+    "end": 161,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 209,
+    "end": 238,
+    "text": "Responsible Jewellery Council",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 242,
+    "end": 275,
+    "text": "London Bullion Market Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 277,
+    "end": 281,
+    "text": "LBMA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 372,
+    "end": 426,
+    "text": "Organisation for Economic Co-operation and Development",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 429,
+    "end": 536,
+    "text": "Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 578,
+    "end": 635,
+    "text": "Dodd-Frank Wall Street Reform and Consumer Protection Act",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 668,
+    "end": 671,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 70,
+    "end": 74,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 118,
+    "end": 122,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 127,
+    "end": 130,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 133,
+    "end": 137,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 244,
+    "end": 247,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 250,
+    "end": 254,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1147",
+    "start": 136,
+    "end": 144,
+    "text": "Deloitte",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 183,
+    "end": 187,
+    "text": "Asia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 189,
+    "end": 195,
+    "text": "Europe",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 201,
+    "end": 212,
+    "text": "Middle East",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 217,
+    "end": 223,
+    "text": "Africa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1148",
+    "start": 229,
+    "end": 242,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 272,
+    "end": 275,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 480,
+    "end": 488,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 493,
+    "end": 498,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 590,
+    "end": 621,
+    "text": "American Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 627,
+    "end": 656,
+    "text": "United Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 674,
+    "end": 682,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 738,
+    "end": 746,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 8,
+    "end": 16,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 36,
+    "end": 62,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 213,
+    "end": 239,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 335,
+    "end": 340,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 366,
+    "end": 390,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 504,
+    "end": 528,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 657,
+    "end": 662,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 664,
+    "end": 669,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 24,
+    "end": 65,
+    "text": "Indian Institute of Technology, Hyderabad",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 300,
+    "end": 325,
+    "text": "Universiti Sains Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 330,
+    "end": 363,
+    "text": "University of Wollongong Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 512,
+    "end": 518,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 133,
+    "end": 184,
+    "text": "Semiconductor Equipment and Materials International",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 186,
+    "end": 190,
+    "text": "SEMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 161,
+    "end": 256,
+    "text": "University Partnership for Workforce Advancement and Research and Development in Semiconductors",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 258,
+    "end": 265,
+    "text": "UPWARDS",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 311,
+    "end": 314,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 320,
+    "end": 325,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 394,
+    "end": 397,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 407,
+    "end": 457,
+    "text": "Minority Serving Institution Semiconductor Network",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 657,
+    "end": 671,
+    "text": "mainland China",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 673,
+    "end": 681,
+    "text": "Malaysia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 683,
+    "end": 692,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 701,
+    "end": 704,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 65,
+    "end": 131,
+    "text": "Transformative Approaches to Educating the Semiconductor Workforce",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 133,
+    "end": 139,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 152,
+    "end": 179,
+    "text": "National Science Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 181,
+    "end": 187,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1157",
+    "start": 3,
+    "end": 15,
+    "text": "April Arnzen",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 0,
+    "end": 49,
+    "text": "Executive Vice President and Chief People Officer",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 277,
+    "end": 315,
+    "text": "Improving Undergraduate STEM Education",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 317,
+    "end": 321,
+    "text": "IUSE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 327,
+    "end": 384,
+    "text": "Experiential Learning for Emerging and Novel Technologies",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 386,
+    "end": 392,
+    "text": "ExLENT",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 395,
+    "end": 399,
+    "text": "IUSE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 532,
+    "end": 538,
+    "text": "ExLENT",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 676,
+    "end": 703,
+    "text": "National Science Foundation",
+    "label": "organization"
+   }
+  ],
+  "claude-sonnet-5.5": [
+   {
+    "element_id": "#/texts/181",
+    "start": 64,
+    "end": 76,
+    "text": "JUST Capital",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/182",
+    "start": 60,
+    "end": 130,
+    "text": "CPA-Zicklin Index of Corporate Political Disclosure and Accountability",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 11,
+    "end": 57,
+    "text": "International Organization for Standardization",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 59,
+    "end": 62,
+    "text": "ISO",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 68,
+    "end": 99,
+    "text": "Society of Automotive Engineers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/184",
+    "start": 101,
+    "end": 104,
+    "text": "SAE",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/185",
+    "start": 28,
+    "end": 32,
+    "text": "DDR5",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/186",
+    "start": 28,
+    "end": 35,
+    "text": "LPDDR5X",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 154,
+    "end": 159,
+    "text": "solar",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 219,
+    "end": 224,
+    "text": "Texas",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 244,
+    "end": 254,
+    "text": "Black Mesa",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 255,
+    "end": 260,
+    "text": "solar",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/188",
+    "start": 309,
+    "end": 314,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/189",
+    "start": 61,
+    "end": 70,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 102,
+    "end": 108,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/190",
+    "start": 137,
+    "end": 146,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 108,
+    "end": 113,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/191",
+    "start": 118,
+    "end": 123,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 98,
+    "end": 127,
+    "text": "Responsible Business Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/194",
+    "start": 129,
+    "end": 132,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 206,
+    "end": 221,
+    "text": "SEMI Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/197",
+    "start": 265,
+    "end": 270,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/198",
+    "start": 15,
+    "end": 25,
+    "text": "Live Safe+",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/200",
+    "start": 65,
+    "end": 82,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/202",
+    "start": 6,
+    "end": 23,
+    "text": "Micron Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 49,
+    "end": 52,
+    "text": "tin",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 54,
+    "end": 62,
+    "text": "tungsten",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 64,
+    "end": 72,
+    "text": "tantalum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 74,
+    "end": 78,
+    "text": "gold",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 80,
+    "end": 83,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 86,
+    "end": 92,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 161,
+    "end": 164,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1026",
+    "start": 224,
+    "end": 256,
+    "text": "Democratic Republic of the Congo",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1027",
+    "start": 370,
+    "end": 373,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 346,
+    "end": 349,
+    "text": "RBA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 352,
+    "end": 383,
+    "text": "Responsible Minerals Initiative",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 385,
+    "end": 388,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 594,
+    "end": 597,
+    "text": "3TG",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 609,
+    "end": 615,
+    "text": "cobalt",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1028",
+    "start": 686,
+    "end": 689,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 44,
+    "end": 47,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 104,
+    "end": 107,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 110,
+    "end": 133,
+    "text": "Smelter Engagement Team",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 226,
+    "end": 233,
+    "text": "lithium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 235,
+    "end": 241,
+    "text": "nickel",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 243,
+    "end": 249,
+    "text": "copper",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 251,
+    "end": 259,
+    "text": "aluminum",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 261,
+    "end": 268,
+    "text": "gallium",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/1029",
+    "start": 507,
+    "end": 510,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 111,
+    "end": 114,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 117,
+    "end": 155,
+    "text": "Responsible Minerals Assurance Process",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 157,
+    "end": 161,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 209,
+    "end": 238,
+    "text": "Responsible Jewellery Council",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 242,
+    "end": 275,
+    "text": "London Bullion Market Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 277,
+    "end": 281,
+    "text": "LBMA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 372,
+    "end": 426,
+    "text": "Organisation for Economic Co-operation and Development",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 429,
+    "end": 536,
+    "text": "Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk Areas",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1030",
+    "start": 578,
+    "end": 635,
+    "text": "Dodd-Frank Wall Street Reform and Consumer Protection Act",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 70,
+    "end": 74,
+    "text": "CMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1033",
+    "start": 118,
+    "end": 122,
+    "text": "EMRT",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 127,
+    "end": 130,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 133,
+    "end": 137,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 244,
+    "end": 247,
+    "text": "RMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1038",
+    "start": 250,
+    "end": 254,
+    "text": "RMAP",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/1147",
+    "start": 136,
+    "end": 144,
+    "text": "Deloitte",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 272,
+    "end": 275,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 480,
+    "end": 488,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 493,
+    "end": 498,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 590,
+    "end": 621,
+    "text": "American Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 627,
+    "end": 656,
+    "text": "United Federation of Teachers",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 674,
+    "end": 682,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1150",
+    "start": 738,
+    "end": 746,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 8,
+    "end": 16,
+    "text": "New York",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 36,
+    "end": 62,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 213,
+    "end": 239,
+    "text": "Onondaga Community College",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 335,
+    "end": 340,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 366,
+    "end": 390,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 504,
+    "end": 528,
+    "text": "College of Western Idaho",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 657,
+    "end": 662,
+    "text": "Boise",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1151",
+    "start": 664,
+    "end": 669,
+    "text": "Idaho",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 3,
+    "end": 8,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 24,
+    "end": 65,
+    "text": "Indian Institute of Technology, Hyderabad",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 300,
+    "end": 325,
+    "text": "Universiti Sains Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 330,
+    "end": 363,
+    "text": "University of Wollongong Malaysia",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1152",
+    "start": 512,
+    "end": 518,
+    "text": "Taiwan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 133,
+    "end": 184,
+    "text": "Semiconductor Equipment and Materials International",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1153",
+    "start": 186,
+    "end": 190,
+    "text": "SEMI",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 161,
+    "end": 256,
+    "text": "University Partnership for Workforce Advancement and Research and Development in Semiconductors",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 258,
+    "end": 265,
+    "text": "UPWARDS",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 311,
+    "end": 314,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 320,
+    "end": 325,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 394,
+    "end": 397,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 407,
+    "end": 457,
+    "text": "Minority Serving Institution Semiconductor Network",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 657,
+    "end": 671,
+    "text": "mainland China",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 673,
+    "end": 681,
+    "text": "Malaysia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 683,
+    "end": 692,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1154",
+    "start": 701,
+    "end": 704,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 65,
+    "end": 131,
+    "text": "Transformative Approaches to Educating the Semiconductor Workforce",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 133,
+    "end": 139,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 152,
+    "end": 179,
+    "text": "National Science Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1155",
+    "start": 181,
+    "end": 187,
+    "text": "TA-ESW",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/1157",
+    "start": 3,
+    "end": 15,
+    "text": "April Arnzen",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 0,
+    "end": 49,
+    "text": "Executive Vice President and Chief People Officer",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/1158",
+    "start": 676,
+    "end": 703,
+    "text": "National Science Foundation",
+    "label": "organization"
+   }
+  ]
+ },
+ "equinix_fy2025_sr": {
+  "gpt-6.2-sol": [
+   {
+    "element_id": "#/texts/49",
+    "start": 334,
+    "end": 352,
+    "text": "Equinix Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 450,
+    "end": 482,
+    "text": "International Business Exchange™",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 484,
+    "end": 488,
+    "text": "IBX®",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/56",
+    "start": 69,
+    "end": 80,
+    "text": "Gold rating",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/56",
+    "start": 86,
+    "end": 94,
+    "text": "EcoVadis",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/62",
+    "start": 0,
+    "end": 17,
+    "text": "Adaire Fox-Martin",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/63",
+    "start": 0,
+    "end": 37,
+    "text": "Chief Executive Officer and President",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/510",
+    "start": 97,
+    "end": 100,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/510",
+    "start": 169,
+    "end": 172,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/512",
+    "start": 60,
+    "end": 63,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/512",
+    "start": 145,
+    "end": 154,
+    "text": "Australia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 65,
+    "end": 70,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 365,
+    "end": 371,
+    "text": "Brazil",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 373,
+    "end": 378,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 383,
+    "end": 392,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/523",
+    "start": 12,
+    "end": 39,
+    "text": "on-site solar installations",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 37,
+    "end": 56,
+    "text": "vertical solar farm",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 64,
+    "end": 67,
+    "text": "SG6",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 111,
+    "end": 120,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/527",
+    "start": 31,
+    "end": 41,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 223,
+    "end": 233,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 265,
+    "end": 273,
+    "text": "hydrogen",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 7,
+    "end": 11,
+    "text": "SV11",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 27,
+    "end": 37,
+    "text": "California",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 39,
+    "end": 42,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 68,
+    "end": 84,
+    "text": "fuel cell towers",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/530",
+    "start": 38,
+    "end": 48,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/532",
+    "start": 3,
+    "end": 13,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/534",
+    "start": 6,
+    "end": 16,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/964",
+    "start": 56,
+    "end": 63,
+    "text": "HE6/HE7",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 36,
+    "end": 44,
+    "text": "Helsinki",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 46,
+    "end": 53,
+    "text": "Finland",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/966",
+    "start": 0,
+    "end": 15,
+    "text": "Heat exchangers",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/966",
+    "start": 20,
+    "end": 25,
+    "text": "pumps",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 16,
+    "end": 51,
+    "text": "heat recovery and export technology",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 151,
+    "end": 164,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 262,
+    "end": 281,
+    "text": "Heat Export Program",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 289,
+    "end": 330,
+    "text": "International District Energy Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 373,
+    "end": 408,
+    "text": "European Union Data Centre Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 410,
+    "end": 415,
+    "text": "EUDCA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/975",
+    "start": 215,
+    "end": 224,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/977",
+    "start": 122,
+    "end": 131,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 296,
+    "end": 305,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 310,
+    "end": 318,
+    "text": "ISO 9001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 339,
+    "end": 343,
+    "text": "NIST",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 345,
+    "end": 355,
+    "text": "e-Stewards",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 360,
+    "end": 362,
+    "text": "R2",
+    "label": "standard"
+   }
+  ],
+  "gemini-4-hydrogen": [
+   {
+    "element_id": "#/texts/49",
+    "start": 334,
+    "end": 352,
+    "text": "Equinix Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 450,
+    "end": 481,
+    "text": "International Business Exchange",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 484,
+    "end": 487,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/56",
+    "start": 86,
+    "end": 94,
+    "text": "EcoVadis",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/62",
+    "start": 0,
+    "end": 17,
+    "text": "Adaire Fox-Martin",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/63",
+    "start": 0,
+    "end": 37,
+    "text": "Chief Executive Officer and President",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/510",
+    "start": 97,
+    "end": 100,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/510",
+    "start": 169,
+    "end": 172,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/512",
+    "start": 60,
+    "end": 63,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/512",
+    "start": 145,
+    "end": 154,
+    "text": "Australia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 65,
+    "end": 70,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 365,
+    "end": 371,
+    "text": "Brazil",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 373,
+    "end": 378,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 383,
+    "end": 392,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 64,
+    "end": 67,
+    "text": "SG6",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 111,
+    "end": 120,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/527",
+    "start": 31,
+    "end": 41,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 223,
+    "end": 233,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 265,
+    "end": 273,
+    "text": "hydrogen",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 7,
+    "end": 11,
+    "text": "SV11",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 27,
+    "end": 37,
+    "text": "California",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 39,
+    "end": 42,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/530",
+    "start": 38,
+    "end": 48,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/532",
+    "start": 3,
+    "end": 13,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/534",
+    "start": 6,
+    "end": 16,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/964",
+    "start": 56,
+    "end": 63,
+    "text": "HE6/HE7",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 36,
+    "end": 44,
+    "text": "Helsinki",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 46,
+    "end": 53,
+    "text": "Finland",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 151,
+    "end": 164,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 289,
+    "end": 330,
+    "text": "International District Energy Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 373,
+    "end": 408,
+    "text": "European Union Data Centre Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 410,
+    "end": 415,
+    "text": "EUDCA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/975",
+    "start": 215,
+    "end": 224,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/977",
+    "start": 122,
+    "end": 131,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 296,
+    "end": 305,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 310,
+    "end": 318,
+    "text": "ISO 9001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 339,
+    "end": 343,
+    "text": "NIST",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 345,
+    "end": 355,
+    "text": "e-Stewards",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 360,
+    "end": 362,
+    "text": "R2",
+    "label": "standard"
+   }
+  ],
+  "claude-sonnet-5.5": [
+   {
+    "element_id": "#/texts/49",
+    "start": 334,
+    "end": 352,
+    "text": "Equinix Foundation",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 450,
+    "end": 481,
+    "text": "International Business Exchange",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/55",
+    "start": 484,
+    "end": 487,
+    "text": "IBX",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/56",
+    "start": 86,
+    "end": 94,
+    "text": "EcoVadis",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/62",
+    "start": 0,
+    "end": 17,
+    "text": "Adaire Fox-Martin",
+    "label": "person"
+   },
+   {
+    "element_id": "#/texts/63",
+    "start": 0,
+    "end": 37,
+    "text": "Chief Executive Officer and President",
+    "label": "role"
+   },
+   {
+    "element_id": "#/texts/512",
+    "start": 145,
+    "end": 154,
+    "text": "Australia",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 65,
+    "end": 70,
+    "text": "India",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 365,
+    "end": 371,
+    "text": "Brazil",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 373,
+    "end": 378,
+    "text": "Japan",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/518",
+    "start": 383,
+    "end": 392,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/523",
+    "start": 12,
+    "end": 25,
+    "text": "on-site solar",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/524",
+    "start": 51,
+    "end": 64,
+    "text": "on-site solar",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 37,
+    "end": 56,
+    "text": "vertical solar farm",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 64,
+    "end": 67,
+    "text": "SG6",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/525",
+    "start": 111,
+    "end": 120,
+    "text": "Singapore",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/527",
+    "start": 31,
+    "end": 41,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 223,
+    "end": 233,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/528",
+    "start": 265,
+    "end": 273,
+    "text": "hydrogen",
+    "label": "material"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 7,
+    "end": 11,
+    "text": "SV11",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 27,
+    "end": 37,
+    "text": "California",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/529",
+    "start": 39,
+    "end": 42,
+    "text": "U.S",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/530",
+    "start": 38,
+    "end": 48,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/532",
+    "start": 3,
+    "end": 13,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/534",
+    "start": 6,
+    "end": 16,
+    "text": "fuel cells",
+    "label": "technology"
+   },
+   {
+    "element_id": "#/texts/964",
+    "start": 56,
+    "end": 63,
+    "text": "HE6/HE7",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 36,
+    "end": 44,
+    "text": "Helsinki",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/965",
+    "start": 46,
+    "end": 53,
+    "text": "Finland",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 151,
+    "end": 164,
+    "text": "North America",
+    "label": "location"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 262,
+    "end": 281,
+    "text": "Heat Export Program",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 289,
+    "end": 330,
+    "text": "International District Energy Association",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 373,
+    "end": 408,
+    "text": "European Union Data Centre Alliance",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/973",
+    "start": 410,
+    "end": 415,
+    "text": "EUDCA",
+    "label": "organization"
+   },
+   {
+    "element_id": "#/texts/975",
+    "start": 215,
+    "end": 224,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/977",
+    "start": 122,
+    "end": 131,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 10,
+    "end": 41,
+    "text": "Responsible Electronic Disposal",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 43,
+    "end": 46,
+    "text": "RED",
+    "label": "product"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 296,
+    "end": 305,
+    "text": "ISO 14001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 310,
+    "end": 318,
+    "text": "ISO 9001",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 339,
+    "end": 343,
+    "text": "NIST",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 345,
+    "end": 355,
+    "text": "e-Stewards",
+    "label": "standard"
+   },
+   {
+    "element_id": "#/texts/982",
+    "start": 360,
+    "end": 362,
+    "text": "R2",
+    "label": "standard"
+   }
+  ]
+ }
+}
