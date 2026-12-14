@@ -801,3 +801,38 @@ Pre-specified promotion rule: adopt into production when `Recall@budget` improve
 - **Promoted to production for multi-report queries (`len(doc_ids) > 1`):** `stratified_year` embeds the query once, retrieves per target `(company[, year])` bucket using company/year-prefixed BM25 (`×0.25`) + Chroma cosine, and interleaves round-robin. It lifts `Recall@budget` by **`+0.120`** on 25-report prose/target/entity queries (`0.551 → 0.671`, full hit `0.278 → 0.444`, MRR `0.549 → 0.616`) and **`+0.306`** on `esg5` (`0.372 → 0.678`) with **zero extra API cost, zero re-indexing, and ~60 ms query latency**. Single-report queries stay on the unchanged `HybridRetriever`.
 - **Not promoted by default:** API listwise reranking (`prompts/rerank_v1.md`) adds a further `+0.042` `Recall@budget` and `+0.134` MRR on 25 reports, but adds `+2.6 s` per query. Embedding-level headers (`header_embed`) dramatically boost short, nameless KPI table rows (`esg5` `0.372 → 0.960`), but add no gain over `stratified_year` on 25-report narrative/target/entity queries (`0.667` vs. `0.671`), and KPI queries are already answered from SQLite at `1.000` by `Query Graph`.
 
+
+## Workflow vs. bounded tool-calling agent (E26)
+
+A fixed workflow (`esg.qa.graph`) solves single-step cross-report KPI questions at `1.000`, but cannot issue a second query that depends on an intermediate result (e.g., *"Which company missed its 66% supplier SBT goal, and what were its latest Scope 3 emissions?"*). To determine empirically where an agent adds value and where a fixed workflow is sufficient, `esg.eval.agent` compared three LangGraph architectures sharing the same model (`Qwen3.8 27B`, `fp8`), SQLite database, retrieval index, and deterministic `answer → verify` gate — with **no web search** (`esg.qa.tools` reads only SQLite KPIs, targets, entities, and report passages):
+
+- **`graph`** (current production): fixed 1-step KPI router (`qa_router_v2.md`) + parallel passage retrieval.
+- **`workflow_rich`** (`esg.qa.agent.answer_workflow_rich`): fixed 1-step enriched router (`qa_router_rich_v1.md`) that also queries SQLite `targets` and `entities` alongside KPIs and passages — zero tool loop.
+- **`bounded_agent`** (`esg.qa.agent.answer_agent`): LangGraph bounded tool-calling loop (`qa_agent_v1.md`, max 3 tool rounds across `get_kpis`, `get_targets`, `get_entities`, `search_passages`), with its planner pinned to DeepInfra/Wafer `fp8` + thinking off (E21).
+
+Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multihop.yaml`](../eval/agent/esg5_multihop.yaml) (15 questions: 5 direct SQLite `targets`/`entities`, 8 true 2-hop dependent questions, 2 unanswerable controls; MLflow experiment `workflow_vs_agent`):
+
+### Multi-hop, targets, and entities (`esg5_multihop`, 15 questions)
+
+| Architecture | Overall | `structured_db` (5) | **`multi_hop` (8)** | `unanswerable` (2) | Verified | Avg steps | Latency | Cost (15q) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `graph` (baseline) | 0.922 | 1.000 | 0.854 | 1.000 | 1.000 | 1.00 | 3.8 s/q | $0.036 |
+| `workflow_rich` (+targets/entities) | 0.944 | 1.000 | 0.896 | 1.000 | 1.000 | 1.00 | **3.7 s/q** | $0.044 |
+| **`bounded_agent` (≤3 steps, pinned)** | **0.978** | **1.000** | **0.958** | **1.000** | **1.000** | 1.60 | 9.2 s/q | **$0.028** |
+
+### Single-step KPI cross-report (`esg5`, 17 questions)
+
+| Architecture | Correct | Verified | Avg steps | Latency | Cost (17q) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **`graph` (prod)** | **1.000** | 1.000 | 1.00 | **3.0 s/q** | $0.030 |
+| `workflow_rich` | 1.000 | 1.000 | 1.00 | 3.1 s/q | $0.031 |
+| `bounded_agent` (unpinned planner) | 0.647 | 1.000 | 0.65 | 14.3 s/q | $0.106 |
+| **`bounded_agent` (pinned DeepInfra, thinking off)** | **1.000** | 1.000 | 1.00 | 7.0 s/q | **$0.026** |
+
+**Findings and architectural boundary:**
+
+1. **Where an agent is unnecessary:** on single-step comparisons, trends, and totals (`esg5`), fixed `graph` (`3.0 s/q`) and `workflow_rich` (`3.1 s/q`) match `bounded_agent` at `1.000` while running **2.3× faster** (the agent spends an extra planner turn confirming `done: true`).
+2. **Where a bounded agent wins (`+0.104` on `multi_hop`):** `bounded_agent` beats `graph` by **`+0.104`** (`0.958` vs. `0.854`, passing the `+0.10` bar) and `workflow_rich` by `+0.062` (`0.896`), with `1.000` deterministic verification and zero regression on `esg5` (`1.000`). On `m09` (*missed 66% supplier SBT → latest Scope 3*), both fixed workflows guessed `years=[2025]` in one shot and failed (`0.50`) because Equinix's Scope 3 table ends in 2024; `bounded_agent` discovered Equinix in step 1, saw the empty 2025 result in step 2, and adaptively re-queried all years in step 3 to recover FY2024's `1,435,000 mtCO2e` (`1.00`).
+3. **Provider pinning is critical for tool-calling loops:** with an unpinned OpenRouter planner (`reasoning_effort: low`), `bounded_agent` collapsed to `0.647` (`14.3 s/q`, `$0.106`) from thinking-token loops (repeating E21); pinning the planner to DeepInfra/Wafer `fp8` with thinking off lifted it to **`1.000`** at **`$0.026`** (cheaper than the unpinned fixed graph).
+4. **Decision:** keep fixed `Query Graph` as the fast default for standard KPI queries (`3.0 s/q`), and expose `esg.qa.agent` (`workflow_rich` and bounded 3-step `bounded_agent`) with shared SQLite `targets` + `entities` tools (`esg.qa.tools`) for multi-hop analytical workflows.
+
