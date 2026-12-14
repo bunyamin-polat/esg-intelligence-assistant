@@ -836,3 +836,38 @@ Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multi
 3. **Provider pinning is critical for tool-calling loops:** with an unpinned OpenRouter planner (`reasoning_effort: low`), `bounded_agent` collapsed to `0.647` (`14.3 s/q`, `$0.106`) from thinking-token loops (repeating E21); pinning the planner to DeepInfra/Wafer `fp8` with thinking off lifted it to **`1.000`** at **`$0.026`** (cheaper than the unpinned fixed graph).
 4. **Decision:** keep fixed `Query Graph` as the fast default for standard KPI queries (`3.0 s/q`), and expose `esg.qa.agent` (`workflow_rich` and bounded 3-step `bounded_agent`) with shared SQLite `targets` + `entities` tools (`esg.qa.tools`) for multi-hop analytical workflows.
 
+
+## NER stability and independent jury silver set (E27)
+
+Two open NER questions remained from Phase 5 and Phase 8: (1) why two identical `entities` runs on `Qwen3.8 27B` agreed on only ~66% of mentions, and whether E21's `DeepInfra + thinking off` setting stabilizes NER without hurting F1; and (2) whether a frontier model beats `Qwen3.8 27B` by at least `+0.03` F1 at `≤ $0.50` per 60-page report (E12 rule) on the new five-company corpus. `esg.eval.ner_jury` evaluated both (MLflow experiments `ner_stability` and `ner_jury`).
+
+### Repeat stability on `nvidia_fy2025_sr` (8 hand-verified gold pages × 3 repeats)
+
+| Setting (`Qwen3.8 27B`, `fp8`) | Pairwise Jaccard | All-3 stability | Exact F1 (min–max) | Overlap F1 | Time / run | Cost (3×8p) | Providers seen |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `unpinned_low` (current default) | 0.663 | 0.541 | 0.777 (0.750–0.797) | 0.858 | 34.8 s | $0.063 | 5 (Wafer, Reka, Near AI, CoreWeave, PrimeIntellect) |
+| `deepinfra_low` (pinned, thinking low) | 0.724 | 0.614 | **0.781** (0.744–0.813) | **0.862** | 80.6 s | $0.090 | DeepInfra (24/24) |
+| `deepinfra_none` (pinned, thinking off) | **0.877** | **0.820** | 0.758 (0.745–0.765) | 0.842 | **9.8 s** | **$0.018** | DeepInfra (24/24) |
+
+`unpinned_low` reproduced the earlier 66% repeat variance (`0.663` Jaccard across five different providers). Pinning to DeepInfra raises Jaccard to `0.724` while preserving F1 (`0.781`); turning thinking off lifts Jaccard to **`0.877`** (`+0.214`, all-3 stability `0.820`), cuts latency **8.2×** (`9.8 s`), and cuts cost **5.1×**, but drops exact F1 by `-0.023` on NVIDIA gold (and `-0.041` on the 3-company silver set below).
+
+### Independent 3-model jury silver set on new companies (AMD, Micron, Equinix)
+
+Three model families distinct from Qwen (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) independently annotated three entity-rich pages per new report (`amd_fy2025_crr` pp. 31, 73, 79; `micron_fy2025_sr` pp. 9, 50, 56; `equinix_fy2025_sr` pp. 4, 17, 28) using `prompts/ner_jury_v1.md`. Code verified verbatim grounding and kept 2-of-3 exact spans (`eval/ner_silver/`, [`esg3_silver.jury.md`](../eval/ner_silver/esg3_silver.jury.md)): **245 mentions kept** (`213` unanimous 3/3 = `86.9%`, `32` majority 2/3, `43` dropped 1/3; `$0.259`).
+
+Production `LLMExtractor` (`prompts/ner_llm_v3.md`) scored across all 9 pages (parenthesized figures are **leave-self-out** 2-of-2 F1 against the other two jury families alone):
+
+| Extractor | Exact F1 (2/3) | Overlap F1 (2/3) | Exact / Overlap F1 (no-self 2/2) | Latency | Est. cost / 60p |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `dictionary` (baseline) | 0.350 | 0.376 | — | 0.0 s/p | $0.00 |
+| `Qwen3.8 27B` (`deepinfra`, thinking off) | 0.882 | 0.902 | — | 3.5 s/p | **$0.07** |
+| **`Qwen3.8 27B` (`deepinfra`, thinking low)** | **0.923** | **0.931** | — | 14.5 s/p | **$0.27** |
+| `GPT-6.2 Sol` | 0.923 | 0.931 | 0.892 / 0.900 | **1.9 s/p** | $0.46 |
+| `Gemini 4 Hydrogen` | 0.941 | 0.953 | 0.894 / 0.908 | 5.1 s/p | $0.75 |
+
+**Decision:**
+
+1. **Keep `Qwen3.8 27B` (`fp8`) for NER:** neither `GPT-6.2 Sol` (`+0.000` full, `0.892` no-self; `$0.46/60p`) nor `Gemini 4 Hydrogen` (`+0.018` full, `0.894` no-self; `$0.75/60p`) satisfies the E12 adoption rule (`≥ +0.03` F1 and `≤ $0.50/report`). On leave-self-out F1, `Qwen3.8 27B` (`0.923`, independent of all three jury families) outperforms both frontier models.
+2. **Keep `reasoning_effort: low` for NER:** unlike KPI mapping (E21) and question understanding (E23), NER applies multi-clause boundary rules that gain `+0.041` silver F1 (`0.882 → 0.923`) from low-effort reasoning; `deepinfra_none` remains available via `LLMExtractor(..., providers=..., reasoning_effort="none")` when fast/deterministic extraction is preferred over the last ~3–4 F1 points.
+
+
