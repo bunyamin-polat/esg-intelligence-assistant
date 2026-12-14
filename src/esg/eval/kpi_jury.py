@@ -1,0 +1,441 @@
+"""Build a held-out KPI evaluation set with a three-model jury (`python -m esg.eval.kpi_jury`).
+
+Three model families distinct from the pipeline's KPI extractor (GPT, Gemini, Claude) each read
+the raw Markdown tables and page notes of the chosen report pages independently of `llm_mapper`
+(no shared layout parser, unit rules, or mapper prompt). Code verifies every emitted observation:
+- its metric is in the KPI schema and its unit converts cleanly to the standard unit;
+- its numeric value appears verbatim in one of the page's table cells (no derived or fabricated
+  numbers).
+
+An observation enters the held-out YAML (`eval/kpi/<doc_id>.yaml`) when at least two of the three
+jurors agree on `(metric, fiscal_year)` and on the standardized value (`kpi.same`). Full per-juror
+votes and dropped items are recorded beside the YAML in `<doc_id>.jury.md`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel
+
+from esg import viewer
+from esg.eval.kpi import GOLD_DIR, same
+from esg.eval.summary import JURY, jury_config, short
+from esg.extraction import llm
+from esg.extraction.schema import Schema, load_schema
+from esg.extraction.values import parse_value
+
+PROMPT = "kpi_jury_v1.md"
+MAX_NOTES_CHARS = 4000
+SUPERSCRIPT_RE = re.compile(r"[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡§¶]+$")
+
+Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One validated observation proposed by a single juror."""
+
+    juror: str
+    metric: str
+    fiscal_year: int
+    value: float
+    unit: str
+    value_std: float
+    page: int
+    label: str
+    cell_text: str
+
+
+@dataclass(frozen=True)
+class Consensus:
+    """An observation agreed by >= votes jurors, or a rejected/disagreed key for the audit log."""
+
+    metric: str
+    fiscal_year: int
+    kept: Candidate | None
+    votes: int
+    by_juror: dict[str, Candidate | None]
+
+
+@cache
+def output_model(metric_keys: tuple[str, ...]) -> type[BaseModel]:
+    """Structured output schema for one page of KPI observations; metric must be in the schema."""
+    Metric = Literal[metric_keys]  # type: ignore[valid-type]
+
+    class JuryObservation(BaseModel):
+        metric: Metric
+        fiscal_year: int
+        value: float
+        unit: str
+        label: str
+        cell_text: str
+
+    class PageObservations(BaseModel):
+        observations: list[JuryObservation]
+
+    return PageObservations
+
+
+def page_tables(elements: Sequence[dict[str, Any]], page: int) -> list[dict[str, Any]]:
+    return [e for e in elements if e.get("type") == "table" and e.get("page") == page]
+
+
+def page_notes(
+    elements: Sequence[dict[str, Any]], page: int, max_chars: int = MAX_NOTES_CHARS
+) -> str:
+    """Non-table text on `page` (headings, footnotes), trimmed to `max_chars`."""
+    parts = [
+        e["text"].strip()
+        for e in elements
+        if e.get("page") == page and e.get("type") != "table" and (e.get("text") or "").strip()
+    ]
+    joined = "\n".join(parts)
+    if len(joined) > max_chars:
+        return joined[:max_chars].rstrip() + "\n..."
+    return joined or "(none)"
+
+
+def _parse_cell_number(text: str) -> float | None:
+    cleaned = text.strip()
+    if not cleaned:
+        return None
+    for variant in (cleaned, SUPERSCRIPT_RE.sub("", cleaned).strip()):
+        parsed = parse_value(variant)
+        if parsed is not None:
+            return parsed.value
+    return None
+
+
+def table_numbers(tables: Sequence[dict[str, Any]]) -> list[float]:
+    """Every numeric value printed in a raw table cell or Markdown cell on the page."""
+    out: list[float] = []
+    for table in tables:
+        for cell in table.get("cells") or ():
+            val = _parse_cell_number(str(cell.get("text") or ""))
+            if val is not None:
+                out.append(val)
+        for line in (table.get("text") or "").splitlines():
+            if "|" not in line:
+                continue
+            for part in line.split("|"):
+                val = _parse_cell_number(part)
+                if val is not None:
+                    out.append(val)
+    return out
+
+
+def format_tables(tables: Sequence[dict[str, Any]]) -> str:
+    blocks = []
+    for table in tables:
+        section = " › ".join(table.get("section_path") or []) or "-"
+        header = f"### {table.get('element_id', 'table')} (section: {section})"
+        blocks.append(f"{header}\n{table.get('text', '').strip()}")
+    return "\n\n".join(blocks)
+
+
+def build_prompt(
+    doc_id: str,
+    page: int,
+    tables: Sequence[dict[str, Any]],
+    notes: str,
+    schema: Schema,
+    prompt_name: str = PROMPT,
+) -> str:
+    text = (llm.PROMPTS / prompt_name).read_text(encoding="utf-8")
+    fills = {
+        "metrics": llm.metric_lines(schema),
+        "report": doc_id,
+        "page": str(page),
+        "tables": format_tables(tables),
+        "notes": notes,
+    }
+    for key, value in fills.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+def validate_reply(
+    reply: Any,
+    juror: str,
+    page: int,
+    numbers: Sequence[float],
+    schema: Schema,
+) -> tuple[list[Candidate], list[str]]:
+    """Keep observations that convert under `schema` and appear verbatim in `numbers`."""
+    if reply is None:
+        return [], [f"{short(juror)} p.{page}: no parsed reply"]
+    kept: list[Candidate] = []
+    rejected: list[str] = []
+    seen: set[tuple[str, int]] = set()
+    for item in reply.observations:
+        key = (item.metric, int(item.fiscal_year))
+        if key in seen:
+            rejected.append(f"{short(juror)} p.{page} {key}: duplicate")
+            continue
+        if item.metric not in schema.metrics:
+            rejected.append(f"{short(juror)} p.{page} {key}: unknown metric")
+            continue
+        value_std = schema.to_standard(float(item.value), item.unit, item.metric)
+        if value_std is None:
+            rejected.append(
+                f"{short(juror)} p.{page} {key}: unrecognized unit {item.unit!r} ({item.value})"
+            )
+            continue
+        if not any(same(float(item.value), n) for n in numbers):
+            rejected.append(
+                f"{short(juror)} p.{page} {key}: value {item.value:g} not printed in table"
+            )
+            continue
+        seen.add(key)
+        kept.append(
+            Candidate(
+                juror=juror,
+                metric=item.metric,
+                fiscal_year=int(item.fiscal_year),
+                value=float(item.value),
+                unit=item.unit.strip(),
+                value_std=float(value_std),
+                page=page,
+                label=item.label.strip(),
+                cell_text=item.cell_text.strip(),
+            )
+        )
+    return kept, rejected
+
+
+def agree(
+    listings: dict[str, Sequence[Candidate]],
+    jurors: Sequence[str] = JURY,
+    min_votes: int = 2,
+) -> list[Consensus]:
+    """2-of-3 consensus on `(metric, fiscal_year)` and standardized value (`kpi.same`).
+
+    When jurors agree on `(metric, fiscal_year, value_std)`, the kept observation takes the
+    formatting (`value`, `unit`, `label`, `page`) of the first agreeing juror in `jurors` order.
+    """
+    by_key: dict[tuple[str, int], dict[str, Candidate]] = defaultdict(dict)
+    for juror in jurors:
+        for cand in listings.get(juror, ()):
+            by_key[(cand.metric, cand.fiscal_year)].setdefault(juror, cand)
+
+    out: list[Consensus] = []
+    for metric, year in sorted(by_key):
+        votes_by_juror = by_key[(metric, year)]
+        clusters: list[list[Candidate]] = []
+        for juror in jurors:
+            cand = votes_by_juror.get(juror)
+            if cand is None:
+                continue
+            home = next((c for c in clusters if same(c[0].value_std, cand.value_std)), None)
+            if home is None:
+                clusters.append([cand])
+            else:
+                home.append(cand)
+        best = max(clusters, key=len) if clusters else []
+        kept = best[0] if len(best) >= min_votes else None
+        out.append(
+            Consensus(
+                metric=metric,
+                fiscal_year=year,
+                kept=kept,
+                votes=len(best),
+                by_juror={j: votes_by_juror.get(j) for j in jurors},
+            )
+        )
+    return out
+
+
+def to_gold_dict(
+    doc_id: str,
+    pages: Sequence[int],
+    consensus: Sequence[Consensus],
+    split: str = "test",
+    jurors: Sequence[str] = JURY,
+    min_votes: int = 2,
+    today: str | None = None,
+) -> dict[str, Any]:
+    """Serialize consensus observations into the `eval/kpi/<doc_id>.yaml` schema."""
+    stamp = today or date.today().isoformat()
+    names = ", ".join(short(j) for j in jurors)
+    kept = sorted(
+        (c.kept for c in consensus if c.kept is not None),
+        key=lambda o: (o.page, o.metric, o.fiscal_year),
+    )
+    observations = [
+        {
+            "metric": o.metric,
+            "fiscal_year": o.fiscal_year,
+            "value": int(o.value) if o.value.is_integer() else o.value,
+            "unit": o.unit,
+            "page": o.page,
+            "label": o.label,
+        }
+        for o in kept
+    ]
+    return {
+        "doc_id": doc_id,
+        "status": "verified",
+        "origin": "jury",
+        "verified_by": (
+            f"Independent {len(jurors)}-model jury ({min_votes}/{len(jurors)} majority: {names}) "
+            f"reading raw page tables on {stamp}, verified against printed cell values; "
+            f"see {doc_id}.jury.md."
+        ),
+        "split": split,
+        "pages": sorted(set(pages)),
+        "footnotes": {},
+        "observations": observations,
+    }
+
+
+def _fmt_cand(cand: Candidate | None) -> str:
+    if cand is None:
+        return "—"
+    val = int(cand.value) if cand.value.is_integer() else cand.value
+    return f"{val:g} {cand.unit} (std {cand.value_std:g})"
+
+
+def audit_markdown(
+    doc_id: str,
+    pages: Sequence[int],
+    consensus: Sequence[Consensus],
+    rejected: Sequence[str],
+    jurors: Sequence[str] = JURY,
+    min_votes: int = 2,
+    today: str | None = None,
+) -> str:
+    """Human-readable audit log (`<doc_id>.jury.md`) with every juror's vote and rejections."""
+    stamp = today or date.today().isoformat()
+    unanimous = sum(1 for c in consensus if c.kept is not None and c.votes == len(jurors))
+    majority = sum(1 for c in consensus if c.kept is not None and c.votes < len(jurors))
+    dropped = sum(1 for c in consensus if c.kept is None)
+    lines = [
+        f"# Independent KPI Jury Audit: `{doc_id}`, {stamp}",
+        "",
+        f"- Pages: {sorted(set(pages))}",
+        f"- Jurors: {', '.join(short(j) for j in jurors)} (rule: {min_votes} of {len(jurors)})",
+        f"- Kept: **{unanimous + majority}** ({unanimous} unanimous {len(jurors)}/{len(jurors)}, "
+        f"{majority} majority {min_votes}/{len(jurors)}) · Dropped: {dropped}",
+        "",
+        "| Metric | Year | Decision | " + " | ".join(short(j) for j in jurors) + " |",
+        "| --- | ---: | --- | " + " | ".join("---" for _ in jurors) + " |",
+    ]
+    for c in consensus:
+        status = f"kept ({c.votes}/{len(jurors)})" if c.kept is not None else f"dropped ({c.votes})"
+        cells = " | ".join(_fmt_cand(c.by_juror.get(j)) for j in jurors)
+        lines.append(f"| `{c.metric}` | {c.fiscal_year} | {status} | {cells} |")
+    if rejected:
+        lines.extend(["", "## Validation Rejections", ""])
+        lines.extend(f"- {r}" for r in rejected)
+    lines.append("")
+    return "\n".join(lines)
+
+
+YAML_HEADER = """# Held-out KPI reference set for {doc_id} (pages {pages}), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury) reading the raw page tables and notes without
+# sharing code or prompts with llm_mapper. See {doc_id}.jury.md for full per-juror votes.
+"""
+
+
+def write_outputs(
+    doc_id: str,
+    gold_dict: dict[str, Any],
+    audit_md: str,
+    out_dir: Path = GOLD_DIR,
+) -> tuple[Path, Path]:
+    yaml_path = out_dir / f"{doc_id}.yaml"
+    md_path = out_dir / f"{doc_id}.jury.md"
+    header = YAML_HEADER.format(doc_id=doc_id, pages=gold_dict["pages"])
+    body = yaml.safe_dump(gold_dict, sort_keys=False, allow_unicode=True, width=100)
+    yaml_path.write_text(header + body, encoding="utf-8")
+    md_path.write_text(audit_md, encoding="utf-8")
+    return yaml_path, md_path
+
+
+def run_jury(
+    doc_id: str,
+    pages: Sequence[int],
+    elements: Sequence[dict[str, Any]],
+    schema: Schema,
+    *,
+    jurors: Sequence[str] = JURY,
+    min_votes: int = 2,
+    ask_fn: Ask = llm.ask,
+    workers: int = 6,
+) -> tuple[list[Consensus], list[str]]:
+    """Ask every juror independently about every requested page and take `min_votes` consensus."""
+    model = output_model(tuple(schema.metrics))
+    page_data: dict[int, tuple[list[float], str]] = {}
+    for page in sorted(set(pages)):
+        tables = page_tables(elements, page)
+        if not tables:
+            raise ValueError(f"{doc_id}: page {page} has no tables")
+        numbers = table_numbers(tables)
+        prompt = build_prompt(doc_id, page, tables, page_notes(elements, page), schema)
+        page_data[page] = (numbers, prompt)
+
+    jobs = [(juror, page, page_data[page][1]) for page in sorted(page_data) for juror in jurors]
+    replies = llm.in_parallel(
+        lambda job: ask_fn(job[2], model, jury_config(job[0])),
+        jobs,
+        workers=workers,
+    )
+
+    listings: dict[str, list[Candidate]] = defaultdict(list)
+    rejected: list[str] = []
+    for (juror, page, _), reply in zip(jobs, replies, strict=True):
+        cands, errs = validate_reply(reply, juror, page, page_data[page][0], schema)
+        listings[juror].extend(cands)
+        rejected.extend(errs)
+
+    consensus = agree(listings, jurors=jurors, min_votes=min_votes)
+    return consensus, rejected
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Build a held-out KPI evaluation set using a 3-model jury."
+    )
+    parser.add_argument("--doc", required=True, help="report doc_id (e.g. amd_fy2025_crr)")
+    parser.add_argument("--pages", nargs="+", type=int, required=True, help="table pages to cover")
+    parser.add_argument("--split", choices=["dev", "test"], default="test")
+    parser.add_argument("--out-dir", type=Path, default=GOLD_DIR)
+    parser.add_argument("--workers", type=int, default=6)
+    args = parser.parse_args(argv)
+
+    elements, _ = viewer.read_clean(args.doc)
+    if not elements:
+        print(f"{args.doc}: no clean output; run the pipeline first", file=sys.stderr)
+        return 1
+
+    schema = load_schema()
+    llm.USAGE.clear()
+    consensus, rejected = run_jury(args.doc, args.pages, elements, schema, workers=args.workers)
+    gold_dict = to_gold_dict(args.doc, args.pages, consensus, split=args.split)
+    audit_md = audit_markdown(args.doc, args.pages, consensus, rejected)
+    yaml_path, md_path = write_outputs(args.doc, gold_dict, audit_md, out_dir=args.out_dir)
+
+    cost = llm.usage_metrics().get("usage_cost_usd", 0.0)
+    kept = len(gold_dict["observations"])
+    unanimous = sum(1 for c in consensus if c.kept is not None and c.votes == len(JURY))
+    dropped = sum(1 for c in consensus if c.kept is None)
+    print(
+        f"{yaml_path}: {kept} observations ({unanimous} unanimous, {kept - unanimous} 2/3, "
+        f"{dropped} dropped, {len(rejected)} rejected), audit {md_path.name}, jury ${cost:.3f}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

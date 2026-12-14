@@ -1,0 +1,181 @@
+# Held-out KPI reference set for amd_fy2025_crr (pages [100]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury) reading the raw page tables and notes without
+# sharing code or prompts with llm_mapper. See amd_fy2025_crr.jury.md for full per-juror votes.
+doc_id: amd_fy2025_crr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading raw page tables on 2026-12-14, verified against printed cell values; see amd_fy2025_crr.jury.md.'
+split: test
+pages:
+- 100
+footnotes: {}
+observations:
+- metric: energy_consumption
+  fiscal_year: 2023
+  value: 233
+  unit: GWh
+  page: 100
+  label: Total Absolute Energy Use
+- metric: energy_consumption
+  fiscal_year: 2024
+  value: 264
+  unit: GWh
+  page: 100
+  label: Total Absolute Energy Use
+- metric: energy_consumption
+  fiscal_year: 2025
+  value: 299
+  unit: GWh
+  page: 100
+  label: Total Absolute Energy Use
+- metric: renewable_electricity_share
+  fiscal_year: 2023
+  value: 46
+  unit: '%'
+  page: 100
+  label: '% of Total Electricity Use from Renewable Sources'
+- metric: renewable_electricity_share
+  fiscal_year: 2024
+  value: 50
+  unit: '%'
+  page: 100
+  label: '% of Total Electricity Use from Renewable Sources'
+- metric: renewable_electricity_share
+  fiscal_year: 2025
+  value: 58
+  unit: '%'
+  page: 100
+  label: '% of Total Electricity Use from Renewable Sources'
+- metric: scope1
+  fiscal_year: 2023
+  value: 10008
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 Emissions lx
+- metric: scope1
+  fiscal_year: 2024
+  value: 12419
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 Emissions lx
+- metric: scope1
+  fiscal_year: 2025
+  value: 13586
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 Emissions lx
+- metric: scope1_2_market
+  fiscal_year: 2023
+  value: 46606
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 and 2 Market-based Emissions
+- metric: scope1_2_market
+  fiscal_year: 2024
+  value: 44190
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 and 2 Market-based Emissions
+- metric: scope1_2_market
+  fiscal_year: 2025
+  value: 42972
+  unit: mtCO2e
+  page: 100
+  label: Scope 1 and 2 Market-based Emissions
+- metric: scope2_location
+  fiscal_year: 2023
+  value: 80839
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Location-based Emissions
+- metric: scope2_location
+  fiscal_year: 2024
+  value: 91579
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Location-based Emissions
+- metric: scope2_location
+  fiscal_year: 2025
+  value: 106678
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Location-based Emissions
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 36597
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Market-based Emissions lxi
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 31771
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Market-based Emissions lxi
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 29386
+  unit: mtCO2e
+  page: 100
+  label: Scope 2 Market-based Emissions lxi
+- metric: scope3
+  fiscal_year: 2023
+  value: 23126774
+  unit: mtCO2e
+  page: 100
+  label: Estimated Scope 3 Emissions lxiii
+- metric: scope3
+  fiscal_year: 2024
+  value: 24622646
+  unit: mtCO2e
+  page: 100
+  label: Estimated Scope 3 Emissions lxiii
+- metric: scope3
+  fiscal_year: 2025
+  value: 24078447
+  unit: mtCO2e
+  page: 100
+  label: Estimated Scope 3 Emissions lxiii
+- metric: waste_generated
+  fiscal_year: 2023
+  value: 1348
+  unit: metric tons
+  page: 100
+  label: Total Waste Generated (non-hazardous and hazardous) (metric tons)
+- metric: waste_generated
+  fiscal_year: 2024
+  value: 1564
+  unit: metric tons
+  page: 100
+  label: Total Waste Generated (non-hazardous and hazardous) (metric tons)
+- metric: waste_generated
+  fiscal_year: 2025
+  value: 1545
+  unit: metric tons
+  page: 100
+  label: Total Waste Generated (non-hazardous and hazardous) (metric tons)
+- metric: water_consumption
+  fiscal_year: 2025
+  value: 32
+  unit: million liters
+  page: 100
+  label: Total Water Consumption (million liters)
+- metric: water_withdrawal
+  fiscal_year: 2023
+  value: 225
+  unit: million liters
+  page: 100
+  label: Water Withdrawal (million liters)
+- metric: water_withdrawal
+  fiscal_year: 2024
+  value: 267
+  unit: million liters
+  page: 100
+  label: Water Withdrawal (million liters)
+- metric: water_withdrawal
+  fiscal_year: 2025
+  value: 266
+  unit: million liters
+  page: 100
+  label: Water Withdrawal (million liters)
