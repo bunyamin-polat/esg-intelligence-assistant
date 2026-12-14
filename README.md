@@ -16,10 +16,10 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Available (web app; about 10–25 s a page to build) |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts (one line per company, restated values marked), summaries and corpus-wide Q&A | Available (25 reports) |
-| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; the query graph evaluated on three FY2025 reports) |
+| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; query graph and bounded agent evaluated across the five companies) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (25 reports and uploads) |
 | 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (25 reports; tested on three reports from outside the corpus) |
-| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); a hybrid search (BM25 + embeddings) finds the passages a question needs, chosen by experiment | Available (all reports; evaluated on the pilot) |
+| 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); single-report hybrid search (BM25 + Voyage embeddings) and company/year-stratified hybrid search across multiple reports, chosen by experiment | Available (all reports; evaluated on pilot and 25-report corpus) |
 | 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | Available (all reports; evaluated on five reports) |
 | 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | Available (all reports; evaluated on the pilot) |
 | ⚙️ | **Reproducible data pipeline**: one command rebuilds the corpus from the report catalogue, with data validation | Available |
@@ -362,6 +362,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [x] Query graph with LangGraph
 - [x] Web app (React + FastAPI): ask, compare, report view, upload, Docker image
 - [x] Scale-up to 25 reports: one series per company, tested on reports from outside the corpus
+- [x] Phase 9 evaluation suite (E19, E24–E27): held-out jury KPI test, semantic QA quality & model tier, 25-report retrieval ablation, workflow vs. bounded agent, NER stability & jury silver set
 - [ ] Deployment on Google Cloud Run
 
 ## License

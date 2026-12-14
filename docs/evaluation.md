@@ -2,6 +2,26 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
+## Experiment summary (E1–E27)
+
+| # | Area | Question | Baseline | Chosen / Result | Key Evidence |
+| --- | --- | --- | --- | --- | --- |
+| E1–E4 | KPI extraction | Method, prompt, model, broken-table fallback | Rules (dev F1 `0.628`, test `0.673`) | Hybrid LLM row-mapper + code cell reader (`prompt v1`, PDF fallback, `Qwen3.8 27B`) | Dev F1 **`1.000`**; Amazon test **`0.891`** (0 wrong values) |
+| E5–E6b | Pilot retrieval | Chunking, table representation, retriever, embeddings | Fixed chunks + keyword/BM25 | Section chunks + table-row sentences + hybrid RRF | Pilot `R@5` **`0.941`**, `R@budget` **`1.000`** |
+| E7–E10, E15 | Entity extraction | Extractor, prompt, boundaries, label merge, entity context | Dictionary (F1 `0.346`) | Page-level LLM (`ner_llm_v3`, 8 labels, 2nd context pass) | Pilot exact F1 **`0.886`** (3-run mean) |
+| E11 | Summaries | Whole-report vs. map-reduce summarization | Map-reduce | Whole-report template + deterministic number check | ~92% jury-supported bullets, 99% numbers on page, targets F1 `0.85`, `$0.05`/report |
+| E12 | Models & providers | Local vs. OpenRouter API & model family trade-off | Local Ollama `qwen3.8:27b` | `Qwen3.8 27B` (`fp8` via OpenRouter; Ollama fallback) | Matches local accuracy at ~10× speed; ~$0.10/eval |
+| E13–E13b | API embeddings & RRF | Embedding model & BM25 fusion weight | `embeddinggemma-2:740m`, BM25 ×1.0 | `voyage-4-large` + BM25 `×0.1` | Pilot `R@5` **`0.941`** (question) / **`0.863`** (paraphrase) |
+| E17–E17b | Cross-report QA | Plain RAG chain vs. LangGraph SQLite `Query Graph` | RAG chain (`0.571` on `esg5`) | `Query Graph` for multi-report, RAG chain for single report | `esg5` **`1.000`** (`17/17`, `3.6 s`), single report `1.000` (`1.3 s`, 2.5× faster) |
+| E19 | Semantic QA & model tier | 3-model claim faithfulness/relevancy & Medium vs. Strong | `Qwen3.8 27B` vs. `GPT-6.2 Sol` | Keep `Qwen3.8 27B` (`fp8`); architecture beats model scale | `esg5` chain `0.555` for **both** models; `Qwen + Graph` **`1.000`** (citeR `0.933` vs. `0.333`, 2.7× cheaper) |
+| E20 | Stage concurrency | Parallel LLM calls & per-role timeouts | Sequential calls, 300 s timeout | KPI & entities 4 parallel (`120 s` / `180 s`), summaries sequential | 2.4–5× faster within run-to-run agreement |
+| E21 | KPI stability | Why KPI builds varied (~33/475 values) | Any fp8 provider, thinking low (`2/8` stable) | Pin `DeepInfra/Wafer fp8` + `reasoning_effort: none` | **`8/8`** tables stable across 5/5 runs, 0 loops, 7.6× faster |
+| E22–E23 | Conversational QA | Follow-up rewriting & off-topic guard | Raw question (follow-ups failed) | `esg.qa.understand` (`qa_understand_v4`, DeepInfra, thinking off) | **`32/34`** understand cases; pilot gold unchanged (`1.000` / `0.991`) |
+| E24 | Held-out KPI test | Blind generalization on untouched AMD & Micron reports | Rules (`0.427` pooled, `0.537` jury set) | Frozen `llm_mapper` scored once on 3-model jury test sets | Pooled F1 **`0.951`** (`77/81`), untouched AMD+Micron **`0.933`**, **0 wrong / 0 ungrounded** |
+| E25 | Multi-report retrieval | Stratification, chunk headers, and reranker at 25-report scale | Global `hybrid` (`0.551` on `esg25_text`, `0.372` on `esg5`) | Promote `StratifiedHybridRetriever` (`len(doc_ids) > 1`, `$0`, ~60 ms) | `R@budget` **`0.671`** (`+0.120` on 25 reports) & **`0.678`** (`+0.306` on `esg5`); `esg5` graph citeR → `1.000` |
+| E26 | Workflow vs. agent | Fixed KPI graph vs. rich workflow vs. bounded 3-step agent | Fixed `Query Graph` (`0.854` `multi_hop`, `1.000` `esg5`) | Keep `Query Graph` default (`3.0 s`); expose `esg.qa.agent` for multi-hop | `bounded_agent` (pinned): `multi_hop` **`0.958`** (`+0.104`), `esg5` **`1.000`** (`$0.026`, `7.0 s`) |
+| E27 | NER stability & jury | Repeat variance (T108) & frontier models on 3 new companies | Unpinned `Qwen3.8` (Jaccard `0.663`), `dictionary` (`0.350`) | Keep `Qwen3.8 27B` (`low`): `0.923` (`$0.27/60p`) | `deepinfra_none` Jaccard **`0.877`** (`8.2×` faster) but `-0.041` silver F1; GPT (`0.892` no-self) & Gemini (`0.894` no-self, `$0.75`) fail E12 bar |
+
 ## KPI extraction
 
 ### Gold sets
