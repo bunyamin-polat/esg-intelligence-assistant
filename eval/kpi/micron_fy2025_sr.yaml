@@ -1,0 +1,208 @@
+# Held-out KPI reference set for micron_fy2025_sr (pages [92, 93, 94, 95]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury) reading the raw page tables and notes without
+# sharing code or prompts with llm_mapper. See micron_fy2025_sr.jury.md for full per-juror votes.
+doc_id: micron_fy2025_sr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading raw page tables on 2026-12-14, verified against printed cell values; see micron_fy2025_sr.jury.md.'
+split: test
+pages:
+- 92
+- 93
+- 94
+- 95
+footnotes: {}
+observations:
+- metric: energy_consumption
+  fiscal_year: 2022
+  value: 11140042
+  unit: MWh
+  page: 92
+  label: Total energy consumption
+- metric: energy_consumption
+  fiscal_year: 2023
+  value: 11388860
+  unit: MWh
+  page: 92
+  label: Total energy consumption
+- metric: energy_consumption
+  fiscal_year: 2024
+  value: 11792797
+  unit: MWh
+  page: 92
+  label: Total energy consumption
+- metric: energy_consumption
+  fiscal_year: 2025
+  value: 12428550
+  unit: MWh
+  page: 92
+  label: Total energy consumption
+- metric: renewable_electricity_share
+  fiscal_year: 2022
+  value: 2
+  unit: '%'
+  page: 92
+  label: Renewable electricity consumed
+- metric: renewable_electricity_share
+  fiscal_year: 2023
+  value: 4
+  unit: '%'
+  page: 92
+  label: Renewable electricity consumed
+- metric: renewable_electricity_share
+  fiscal_year: 2024
+  value: 9
+  unit: '%'
+  page: 92
+  label: Renewable electricity consumed
+- metric: renewable_electricity_share
+  fiscal_year: 2025
+  value: 13
+  unit: '%'
+  page: 92
+  label: Renewable electricity consumed
+- metric: scope1
+  fiscal_year: 2022
+  value: 3478449
+  unit: MTCO2e
+  page: 93
+  label: Emissions from operations (scope 1)
+- metric: scope1
+  fiscal_year: 2023
+  value: 2698572
+  unit: MTCO2e
+  page: 93
+  label: Emissions from operations (scope 1)
+- metric: scope1
+  fiscal_year: 2024
+  value: 2574449
+  unit: MTCO2e
+  page: 93
+  label: Emissions from operations (scope 1)
+- metric: scope1
+  fiscal_year: 2025
+  value: 2280963
+  unit: MTCO2e
+  page: 93
+  label: Emissions from operations (scope 1)
+- metric: scope1_2_market
+  fiscal_year: 2022
+  value: 7610655
+  unit: MTCO2e
+  page: 93
+  label: Total GHG
+- metric: scope1_2_market
+  fiscal_year: 2023
+  value: 6836634
+  unit: MTCO2e
+  page: 93
+  label: Total GHG
+- metric: scope1_2_market
+  fiscal_year: 2024
+  value: 6576978
+  unit: MTCO2e
+  page: 93
+  label: Total GHG
+- metric: scope1_2_market
+  fiscal_year: 2025
+  value: 6101940
+  unit: MTCO2e
+  page: 93
+  label: Total GHG
+- metric: scope2_market
+  fiscal_year: 2022
+  value: 4132206
+  unit: MTCO2e
+  page: 93
+  label: Emissions from purchased energy (scope 2, market-based) 7
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 4138062
+  unit: MTCO2e
+  page: 93
+  label: Emissions from purchased energy (scope 2, market-based) 7
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 4002529
+  unit: MTCO2e
+  page: 93
+  label: Emissions from purchased energy (scope 2, market-based) 7
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 3820977
+  unit: MTCO2e
+  page: 93
+  label: Emissions from purchased energy (scope 2, market-based) 7
+- metric: water_consumption
+  fiscal_year: 2022
+  value: 14590
+  unit: Thousand m 3
+  page: 94
+  label: Total water consumption
+- metric: water_consumption
+  fiscal_year: 2023
+  value: 14319
+  unit: Thousand m 3
+  page: 94
+  label: Total water consumption
+- metric: water_consumption
+  fiscal_year: 2024
+  value: 14628
+  unit: Thousand m 3
+  page: 94
+  label: Total water consumption
+- metric: water_consumption
+  fiscal_year: 2025
+  value: 15483
+  unit: Thousand m 3
+  page: 94
+  label: Total water consumption
+- metric: water_withdrawal
+  fiscal_year: 2022
+  value: 58336
+  unit: Thousand m 3
+  page: 94
+  label: Total volume of water withdrawn
+- metric: water_withdrawal
+  fiscal_year: 2023
+  value: 56138
+  unit: Thousand m 3
+  page: 94
+  label: Total volume of water withdrawn
+- metric: water_withdrawal
+  fiscal_year: 2024
+  value: 58182
+  unit: Thousand m 3
+  page: 94
+  label: Total volume of water withdrawn
+- metric: water_withdrawal
+  fiscal_year: 2025
+  value: 62033
+  unit: Thousand m 3
+  page: 94
+  label: Total volume of water withdrawn
+- metric: waste_generated
+  fiscal_year: 2022
+  value: 233712
+  unit: Metric ton
+  page: 95
+  label: Total waste
+- metric: waste_generated
+  fiscal_year: 2023
+  value: 195564
+  unit: Metric ton
+  page: 95
+  label: Total waste
+- metric: waste_generated
+  fiscal_year: 2024
+  value: 232861
+  unit: Metric ton
+  page: 95
+  label: Total waste
+- metric: waste_generated
+  fiscal_year: 2025
+  value: 287473
+  unit: Metric ton
+  page: 95
+  label: Total waste
