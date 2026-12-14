@@ -760,3 +760,44 @@ Every run is logged to MLflow (`qa_quality`) with full per-juror claim verdicts.
 3. **Single-report split confirmed semantically:** on the pilot report, `chain` equals `graph` at `1.000` across all semantic metrics while running **2.1× faster** (`1.3 s` vs. `2.7 s`) and **2× cheaper**.
 4. **Keep `Qwen3.8 27B` (`fp8`)** for both `qa_answer` and `qa_graph`.
 
+
+## Multi-report retrieval and reranker ablation (E25)
+
+Single-report retrieval (E5–E13b) reached `Recall@budget 0.94+` on the pilot report, but across 5–25 reports (`9,353` chunks) global top-k retrieval suffers from two failure modes: verbose reports crowd out shorter ones inside the 1,500-word context budget, and chunk texts do not carry their company name or fiscal year. `esg.eval.corpus_retrieval` measured seven retrieval strategies plus embedding-level headers across two benchmarks (MLflow experiment `retrieval_corpus`):
+
+- [`eval/retrieval/esg25_text.yaml`](../eval/retrieval/esg25_text.yaml): 18 cross-company narrative, target, entity, and multi-year comparison questions over all 25 official reports (`9,353` chunks).
+- [`eval/qa_corpus/esg5.yaml`](../eval/qa_corpus/esg5.yaml): the 15 answerable cross-company KPI table-row questions over the 5 latest reports (`1,743` chunks).
+
+Pre-specified promotion rule: adopt into production when `Recall@budget` improves by at least `+0.05` within the interactive latency budget.
+
+### 25-report text, target, entity, and multi-year benchmark (`esg25_text`, 9,353 chunks)
+
+| Strategy | R@5 | R@10 | **R@budget** | Full hit | MRR@10 | Latency | Extra cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hybrid` (baseline: Voyage + BM25 ×0.1) | 0.435 | 0.625 | 0.551 | 0.278 | 0.549 | 0.03 s/q | $0 |
+| `header_bm25` (company/FY prefix in BM25) | 0.519 | 0.625 | 0.579 | 0.278 | 0.544 | 0.02 s/q | $0 |
+| `stratified` (company-balanced round-robin) | 0.491 | 0.676 | 0.644 | 0.389 | 0.469 | 0.06 s/q | $0 |
+| `stratified_header` (`stratified` + BM25 header) | 0.519 | 0.676 | 0.671 | 0.444 | 0.492 | ~0.06 s/q | $0 |
+| **`stratified_year` (chosen for production)** | **0.574** | **0.704** | **0.671** | **0.444** | **0.616** | **~0.06 s/q** | **$0** |
+| `header_embed` + `stratified_year` | 0.556 | — | 0.667 | 0.444 | 0.595 | ~0.06 s/q | $0.155 one-time |
+| `rerank` (`hybrid` + Qwen3.8 listwise) | 0.565 | 0.690 | 0.662 | 0.333 | 0.727 | 2.61 s/q | $0.0007/q |
+| `stratified_rerank` (`stratified_year` + listwise) | 0.583 | 0.713 | **0.713** | **0.500** | **0.750** | 2.69 s/q | $0.0007/q |
+
+### Five-company KPI table-row benchmark (`esg5`, 1,743 chunks)
+
+| Strategy | R@5 | R@10 | **R@budget** | Full hit | MRR@10 | Latency | Extra cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hybrid` (baseline) | 0.150 | 0.439 | 0.372 | 0.333 | 0.128 | 0.02 s/q | $0 |
+| `header_bm25` | 0.278 | 0.633 | 0.544 | 0.467 | 0.228 | 0.01 s/q | $0 |
+| `stratified` | 0.239 | 0.604 | 0.610 | 0.400 | 0.243 | 0.07 s/q | $0 |
+| **`stratified_year` (chosen)** | **0.322** | **0.641** | **0.678** | **0.533** | **0.326** | **0.06 s/q** | **$0** |
+| `rerank` (`hybrid` + Qwen3.8 listwise) | 0.864 | 0.864 | 0.864 | 0.667 | 1.000 | 2.79 s/q | $0.0006/q |
+| `stratified_rerank` | 0.886 | 0.886 | 0.886 | 0.733 | 0.933 | 2.85 s/q | $0.0006/q |
+| `header_embed` + `header_bm25` | 0.741 | — | 0.960 | 0.867 | 0.583 | 0.02 s/q | $0.030 one-time |
+| `header_embed` + `stratified_year` | 0.768 | — | 0.924 | 0.800 | 0.806 | 0.06 s/q | $0.030 one-time |
+
+**Chosen (`StratifiedHybridRetriever` in `esg.indexing.retrieval` / `index.load_retriever`):**
+
+- **Promoted to production for multi-report queries (`len(doc_ids) > 1`):** `stratified_year` embeds the query once, retrieves per target `(company[, year])` bucket using company/year-prefixed BM25 (`×0.25`) + Chroma cosine, and interleaves round-robin. It lifts `Recall@budget` by **`+0.120`** on 25-report prose/target/entity queries (`0.551 → 0.671`, full hit `0.278 → 0.444`, MRR `0.549 → 0.616`) and **`+0.306`** on `esg5` (`0.372 → 0.678`) with **zero extra API cost, zero re-indexing, and ~60 ms query latency**. Single-report queries stay on the unchanged `HybridRetriever`.
+- **Not promoted by default:** API listwise reranking (`prompts/rerank_v1.md`) adds a further `+0.042` `Recall@budget` and `+0.134` MRR on 25 reports, but adds `+2.6 s` per query. Embedding-level headers (`header_embed`) dramatically boost short, nameless KPI table rows (`esg5` `0.372 → 0.960`), but add no gain over `stratified_year` on 25-report narrative/target/entity queries (`0.667` vs. `0.671`), and KPI queries are already answered from SQLite at `1.000` by `Query Graph`.
+

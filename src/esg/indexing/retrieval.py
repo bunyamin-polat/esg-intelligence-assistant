@@ -15,8 +15,10 @@ Words are lowercased, English stopwords dropped and the rest stemmed ("emissions
 
 from __future__ import annotations
 
+import math
 import re
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from functools import cache
 from typing import Any
@@ -218,6 +220,181 @@ class HybridRetriever:
     def search(self, question: str, k: int) -> list[str]:
         rankings = [r.search(question, CANDIDATES) for r in self.parts]
         return rrf(rankings, weights=self.weights)[:k]
+
+
+# --- Multi-report stratified retrieval (E25) --------------------------------------------------
+
+YEAR_RE = re.compile(r"\b(?:(?:FY|CY)\s*(\d{2}|\d{4})|(20\d{2}))\b", re.IGNORECASE)
+HEADER_BM25_WEIGHT = 0.25  # E25: company/year-prefixed BM25 carries more signal than plain BM25
+
+
+def doc_metadata(doc_ids: Sequence[str]) -> dict[str, tuple[str, int | None]]:
+    """Map each `doc_id` to `(company_key, coverage_fiscal_year)` from manifest or doc_id stem."""
+    from esg.ingestion.manifest import load_reports
+
+    by_id = {r.doc_id: (r.company, r.coverage_fiscal_year) for r in load_reports()}
+    out: dict[str, tuple[str, int | None]] = {}
+    for doc_id in doc_ids:
+        if doc_id in by_id:
+            out[doc_id] = by_id[doc_id]
+        else:
+            parts = doc_id.split("_")
+            year = next((int(p[2:]) for p in parts if p.startswith("fy") and p[2:].isdigit()), None)
+            out[doc_id] = (parts[0], year)
+    return out
+
+
+def chunk_header(doc_id: str, meta: dict[str, tuple[str, int | None]]) -> str:
+    """Short company and fiscal-year prefix prepended to chunks for multi-report BM25 (E25)."""
+    from esg.ingestion.manifest import display_name
+
+    company, fy = meta.get(doc_id, (doc_id.split("_")[0], None))
+    name = display_name(company)
+    return f"{name} FY{fy} {fy}" if fy else name
+
+
+def prefix_chunks(chunks: Sequence[Chunk], meta: dict[str, tuple[str, int | None]]) -> list[Chunk]:
+    """Copy chunks with `<Company> FY<year> <year>` prepended to `text` for BM25 indexing."""
+    return [
+        Chunk(
+            chunk_id=c.chunk_id,
+            doc_id=c.doc_id,
+            strategy=c.strategy,
+            text=f"{chunk_header(c.doc_id, meta)}\n{c.text}",
+            pages=c.pages,
+            element_ids=c.element_ids,
+            boxes=c.boxes,
+            row=c.row,
+        )
+        for c in chunks
+    ]
+
+
+def mentioned_companies(question: str, companies: Sequence[str]) -> list[str]:
+    """Which companies in `companies` are explicitly named (or aliased) in `question`."""
+    from esg.ingestion.manifest import display_name, load_companies
+
+    cfg = load_companies()
+    low = question.lower()
+    found: list[str] = []
+    for co in companies:
+        terms = [co, display_name(co)]
+        entry = cfg.get(co) or {}
+        if entry.get("name"):
+            terms.append(str(entry["name"]))
+        terms.extend(str(a) for a in (entry.get("aliases") or ()))
+        if any(re.search(rf"\b{re.escape(t.lower())}\b", low) for t in terms if t):
+            found.append(co)
+    return found
+
+
+def mentioned_years(question: str, available_years: set[int]) -> list[int]:
+    """Which report fiscal years present in `available_years` are named in `question`."""
+    found: list[int] = []
+    for m in YEAR_RE.finditer(question):
+        raw = m.group(1) or m.group(2)
+        year = 2000 + int(raw) if len(raw) == 2 else int(raw)
+        if year in available_years and year not in found:
+            found.append(year)
+    return found
+
+
+def round_robin(buckets: Sequence[Sequence[str]], limit: int) -> list[str]:
+    """Interleave ranked chunk ids evenly across buckets without duplicates."""
+    out: list[str] = []
+    seen: set[str] = set()
+    iters = [iter(b) for b in buckets]
+    while iters and len(out) < limit:
+        active = []
+        for it in iters:
+            nxt = next((cid for cid in it if cid not in seen), None)
+            if nxt is not None:
+                seen.add(nxt)
+                out.append(nxt)
+                if len(out) >= limit:
+                    return out
+                active.append(it)
+        iters = active
+    return out
+
+
+class StratifiedHybridRetriever:
+    """Company- and year-balanced hybrid retriever for multi-report queries (E25).
+
+    Embeds the question once, runs hybrid (company/year-prefixed BM25 + Chroma cosine) within each
+    target `(company[, year])` bucket, and interleaves results round-robin so no verbose report
+    can starve another out of the 1,500-word context budget.
+    """
+
+    def __init__(
+        self,
+        doc_ids: Sequence[str],
+        chunks: Sequence[Chunk],
+        embedding: Any,
+        meta: dict[str, tuple[str, int | None]] | None = None,
+        bm25_weight: float = HEADER_BM25_WEIGHT,
+    ) -> None:
+        self.doc_ids = list(doc_ids)
+        self.embedding = embedding
+        self.meta = meta or doc_metadata(doc_ids)
+        self.bm25_weight = bm25_weight
+        self.companies = list(dict.fromkeys(self.meta[d][0] for d in doc_ids))
+        self.docs_by_company: dict[str, list[str]] = defaultdict(list)
+        for d in doc_ids:
+            self.docs_by_company[self.meta[d][0]].append(d)
+        self.chunks_by_doc: dict[str, list[Chunk]] = defaultdict(list)
+        for c in chunks:
+            self.chunks_by_doc[c.doc_id].append(c)
+        self._bm25: dict[tuple[str, ...], BM25Retriever] = {}
+        # Pre-build per-company BM25 indexes once at load time so query latency stays ~50 ms
+        for co_docs in self.docs_by_company.values():
+            self._bm25_for(co_docs)
+
+    def _bm25_for(self, docs: Sequence[str]) -> BM25Retriever:
+        key = tuple(sorted(docs))
+        if key not in self._bm25:
+            subset = [c for d in docs for c in self.chunks_by_doc[d]]
+            self._bm25[key] = BM25Retriever(prefix_chunks(subset, self.meta))
+        return self._bm25[key]
+
+    def _buckets(self, question: str) -> list[list[str]]:
+        targets = mentioned_companies(question, self.companies) or list(self.companies)
+        buckets: list[list[str]] = []
+        for co in targets:
+            co_docs = self.docs_by_company[co]
+            if len(co_docs) > 1:
+                years_avail = {self.meta[d][1] for d in co_docs if self.meta[d][1] is not None}
+                asked_years = mentioned_years(question, years_avail)
+                if asked_years:
+                    for yr in asked_years:
+                        yr_docs = [d for d in co_docs if self.meta[d][1] == yr]
+                        if yr_docs:
+                            buckets.append(yr_docs)
+                    continue
+            buckets.append(co_docs)
+        return buckets
+
+    def search(self, question: str, k: int) -> list[str]:
+        buckets = self._buckets(question)
+        if not buckets:
+            return []
+        vector = self.embedding.embed_one(question)
+        if vector is None:
+            return []
+        per_bucket = max(12, math.ceil(k / len(buckets)) + 4)
+        depth = max(per_bucket, CANDIDATES)
+        ranked_buckets = []
+        for docs in buckets:
+            n_avail = sum(len(self.chunks_by_doc[d]) for d in docs)
+            if not n_avail:
+                continue
+            lim = min(depth, n_avail)
+            dense = self.embedding.search_vector(vector, lim, docs)
+            sparse = self._bm25_for(docs).search(question, lim)
+            ranked_buckets.append(
+                rrf([sparse, dense], weights=(self.bm25_weight, 1.0))[:per_bucket]
+            )
+        return round_robin(ranked_buckets, k)
 
 
 def make_retriever(
