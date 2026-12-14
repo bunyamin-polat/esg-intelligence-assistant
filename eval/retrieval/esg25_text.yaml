@@ -1,0 +1,167 @@
+# Cross-report narrative, target, entity, and multi-year retrieval benchmark across all 25
+# official ESG reports (E25). Every evidence location is verified against data/processed/chunks/.
+name: esg25_text
+status: verified
+scope:
+  - amazon_fy2021_sr
+  - amazon_fy2022_sr
+  - amazon_fy2023_sr
+  - amazon_fy2024_sr
+  - amazon_fy2025_sr
+  - amd_fy2021_crr
+  - amd_fy2022_crr
+  - amd_fy2023_crr
+  - amd_fy2024_crr
+  - amd_fy2025_crr
+  - equinix_fy2021_sr
+  - equinix_fy2022_sr
+  - equinix_fy2023_sr
+  - equinix_fy2024_sr
+  - equinix_fy2025_sr
+  - micron_fy2021_sr
+  - micron_fy2022_sr
+  - micron_fy2023_sr
+  - micron_fy2024_sr
+  - micron_fy2025_sr
+  - nvidia_fy2021_csr
+  - nvidia_fy2022_crr
+  - nvidia_fy2023_crr
+  - nvidia_fy2024_sr
+  - nvidia_fy2025_sr
+questions:
+  - id: r01
+    type: target
+    question: "Compare the net-zero target years reported by Amazon, Equinix, and Micron in their FY2025 sustainability reports."
+    key_facts: ["2040", "CY50"]
+    evidence:
+      - ["amazon_fy2025_sr 2 #/texts/6", "amazon_fy2025_sr 5 #/tables/0", "amazon_fy2025_sr 7 #/texts/136", "amazon_fy2025_sr 7 #/texts/154", "amazon_fy2025_sr 12 #/texts/272"]
+      - ["equinix_fy2025_sr 12 #/texts/246"]
+      - ["micron_fy2025_sr 34 #/texts/643", "micron_fy2025_sr 35 #/tables/1"]
+  - id: r02
+    type: target
+    question: "What are the 2030 Scope 1 and Scope 2 absolute GHG reduction targets of NVIDIA, AMD, Micron, and Equinix?"
+    key_facts: ["50%", "42%"]
+    evidence:
+      - ["nvidia_fy2025_sr 12 #/texts/326"]
+      - ["amd_fy2025_crr 33 #/texts/515", "amd_fy2025_crr 114 #/texts/1777"]
+      - ["micron_fy2025_sr 34 #/texts/635", "micron_fy2025_sr 34 #/texts/643", "micron_fy2025_sr 35 #/tables/1", "micron_fy2025_sr 88 #/tables/17"]
+      - ["equinix_fy2025_sr 4 #/texts/51", "equinix_fy2025_sr 12 #/texts/246"]
+  - id: r03
+    type: target
+    question: "Compare the 2030 water conservation or water-positive goals of Amazon and Micron."
+    key_facts: ["water positive", "75%"]
+    evidence:
+      - ["amazon_fy2025_sr 3 #/texts/48", "amazon_fy2025_sr 14 #/texts/324", "amazon_fy2025_sr 50 #/texts/1169"]
+      - ["micron_fy2025_sr 34 #/texts/635", "micron_fy2025_sr 34 #/texts/643", "micron_fy2025_sr 35 #/tables/1", "micron_fy2025_sr 94 #/texts/1901"]
+  - id: r04
+    type: target
+    question: "How do NVIDIA, AMD, and Equinix set GHG or science-based target engagement goals for their suppliers?"
+    key_facts: ["67%", "100%", "66%"]
+    evidence:
+      - ["nvidia_fy2025_sr 11 #/texts/300"]
+      - ["amd_fy2025_crr 4 #/texts/30", "amd_fy2025_crr 10 #/texts/142", "amd_fy2025_crr 30 #/texts/457", "amd_fy2025_crr 40 #/texts/624", "amd_fy2025_crr 114 #/texts/1777"]
+      - ["equinix_fy2025_sr 12 #/texts/246"]
+  - id: r05
+    type: target
+    question: "Compare the 100% renewable electricity milestones reported by NVIDIA, Micron, Equinix, and Amazon."
+    key_facts: ["100%", "2030", "2023"]
+    evidence:
+      - ["nvidia_fy2025_sr 6 #/texts/120", "nvidia_fy2025_sr 11 #/texts/298", "nvidia_fy2025_sr 11 #/texts/302", "nvidia_fy2025_sr 11 #/texts/306", "nvidia_fy2025_sr 12 #/texts/340", "nvidia_fy2025_sr 30 #/tables/12", "nvidia_fy2025_sr 39 #/texts/796"]
+      - ["micron_fy2025_sr 5 #/texts/67", "micron_fy2025_sr 9 #/texts/188", "micron_fy2025_sr 34 #/texts/635", "micron_fy2025_sr 34 #/texts/643", "micron_fy2025_sr 35 #/tables/1", "micron_fy2025_sr 35 #/texts/660", "micron_fy2025_sr 38 #/texts/736"]
+      - ["equinix_fy2025_sr 12 #/texts/246", "equinix_fy2025_sr 17 #/texts/510", "equinix_fy2025_sr 64 #/texts/1761"]
+      - ["amazon_fy2025_sr 5 #/tables/0"]
+  - id: r06
+    type: narrative
+    question: "Compare how NVIDIA, AMD, and Micron manage 3TG conflict minerals in their supply chains."
+    key_facts: ["3TG", "conflict"]
+    evidence:
+      - ["nvidia_fy2025_sr 18 #/texts/474"]
+      - ["amd_fy2025_crr 73 #/texts/1255", "amd_fy2025_crr 73 #/texts/1259"]
+      - ["micron_fy2025_sr 50 #/texts/1026"]
+  - id: r07
+    type: entity
+    question: "How do AMD, NVIDIA, and Micron report using Responsible Business Alliance (RBA) supplier audits?"
+    key_facts: ["RBA"]
+    evidence:
+      - ["amd_fy2025_crr 6 #/texts/60", "amd_fy2025_crr 70 #/texts/1192", "amd_fy2025_crr 71 #/texts/1200", "amd_fy2025_crr 72 #/texts/1230", "amd_fy2025_crr 72 #/texts/1236", "amd_fy2025_crr 120 #/texts/1868"]
+      - ["nvidia_fy2025_sr 19 #/texts/492", "nvidia_fy2025_sr 20 #/texts/504", "nvidia_fy2025_sr 26 #/texts/671"]
+      - ["micron_fy2025_sr 9 #/texts/193", "micron_fy2025_sr 18 #/texts/377", "micron_fy2025_sr 49 #/texts/1004"]
+  - id: r08
+    type: narrative
+    question: "Compare how NVIDIA and Equinix describe liquid cooling systems for data centers."
+    key_facts: ["liquid cooling"]
+    evidence:
+      - ["nvidia_fy2025_sr 13 #/texts/357"]
+      - ["equinix_fy2025_sr 26 #/texts/929"]
+  - id: r09
+    type: entity
+    question: "Which facilities or design standards do NVIDIA and Equinix report under LEED green building certification?"
+    key_facts: ["LEED"]
+    evidence:
+      - ["nvidia_fy2025_sr 12 #/texts/340", "nvidia_fy2025_sr 13 #/texts/357"]
+      - ["equinix_fy2025_sr 22 #/texts/813"]
+  - id: r10
+    type: entity
+    question: "Which companies among NVIDIA, AMD, Micron, and Equinix report ISO 14001 environmental management certification?"
+    key_facts: ["ISO 14001"]
+    evidence:
+      - ["nvidia_fy2025_sr 12 #/texts/335"]
+      - ["amd_fy2025_crr 30 #/texts/475", "amd_fy2025_crr 32 #/texts/501", "amd_fy2025_crr 39 #/texts/615", "amd_fy2025_crr 65 #/texts/1097"]
+      - ["micron_fy2025_sr 64 #/texts/1361", "micron_fy2025_sr 79 #/tables/8", "micron_fy2025_sr 80 #/tables/9", "micron_fy2025_sr 81 #/tables/10"]
+      - ["equinix_fy2025_sr 28 #/texts/975", "equinix_fy2025_sr 28 #/texts/977", "equinix_fy2025_sr 28 #/texts/981"]
+  - id: r11
+    type: narrative
+    question: "How do Amazon and Equinix describe nuclear energy or small modular reactors in their FY2025 reports?"
+    key_facts: ["nuclear"]
+    evidence:
+      - ["amazon_fy2025_sr 6 #/texts/100", "amazon_fy2025_sr 7 #/texts/136", "amazon_fy2025_sr 10 #/texts/237", "amazon_fy2025_sr 11 #/texts/248", "amazon_fy2025_sr 11 #/texts/253", "amazon_fy2025_sr 50 #/texts/1169"]
+      - ["equinix_fy2025_sr 65 #/texts/1783"]
+  - id: r12
+    type: target
+    question: "Compare the AI computing energy-efficiency or GPU intensity targets of AMD and NVIDIA."
+    key_facts: ["20x", "75%"]
+    evidence:
+      - ["amd_fy2025_crr 10 #/texts/123", "amd_fy2025_crr 29 #/texts/441", "amd_fy2025_crr 30 #/texts/457"]
+      - ["nvidia_fy2025_sr 12 #/texts/326"]
+  - id: r13
+    type: target
+    question: "Compare Micron and Amazon on their 2030 waste reduction or landfill diversion targets."
+    key_facts: ["95%", "50%"]
+    evidence:
+      - ["micron_fy2025_sr 34 #/texts/635", "micron_fy2025_sr 34 #/texts/643", "micron_fy2025_sr 35 #/tables/1", "micron_fy2025_sr 42 #/texts/837"]
+      - ["amazon_fy2025_sr 17 #/texts/392", "amazon_fy2025_sr 18 #/texts/422"]
+  - id: r14
+    type: multi_year
+    question: "Compare what Amazon reported on its 100,000 electric delivery vehicles goal in its FY2022 report versus its FY2025 report."
+    key_facts: ["100,000", "electric"]
+    evidence:
+      - ["amazon_fy2022_sr 3 #/texts/39", "amazon_fy2022_sr 6 #/texts/130", "amazon_fy2022_sr 9 #/texts/203", "amazon_fy2022_sr 11 #/texts/260", "amazon_fy2022_sr 16 #/texts/512"]
+      - ["amazon_fy2025_sr 7 #/texts/154", "amazon_fy2025_sr 9 #/texts/216"]
+  - id: r15
+    type: multi_year
+    question: "How did AMD describe its 30x25 AI and HPC energy efficiency goal in its FY2022 report compared with its FY2025 report?"
+    key_facts: ["30x", "2025"]
+    evidence:
+      - ["amd_fy2022_crr 5 #/texts/40", "amd_fy2022_crr 8 #/texts/132", "amd_fy2022_crr 29 #/texts/584", "amd_fy2022_crr 34 #/texts/729"]
+      - ["amd_fy2025_crr 42 #/texts/658"]
+  - id: r16
+    type: multi_year
+    question: "Compare how Micron discussed its  billion environmental investment commitment by 2028 in its FY2022 and FY2025 reports."
+    key_facts: ["1 billion", "2028"]
+    evidence:
+      - ["micron_fy2022_sr 27 #/texts/459", "micron_fy2022_sr 31 #/texts/546"]
+      - ["micron_fy2025_sr 34 #/texts/638"]
+  - id: r17
+    type: multi_year
+    question: "What did Equinix report on Power Usage Effectiveness (PUE) in its FY2023 report compared with its FY2025 2030 PUE target?"
+    key_facts: ["PUE", "1.33"]
+    evidence:
+      - ["equinix_fy2023_sr 3 #/texts/12", "equinix_fy2023_sr 6 #/texts/85", "equinix_fy2023_sr 7 #/tables/1", "equinix_fy2023_sr 25 #/tables/26"]
+      - ["equinix_fy2025_sr 12 #/texts/246", "equinix_fy2025_sr 15 #/texts/445"]
+  - id: r18
+    type: multi_year
+    question: "Compare NVIDIA renewable electricity progress toward its 100% FY25 target in its FY2022 report versus its FY2025 report."
+    key_facts: ["100%", "renewable"]
+    evidence:
+      - ["nvidia_fy2022_crr 53 #/tables/22", "nvidia_fy2022_crr 53 #/texts/714"]
+      - ["nvidia_fy2025_sr 6 #/texts/120", "nvidia_fy2025_sr 11 #/texts/298", "nvidia_fy2025_sr 11 #/texts/302", "nvidia_fy2025_sr 11 #/texts/306", "nvidia_fy2025_sr 12 #/texts/340", "nvidia_fy2025_sr 30 #/tables/12", "nvidia_fy2025_sr 39 #/texts/796"]
