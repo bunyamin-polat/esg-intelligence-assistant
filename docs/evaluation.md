@@ -697,6 +697,70 @@ v3 refused four report questions as off topic, among them "Which companies produ
 **Chosen:** `qa_understand_v4.md`. On the gold set, already at its ceiling, the step brings nothing and costs nothing; it is for what the gold set does not ask: follow-ups, short and everyday questions, long ones, and questions outside the reports. Still wrong: "how much of it was diverted from landfill" was read as the diversion rate (a share, where the jury read an amount), and "Who uses more green power" as the renewable electricity share.
 
 
+## Held-out KPI generalization (E24)
+
+Amazon's carbon table (`eval/kpi/amazon_fy2025_sr.yaml`, page 46) was held out during E1–E4, but it was inspected during E12 and E21 and only covers emissions (Scope 1, Scope 2 market-based, Scope 3). To measure the pinned KPI mapper (`Qwen3.8 27B`, DeepInfra/Wafer fp8, thinking off) on untouched reports across all ten core KPIs, `esg.eval.kpi_jury` built two new `split: test` reference sets from the five-company corpus: `amd_fy2025_crr` (page 100, two environmental tables) and `micron_fy2025_sr` (pages 92–95, energy, GHG, water, and waste tables).
+
+To avoid circularity with the extractor under test, three model families distinct from Qwen (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) read the raw Markdown tables and page notes directly (`prompts/kpi_jury_v1.md`) without sharing layout parsing, unit resolution, or mapper prompts with `llm_mapper`. Deterministic code checked every proposed observation against the schema units and against numbers printed verbatim in the page's table cells, then kept only observations with at least 2-of-3 agreement on `(metric, fiscal_year, value_std)`:
+
+- [`eval/kpi/amd_fy2025_crr.yaml`](../eval/kpi/amd_fy2025_crr.yaml): **28 of 28** observations unanimous (3/3), 0 dropped, 0 rejected ($0.073; [`amd_fy2025_crr.jury.md`](../eval/kpi/amd_fy2025_crr.jury.md)).
+- [`eval/kpi/micron_fy2025_sr.yaml`](../eval/kpi/micron_fy2025_sr.yaml): **32 of 32** kept observations unanimous (3/3), 4 dropped (1/3), 0 rejected ($0.144; [`micron_fy2025_sr.jury.md`](../eval/kpi/micron_fy2025_sr.jury.md)). The 4 dropped rows were Micron's 2022–2025 `Waste reuse/recycle/recovery rate` (93–96%), which only Gemini mapped to `waste_diversion_rate`; GPT and Claude read page 95 footnotes 2 and 4 ("Waste diverted excludes energy recovery" vs. "reuse/recycle/recovery percentage includes energy recovery") and excluded it.
+
+Scored once, blind, with no changes to the prompt or schema (`uv run python -m esg.eval.kpi --method llm_mapper --split test`; all 7 calls served by DeepInfra, $0.005 total):
+
+| Report (`split: test`) | Origin | Facts | Rules F1 | `llm_mapper` P | `llm_mapper` R | `llm_mapper` F1 | Wrong value / Ungrounded | Wall time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `amazon_fy2025_sr` (p. 46) | hand | 21 | 0.000 | 1.000 | 1.000 | **1.000** | 0 / 0 | 5.1 s |
+| `amd_fy2025_crr` (p. 100) | 3-model jury (3/3) | 28 | 0.526 | 1.000 | 1.000 | **1.000** | 0 / 0 | 7.8 s |
+| `micron_fy2025_sr` (p. 92–95) | 3-model jury (3/3) | 32 | 0.545 | 0.875 | 0.875 | **0.875** | 0 / 0 | 3.7 s |
+| **Untouched jury set (AMD + Micron)** | **jury** | **60** | **0.537** | **0.933** | **0.933** | **0.933** | **0 / 0** | **11.5 s** |
+| **All `split: test` pooled** | **hand + jury** | **81** | **0.427** | **0.951** | **0.951** | **0.951** | **0 / 0** | **16.6 s** |
+
+Across all 81 test facts, the pinned hybrid mapper produced **zero wrong values, zero unit errors, and zero ungrounded numbers** (77/81 exact). Both differences on Micron trace to two table rows, highlighting concrete architectural boundaries rather than extraction noise:
+
+- **Footnote-gated definitions (`extra`, 4 facts):** `llm_mapper` reads the table grid without page footnotes, so like Gemini it mapped Micron's `Waste reuse/recycle/recovery rate4` (93–96%) to `waste_diversion_rate` without seeing footnote 4's inclusion of energy recovery.
+- **Unlabeled check totals (`missing`, 4 facts):** Micron's page 93 total row reads `"Total GHG"` rather than `"Scope 1 and 2"`; `llm_mapper` skipped it for the `scope1_2_market` check metric (not one of the ten user-facing KPIs). Across the ten user-facing KPIs alone, recall on all three test reports is 100%.
+
+Per the held-out protocol, the mapper is not tuned on these test sets; the result closes Phase 8 KPI generalization.
+
+
+## Semantic QA quality and model tier (E19)
+
+Deterministic QA scoring (`esg.eval.answers`, `esg.eval.corpus`) verifies key facts, numeric tolerance, citations, and printed numbers, but cannot catch unsupported qualitative claims or answers that dodge part of the question. `esg.eval.qa_quality` (`prompts/qa_judge_v1.md`) pairs those deterministic metrics with a three-model jury (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) that sees the exact report-period header, SQLite facts, and retrieved passages given to the answering model:
+
+- **Claim-level faithfulness:** each juror independently decomposes the answer into atomic factual claims, marks each `supported` or `not_supported` against the context, and emits an answer-level verdict (`supported` / `partly` / `not_supported`). Per question, `claim_faithfulness` is the median supported-claim ratio across jurors and `answer_faithful` is the 2-of-3 majority.
+- **Answer relevancy:** 2-of-3 majority on `relevant` (1.0), `partial` (0.5), or `irrelevant` (0.0).
+- **Leave-self-out:** whenever the evaluated answer model is one of the jury models (`GPT-6.2 Sol`), metrics are also reported over the other two families alone (`no self`) to surface any self-preference.
+
+Every run is logged to MLflow (`qa_quality`) with full per-juror claim verdicts.
+
+### Single report (`nvidia_fy2025_sr`, 20 hand-verified questions across 8 types)
+
+| System | Model | Correct | Claim Faith. | Answer Faithful (2/3) | Relevancy (2/3) | Cite Recall | Latency | Answer cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Chain (prod)** | **Qwen3.8 27B** | **1.000** | **1.000** | **1.000** | **1.000** | **1.000** | **1.3 s/q** | **$0.014** |
+| Graph | Qwen3.8 27B | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2.7 s/q | $0.028 |
+| Chain | GPT-6.2 Sol | 1.000 | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 | 1.4 s/q | $0.036 |
+
+### Five-company cross-report (`esg5`, 17 jury-checked questions)
+
+| System | Model | Correct | Claim Faith. | Answer Faithful (2/3) | Relevancy (2/3) | Cite Recall | Latency | Answer cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chain | Qwen3.8 27B | 0.555 | 0.985 | 0.941 | 0.912 | 0.372 | 1.9 s/q | $0.020 |
+| Chain | GPT-6.2 Sol | 0.555 | 1.000 *(0.971)* | 1.000 *(0.941)* | 1.000 *(0.941)* | 0.350 | 1.7 s/q | $0.037 |
+| **Graph (prod)** | **Qwen3.8 27B** | **1.000** | **1.000** | **1.000** | **1.000** | **0.933** | **3.0 s/q** | **$0.028** |
+| Graph | GPT-6.2 Sol | 1.000 | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 *(1.000)* | 0.333 | 3.3 s/q | $0.076 |
+
+*Parenthesized numbers for `GPT-6.2 Sol` are leave-self-out scores from `Gemini 4 Hydrogen` + `Claude Sonnet 5.5` only.*
+
+**Findings and decision:**
+
+1. **Architecture outweighs model scale (+0.445 correctness):** swapping Medium `Qwen3.8 27B` for frontier `GPT-6.2 Sol` on the plain RAG chain leaves cross-report correctness unchanged at `0.555` (both stay 0.985–1.000 faithful to their retrieved context, proving the bottleneck is retrieval starvation rather than hallucination). Switching `Qwen3.8 27B` from `chain` to the structured SQLite `Query Graph` lifts correctness to **`1.000`**, claim faithfulness to **`1.000`**, relevancy to **`1.000`**, and citation recall to **`0.933`**.
+2. **Medium vs. Strong on the pinned architecture:** `Qwen3.8 27B` matches `GPT-6.2 Sol` at `1.000` on every semantic and deterministic accuracy metric on both datasets while costing **2.6–2.7× less** (`$0.014` vs. `$0.036` on pilot; `$0.028` vs. `$0.076` on `esg5`) and achieving **2.8× higher source-level citation recall** on `esg5` (`0.933` vs. `0.333`, because `GPT-6.2 Sol` cited only derived `ranking:`/`sum:` facts instead of the underlying per-company table-cell facts needed by the page viewer).
+3. **Single-report split confirmed semantically:** on the pilot report, `chain` equals `graph` at `1.000` across all semantic metrics while running **2.1× faster** (`1.3 s` vs. `2.7 s`) and **2× cheaper**.
+4. **Keep `Qwen3.8 27B` (`fp8`)** for both `qa_answer` and `qa_graph`.
+
+
 ## Multi-report retrieval and reranker ablation (E25)
 
 Single-report retrieval (E5–E13b) reached `Recall@budget 0.94+` on the pilot report, but across 5–25 reports (`9,353` chunks) global top-k retrieval suffers from two failure modes: verbose reports crowd out shorter ones inside the 1,500-word context budget, and chunk texts do not carry their company name or fiscal year. `esg.eval.corpus_retrieval` measured seven retrieval strategies plus embedding-level headers across two benchmarks (MLflow experiment `retrieval_corpus`):
