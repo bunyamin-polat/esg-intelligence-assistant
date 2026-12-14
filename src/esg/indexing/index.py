@@ -161,19 +161,35 @@ class StoredEmbeddingRetriever:
 
     def __init__(self, collection: Any, doc_ids: Sequence[str], model: str) -> None:
         self.collection = collection
-        self.where = {"doc_id": {"$in": list(doc_ids)}}
+        self.doc_ids = list(doc_ids)
+        self.where = {"doc_id": {"$in": self.doc_ids}}
         self.size = len(collection.get(where=self.where, include=[])["ids"])
         self.embed_query = retrieval.ollama_embed(model)[0] if self.size else None
 
-    def search(self, question: str, k: int) -> list[str]:
+    def embed_one(self, question: str) -> list[float] | None:
+        if not self.size or self.embed_query is None:
+            return None
+        return self.embed_query([question])[0]
+
+    def search_vector(
+        self, vector: list[float], k: int, doc_ids: Sequence[str] | None = None
+    ) -> list[str]:
         if not self.size:
             return []
+        docs = list(doc_ids) if doc_ids is not None else self.doc_ids
+        if not docs:
+            return []
+        where: dict[str, Any] = {"doc_id": docs[0]} if len(docs) == 1 else {"doc_id": {"$in": docs}}
         found = self.collection.query(
-            query_embeddings=self.embed_query([question]),
+            query_embeddings=[vector],
             n_results=min(k, self.size),
-            where=self.where,
+            where=where,
         )
         return list(found["ids"][0])
+
+    def search(self, question: str, k: int) -> list[str]:
+        vector = self.embed_one(question)
+        return self.search_vector(vector, k) if vector is not None else []
 
 
 class NoChunks:
@@ -184,8 +200,8 @@ class NoChunks:
 def load_retriever(
     doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR, index_dir: Path = INDEX_DIR
 ) -> Any:
-    """The chosen retriever over the indexed reports: the stored embeddings alone (E13), or
-    fused with BM25 (`retriever: hybrid`, E6)."""
+    """The chosen retriever over the indexed reports: single-report hybrid (E6/E13b), or
+    company- and year-stratified hybrid with BM25 headers over several reports (E25)."""
     found = load_chunks(doc_ids, chunk_dir)
     if not found:
         return NoChunks()
@@ -194,6 +210,8 @@ def load_retriever(
     )
     if retrieval.SETTINGS.get("retriever", "hybrid") == "embedding":
         return embedding
+    if len(doc_ids) > 1:
+        return retrieval.StratifiedHybridRetriever(doc_ids, found, embedding)
     return retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
 
 

@@ -80,3 +80,76 @@ def test_an_embedding_model_without_prompts_is_an_error() -> None:
     assert prompts_of("embeddinggemma-2:740m")[0].startswith("task: search result")
     with pytest.raises(ValueError, match="no prompts for"):
         prompts_of("hf.co/some/model")
+
+
+def test_stratified_hybrid_balances_companies_and_years_with_one_embedding_call() -> None:
+    from esg.indexing.retrieval import StratifiedHybridRetriever
+
+    chunks = [
+        Chunk(
+            "amazon_fy2022_sr:s:0",
+            "amazon_fy2022_sr",
+            "s",
+            "100,000 electric vans",
+            (1,),
+            ("#/t/0",),
+            (),
+        ),
+        Chunk(
+            "amazon_fy2025_sr:s:0",
+            "amazon_fy2025_sr",
+            "s",
+            "100,000 electric vans 2030",
+            (1,),
+            ("#/t/1",),
+            (),
+        ),
+        Chunk(
+            "amazon_fy2025_sr:s:1",
+            "amazon_fy2025_sr",
+            "s",
+            "electric vans delivery fleet",
+            (2,),
+            ("#/t/2",),
+            (),
+        ),
+        Chunk(
+            "micron_fy2025_sr:s:0",
+            "micron_fy2025_sr",
+            "s",
+            "water conservation 75%",
+            (1,),
+            ("#/t/3",),
+            (),
+        ),
+    ]
+
+    class FakeEmbedding:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def embed_one(self, question: str) -> list[float]:
+            self.calls += 1
+            return [1.0]
+
+        def search_vector(self, vector: list[float], k: int, doc_ids: list[str]) -> list[str]:
+            return [c.chunk_id for c in chunks if c.doc_id in doc_ids][:k]
+
+    emb = FakeEmbedding()
+    docs = ["amazon_fy2022_sr", "amazon_fy2025_sr", "micron_fy2025_sr"]
+    meta = {
+        "amazon_fy2022_sr": ("amazon", 2022),
+        "amazon_fy2025_sr": ("amazon", 2025),
+        "micron_fy2025_sr": ("micron", 2025),
+    }
+    ret = StratifiedHybridRetriever(docs, chunks, emb, meta=meta)
+
+    # Multi-company query: both Amazon and Micron appear in top 2, with only 1 embed call
+    top = ret.search("Compare Amazon and Micron water and electric vans", k=4)
+    assert emb.calls == 1
+    assert {cid.split("_")[0] for cid in top[:2]} == {"amazon", "micron"}
+
+    # Multi-year single-company query: both FY2022 and FY2025 appear in top 2
+    years = ret.search("Compare Amazon electric vans in FY2022 vs FY2025", k=3)
+    assert emb.calls == 2
+    assert {cid.split(":")[0] for cid in years[:2]} == {"amazon_fy2022_sr", "amazon_fy2025_sr"}
