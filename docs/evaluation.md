@@ -723,3 +723,40 @@ Across all 81 test facts, the pinned hybrid mapper produced **zero wrong values,
 
 Per the held-out protocol, the mapper is not tuned on these test sets; the result closes Phase 8 KPI generalization.
 
+
+## Semantic QA quality and model tier (E19)
+
+Deterministic QA scoring (`esg.eval.answers`, `esg.eval.corpus`) verifies key facts, numeric tolerance, citations, and printed numbers, but cannot catch unsupported qualitative claims or answers that dodge part of the question. `esg.eval.qa_quality` (`prompts/qa_judge_v1.md`) pairs those deterministic metrics with a three-model jury (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) that sees the exact report-period header, SQLite facts, and retrieved passages given to the answering model:
+
+- **Claim-level faithfulness:** each juror independently decomposes the answer into atomic factual claims, marks each `supported` or `not_supported` against the context, and emits an answer-level verdict (`supported` / `partly` / `not_supported`). Per question, `claim_faithfulness` is the median supported-claim ratio across jurors and `answer_faithful` is the 2-of-3 majority.
+- **Answer relevancy:** 2-of-3 majority on `relevant` (1.0), `partial` (0.5), or `irrelevant` (0.0).
+- **Leave-self-out:** whenever the evaluated answer model is one of the jury models (`GPT-6.2 Sol`), metrics are also reported over the other two families alone (`no self`) to surface any self-preference.
+
+Every run is logged to MLflow (`qa_quality`) with full per-juror claim verdicts.
+
+### Single report (`nvidia_fy2025_sr`, 20 hand-verified questions across 8 types)
+
+| System | Model | Correct | Claim Faith. | Answer Faithful (2/3) | Relevancy (2/3) | Cite Recall | Latency | Answer cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Chain (prod)** | **Qwen3.8 27B** | **1.000** | **1.000** | **1.000** | **1.000** | **1.000** | **1.3 s/q** | **$0.014** |
+| Graph | Qwen3.8 27B | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2.7 s/q | $0.028 |
+| Chain | GPT-6.2 Sol | 1.000 | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 | 1.4 s/q | $0.036 |
+
+### Five-company cross-report (`esg5`, 17 jury-checked questions)
+
+| System | Model | Correct | Claim Faith. | Answer Faithful (2/3) | Relevancy (2/3) | Cite Recall | Latency | Answer cost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chain | Qwen3.8 27B | 0.555 | 0.985 | 0.941 | 0.912 | 0.372 | 1.9 s/q | $0.020 |
+| Chain | GPT-6.2 Sol | 0.555 | 1.000 *(0.971)* | 1.000 *(0.941)* | 1.000 *(0.941)* | 0.350 | 1.7 s/q | $0.037 |
+| **Graph (prod)** | **Qwen3.8 27B** | **1.000** | **1.000** | **1.000** | **1.000** | **0.933** | **3.0 s/q** | **$0.028** |
+| Graph | GPT-6.2 Sol | 1.000 | 1.000 *(1.000)* | 1.000 *(1.000)* | 1.000 *(1.000)* | 0.333 | 3.3 s/q | $0.076 |
+
+*Parenthesized numbers for `GPT-6.2 Sol` are leave-self-out scores from `Gemini 4 Hydrogen` + `Claude Sonnet 5.5` only.*
+
+**Findings and decision:**
+
+1. **Architecture outweighs model scale (+0.445 correctness):** swapping Medium `Qwen3.8 27B` for frontier `GPT-6.2 Sol` on the plain RAG chain leaves cross-report correctness unchanged at `0.555` (both stay 0.985–1.000 faithful to their retrieved context, proving the bottleneck is retrieval starvation rather than hallucination). Switching `Qwen3.8 27B` from `chain` to the structured SQLite `Query Graph` lifts correctness to **`1.000`**, claim faithfulness to **`1.000`**, relevancy to **`1.000`**, and citation recall to **`0.933`**.
+2. **Medium vs. Strong on the pinned architecture:** `Qwen3.8 27B` matches `GPT-6.2 Sol` at `1.000` on every semantic and deterministic accuracy metric on both datasets while costing **2.6–2.7× less** (`$0.014` vs. `$0.036` on pilot; `$0.028` vs. `$0.076` on `esg5`) and achieving **2.8× higher source-level citation recall** on `esg5` (`0.933` vs. `0.333`, because `GPT-6.2 Sol` cited only derived `ranking:`/`sum:` facts instead of the underlying per-company table-cell facts needed by the page viewer).
+3. **Single-report split confirmed semantically:** on the pilot report, `chain` equals `graph` at `1.000` across all semantic metrics while running **2.1× faster** (`1.3 s` vs. `2.7 s`) and **2× cheaper**.
+4. **Keep `Qwen3.8 27B` (`fp8`)** for both `qa_answer` and `qa_graph`.
+
