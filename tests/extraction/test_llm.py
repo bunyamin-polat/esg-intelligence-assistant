@@ -257,6 +257,51 @@ def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> 
     assert {(o.row, o.flags) for o in found} == {(2, ("method_not_stated",)), (4, ())}
 
 
+MICRON_LIKE = table(
+    [
+        ["", "Unit", "CY23", "FY24", "FY25"],
+        ["Emissions from operations (scope 1)", "MTCO2e", "2,698,572", "2,574,449", "2,280,963"],
+        ["Emissions from purchased energy (scope 2, market-based)", "MTCO2e", "4,138,062",
+         "4,002,529", "3,820,977"],
+        ["Scope 3", "MTCO2e", "100", "100", "100"],
+        ["Total GHG", "MTCO2e", "6,836,634", "6,576,978", "6,101,940"],
+    ]
+)  # fmt: skip
+SCOPES = ROWS(
+    rows=[
+        {"row": 1, "label": "Emissions from operations (scope 1)", "metric": "scope1",
+         "unit": "MTCO2e", "boundary": "ghg_protocol"},
+        {"row": 2, "label": "Emissions from purchased energy (scope 2, market-based)",
+         "metric": "scope2_market", "unit": "MTCO2e", "boundary": "ghg_protocol"},
+    ]
+)  # fmt: skip
+
+
+def test_a_total_row_that_adds_up_scope_1_and_2_is_their_total(monkeypatch) -> None:
+    canned(monkeypatch, SCOPES)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [MICRON_LIKE], SCHEMA, stats)
+    totals = sorted((o.fiscal_year, o.value) for o in found if o.metric == "scope1_2_market")
+    assert totals == [(2023, 6836634), (2024, 6576978), (2025, 6101940)]
+    assert stats["total_by_sum"] == 3
+
+
+def test_a_total_that_does_not_add_up_is_left_out(monkeypatch) -> None:
+    with_scope3 = table(
+        [
+            ["", "Unit", "CY23", "FY24", "FY25"],
+            ["Emissions from operations (scope 1)", "MTCO2e", "2,698,572", "2,574,449",
+             "2,280,963"],
+            ["Emissions from purchased energy (scope 2, market-based)", "MTCO2e", "4,138,062",
+             "4,002,529", "3,820,977"],
+            ["Total GHG (scopes 1-3)", "MTCO2e", "9,000,000", "9,100,000", "9,200,000"],
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, SCOPES)
+    found = llm.extract(llm.MAPPER, "r", [with_scope3], SCHEMA)
+    assert not [o for o in found if o.metric == "scope1_2_market"]
+
+
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
     merged = table(
         [
