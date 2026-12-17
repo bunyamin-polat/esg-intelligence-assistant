@@ -48,6 +48,7 @@ class MultiHopQuestion(BaseModel):
     forbidden_facts: tuple[str, ...] = ()
     amounts: tuple[tuple[float, ...], ...] = ()
     changes: tuple[float, ...] = ()
+    evidence: tuple[str, ...] = ()  # "doc_id page" where each fact stands, for the jury check
 
 
 class MultiHopBenchmark(BaseModel):
