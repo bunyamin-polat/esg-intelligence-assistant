@@ -225,7 +225,8 @@ class HybridRetriever:
 # --- Multi-report stratified retrieval (E25) --------------------------------------------------
 
 YEAR_RE = re.compile(r"\b(?:(?:FY|CY)\s*(\d{2}|\d{4})|(20\d{2}))\b", re.IGNORECASE)
-HEADER_BM25_WEIGHT = 0.25  # E25: company/year-prefixed BM25 carries more signal than plain BM25
+ACROSS = model_config("retrieval_across_reports")  # configs/models.yaml, chosen in E25
+HEADER_BM25_WEIGHT = ACROSS.get("header_bm25_weight", 0.25)  # company/year-prefixed BM25
 
 
 def doc_metadata(doc_ids: Sequence[str]) -> dict[str, tuple[str, int | None]]:

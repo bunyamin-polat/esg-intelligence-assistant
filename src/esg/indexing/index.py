@@ -200,8 +200,9 @@ class NoChunks:
 def load_retriever(
     doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR, index_dir: Path = INDEX_DIR
 ) -> Any:
-    """The chosen retriever over the indexed reports: single-report hybrid (E6/E13b), or
-    company- and year-stratified hybrid with BM25 headers over several reports (E25)."""
+    """The chosen retriever over the indexed reports: hybrid (E6/E13b), or over several reports
+    the strategy of configs/models.yaml `retrieval_across_reports` (E25: company- and
+    year-stratified hybrid with BM25 headers)."""
     found = load_chunks(doc_ids, chunk_dir)
     if not found:
         return NoChunks()
@@ -210,7 +211,7 @@ def load_retriever(
     )
     if retrieval.SETTINGS.get("retriever", "hybrid") == "embedding":
         return embedding
-    if len(doc_ids) > 1:
+    if len(doc_ids) > 1 and retrieval.ACROSS.get("strategy") == "stratified_year":
         return retrieval.StratifiedHybridRetriever(doc_ids, found, embedding)
     return retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
 
