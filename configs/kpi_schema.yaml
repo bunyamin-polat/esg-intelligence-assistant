@@ -8,7 +8,7 @@
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (only used to validate others)
-version: 4  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy
+version: 5  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
@@ -132,8 +132,10 @@ metrics:
     name: Renewable electricity share
     topic: energy
     definition: >-
-      Share of the electricity used that comes from renewable sources. Not the renewable share of
-      all energy used, which also counts fuels and heat.
+      Share of the electricity used that comes from renewable sources. A share named for renewable
+      energy is this metric when the table's consumption is electricity: an electricity row with a
+      renewable row beside it in the same unit. Not the renewable share of all energy used, which
+      also counts fuels and heat.
     labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity]
     dimension: percent
     gri: null

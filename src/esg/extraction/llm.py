@@ -438,6 +438,10 @@ def checked_rows(
             stats["rejected_unread_section"] += 1
         elif not labels_agree(mapping.label, grid.text(mapping.row, 0)):
             stats["rejected_label"] += 1
+        elif mapping.metric in OF_ELECTRICITY and share_of_all_energy(
+            grid, header_of(found, mapping.row), mapping.row
+        ):
+            stats["rejected_share_of_all_energy"] += 1
         else:
             passed.append(mapping)
     if not one_row:
@@ -538,6 +542,28 @@ def apply_rows(
             )
     out += scope_total(doc_id, table, grid, found, out, mapped, schema, stats, pdf_path)
     return out
+
+
+OF_ELECTRICITY = ("renewable_electricity_share",)  # its definition: electricity, not all energy
+ELECTRIC = re.compile(r"electric", re.IGNORECASE)
+ENERGY_USED = re.compile(  # "Energy consumption", "Total energy used", "Consumed energy"
+    r"\benergy\b.*\b(consum|use)|\b(consum|use)\w*\b.*\benergy\b", re.IGNORECASE
+)
+
+
+def share_of_all_energy(grid: Grid, lay: Layout, row: int) -> bool:
+    """Whether a share whose row and group rows do not say electricity sits in a table that
+    reports all the energy used (a row of energy consumed, not electricity): then it is the
+    renewable share of all energy, fuels and heat included, which the electricity metric is not
+    (Nestle's "Energy consumed that is renewable energy (%)" beside "Energy consumption
+    (gigajoules)"). A table whose consumption is electricity passes (Equinix's "% Renewable
+    Energy" beside "Electricity Consumption")."""
+    if any(ELECTRIC.search(t) for t in (grid.text(row, 0), *group_rows_above(grid, lay, row))):
+        return False
+    return any(
+        r != row and ENERGY_USED.search(grid.text(r, 0)) and not ELECTRIC.search(grid.text(r, 0))
+        for r in grid.rows
+    )
 
 
 TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)

@@ -9,7 +9,7 @@ import pytest
 from esg.eval.kpi import Gold, score
 from esg.extraction import llm
 from esg.extraction.schema import load_schema
-from esg.extraction.tables import Grid
+from esg.extraction.tables import Grid, layout
 
 SCHEMA = load_schema()
 ROWS, VALUES = llm.output_models(tuple(SCHEMA.metrics))
@@ -300,6 +300,36 @@ def test_a_total_that_does_not_add_up_is_left_out(monkeypatch) -> None:
     canned(monkeypatch, SCOPES)
     found = llm.extract(llm.MAPPER, "r", [with_scope3], SCHEMA)
     assert not [o for o in found if o.metric == "scope1_2_market"]
+
+
+def share_row(rows: list[list[str]], label: str) -> tuple:
+    grid = Grid.from_table(table(rows))
+    return grid, layout(grid), next(r for r in grid.rows if grid.text(r, 0) == label)
+
+
+def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
+    all_energy = [
+        ["", "2022", "2023"],
+        ["Energy consumption (gigajoules)", "92", "90"],
+        ["Energy consumed that is renewable energy (%)", "30.6", "35.0"],
+        ["Energy consumed that was supplied from grid electricity (%)", "40", "38"],
+    ]
+    nestle = "Energy consumed that is renewable energy (%)"
+    assert llm.share_of_all_energy(*share_row(all_energy, nestle))
+    electricity = [
+        ["Metric", "2022", "2023"],
+        ["Electricity Consumption", "7,750", "8,170"],
+        ["Renewable Energy", "7,430", "7,850"],
+        ["% Renewable Energy", "96%", "96%"],
+        ["Energy Intensity", "1.077", "1.007"],
+    ]
+    assert not llm.share_of_all_energy(*share_row(electricity, "% Renewable Energy"))
+    named = [
+        ["", "2024", "2025"],
+        ["Total energy used", "800", "821"],
+        ["Renewable electricity percentage", "76", "100"],
+    ]
+    assert not llm.share_of_all_energy(*share_row(named, "Renewable electricity percentage"))
 
 
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
