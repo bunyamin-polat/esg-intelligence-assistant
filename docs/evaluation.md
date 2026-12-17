@@ -17,8 +17,8 @@ Every method, model and prompt choice in this project is an experiment. Each one
 | E20 | Stage concurrency | Parallel LLM calls & per-role timeouts | Sequential calls, 300 s timeout | KPI & entities 4 parallel (`120 s` / `180 s`), summaries sequential | 2.4–5× faster within run-to-run agreement |
 | E21 | KPI stability | Why KPI builds varied (~33/475 values) | Any fp8 provider, thinking low (`2/8` stable) | Pin `DeepInfra/Wafer fp8` + `reasoning_effort: none` | **`8/8`** tables stable across 5/5 runs, 0 loops, 7.6× faster |
 | E22–E23 | Conversational QA | Follow-up rewriting & off-topic guard | Raw question (follow-ups failed) | `esg.qa.understand` (`qa_understand_v4`, DeepInfra, thinking off) | **`32/34`** understand cases; pilot gold unchanged (`1.000` / `0.991`) |
-| E24 | Held-out KPI test | Blind generalization on untouched AMD & Micron reports | Rules (`0.427` pooled, `0.537` jury set) | Frozen `llm_mapper` scored once on 3-model jury test sets | Pooled F1 **`0.951`** (`77/81`), untouched AMD+Micron **`0.933`**, **0 wrong / 0 ungrounded** |
-| E25 | Multi-report retrieval | Stratification, chunk headers, and reranker at 25-report scale | Global `hybrid` (`0.551` on `esg25_text`, `0.372` on `esg5`) | Promote `StratifiedHybridRetriever` (`len(doc_ids) > 1`, `$0`, ~60 ms) | `R@budget` **`0.671`** (`+0.120` on 25 reports) & **`0.678`** (`+0.306` on `esg5`); `esg5` graph citeR → `1.000` |
+| E24 | Held-out KPI test | Blind generalization on untouched AMD, Micron and Equinix reports | Rules (`0.427` pooled, `0.537` jury set) | Frozen `llm_mapper` on 3-model jury test sets (tables, then page images); then three general reading rules | Blind: pooled F1 `0.951` (AMD+Micron), `0.918` with Equinix; after the rules **`0.981`** (R `1.000`); **0 wrong values** throughout |
+| E25 | Multi-report retrieval | Stratification, chunk headers, and reranker at 25-report scale | Global `hybrid` (`0.542` on 14 jury-checked `esg25_text` questions, `0.372` on `esg5`) | Promote `StratifiedHybridRetriever` for several reports (`configs/models.yaml`, `$0`, ~60 ms) | `R@budget` **`0.673`** (`+0.131` on 25 reports) & **`0.678`** (`+0.306` on `esg5`); `esg5` graph citeR → `1.000` |
 | E26 | Workflow vs. agent | Fixed KPI graph vs. rich workflow vs. bounded 3-step agent | Fixed `Query Graph` (`0.854` `multi_hop`, `1.000` `esg5`) | Keep `Query Graph` default (`3.0 s`); expose `esg.qa.agent` for multi-hop | `bounded_agent` (pinned): `multi_hop` **`0.958`** (`+0.104`), `esg5` **`1.000`** (`$0.026`, `7.0 s`) |
 | E27 | NER stability & jury | Repeat variance (T108) & frontier models on 3 new companies | Unpinned `Qwen3.8` (Jaccard `0.663`), `dictionary` (`0.350`) | Keep `Qwen3.8 27B` (`low`): `0.923` (`$0.27/60p`) | `deepinfra_none` Jaccard **`0.877`** (`8.2×` faster) but `-0.041` silver F1; GPT (`0.892` no-self) & Gemini (`0.894` no-self, `$0.75`) fail E12 bar |
 
@@ -721,7 +721,7 @@ v3 refused four report questions as off topic, among them "Which companies produ
 
 Amazon's carbon table (`eval/kpi/amazon_fy2025_sr.yaml`, page 46) was held out during E1–E4, but it was inspected during E12 and E21 and only covers emissions (Scope 1, Scope 2 market-based, Scope 3). To measure the pinned KPI mapper (`Qwen3.8 27B`, DeepInfra/Wafer fp8, thinking off) on untouched reports across all ten core KPIs, `esg.eval.kpi_jury` built two new `split: test` reference sets from the five-company corpus: `amd_fy2025_crr` (page 100, two environmental tables) and `micron_fy2025_sr` (pages 92–95, energy, GHG, water, and waste tables).
 
-To avoid circularity with the extractor under test, three model families distinct from Qwen (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) read the raw Markdown tables and page notes directly (`prompts/kpi_jury_v1.md`) without sharing layout parsing, unit resolution, or mapper prompts with `llm_mapper`. Deterministic code checked every proposed observation against the schema units and against numbers printed verbatim in the page's table cells, then kept only observations with at least 2-of-3 agreement on `(metric, fiscal_year, value_std)`:
+To avoid circularity with the extractor under test, three model families distinct from Qwen (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) read Docling's Markdown tables and page notes (`prompts/kpi_jury_v1.md`): the same table cells the extractor reads, though not its unit rules or mapper prompt (see the review below for a reading that shares nothing with the pipeline). Deterministic code checked every proposed observation against the schema units and against numbers printed verbatim in the page's table cells, then kept only observations with at least 2-of-3 agreement on `(metric, fiscal_year, value_std)`:
 
 - [`eval/kpi/amd_fy2025_crr.yaml`](../eval/kpi/amd_fy2025_crr.yaml): **28 of 28** observations unanimous (3/3), 0 dropped, 0 rejected ($0.073; [`amd_fy2025_crr.jury.md`](../eval/kpi/amd_fy2025_crr.jury.md)).
 - [`eval/kpi/micron_fy2025_sr.yaml`](../eval/kpi/micron_fy2025_sr.yaml): **32 of 32** kept observations unanimous (3/3), 4 dropped (1/3), 0 rejected ($0.144; [`micron_fy2025_sr.jury.md`](../eval/kpi/micron_fy2025_sr.jury.md)). The 4 dropped rows were Micron's 2022–2025 `Waste reuse/recycle/recovery rate` (93–96%), which only Gemini mapped to `waste_diversion_rate`; GPT and Claude read page 95 footnotes 2 and 4 ("Waste diverted excludes energy recovery" vs. "reuse/recycle/recovery percentage includes energy recovery") and excluded it.
@@ -741,7 +741,40 @@ Across all 81 test facts, the pinned hybrid mapper produced **zero wrong values,
 - **Footnote-gated definitions (`extra`, 4 facts):** `llm_mapper` reads the table grid without page footnotes, so like Gemini it mapped Micron's `Waste reuse/recycle/recovery rate4` (93–96%) to `waste_diversion_rate` without seeing footnote 4's inclusion of energy recovery.
 - **Unlabeled check totals (`missing`, 4 facts):** Micron's page 93 total row reads `"Total GHG"` rather than `"Scope 1 and 2"`; `llm_mapper` skipped it for the `scope1_2_market` check metric (not one of the ten user-facing KPIs). Across the ten user-facing KPIs alone, recall on all three test reports is 100%.
 
-Per the held-out protocol, the mapper is not tuned on these test sets; the result closes Phase 8 KPI generalization.
+Per the held-out protocol, the mapper is not tuned on these test sets.
+
+### Review: a reading that shares nothing with the pipeline, and a third report (17.12)
+
+Reading Docling's tables, the jury cannot see a value Docling dropped or merged, and a value checked against Docling's cells is checked against the parser under test. `esg.eval.kpi_jury --source image` (`prompts/kpi_jury_v2.md`) gives each juror an image of the page instead (at most 1,800 pixels a side) and checks every number against the PDF's own text layer:
+
+- **AMD p. 100:** the same 28 values, all 3/3 ([`amd_fy2025_crr.image.jury.md`](../eval/kpi/amd_fy2025_crr.image.jury.md)).
+- **Micron pp. 92–95:** the same 32 values, all 3/3, and Micron's "Waste reuse/recycle/recovery rate" (93–96 %) as the diversion rate, 3/3. Footnote 4 says that rate includes energy recovery, which the schema's diversion (recycling, composting, reuse) leaves out, and the table jury left it out 2 to 1; the four rows stay out as ambiguous.
+- **New: Equinix FY2023 p. 7** ([`equinix_fy2023_sr.yaml`](../eval/kpi/equinix_fy2023_sr.yaml)), a report whose table the earlier sets did not cover: 20 values, 16 of them 3/3 and the 4 renewable shares 2/3.
+
+Scored blind, before any change, Equinix gave P 1.000, R 0.600, F1 0.750: no wrong value, 8 missing. All four test reports pooled: P 0.957, R 0.881, F1 0.918 (89 of 101). The 8 misses were two errors of reading, general ones:
+
+1. **A year column with a note** ("2019 (Baseline)") was not read as that year, so every Equinix report lost its baseline year.
+2. **A renewable share named for energy** beside an electricity consumption row ("% Renewable Energy" under "Electricity Consumption") was left out: Equinix's renewable share was missing from every report (T134). The same model took Nestlé's renewable share of all energy, beside "Energy consumption (gigajoules)", for the electricity share.
+
+Fixed by rules, not by spellings of one company:
+
+- **A year with a note** in parentheses reads as that year, unless the note makes the column a plan ("2030 (target)" stays no year).
+- **Electricity or all energy:** the renewable electricity share's definition now says a share named for renewable energy is this metric when the table's consumption is electricity (schema v5); code refuses a share whose row does not say electricity in a table that reports all the energy used, and, the other way round, a row that names electricity and not energy as the total energy used (Equinix's "Electricity Consumption", T124). Measured on the tables that had varied (3 runs each, thinking off): Equinix's share mapped 3/3 in all three reports (before 0–1/3), Nestlé's share of all energy 0/3 (before 3/3), NVIDIA's, AMD's and Nestlé's electricity shares unchanged.
+- **A Scope 1 + 2 total by its sum:** a row the model left unmapped whose label says total and whose values equal Scope 1 plus market-based Scope 2 in every year (at least two) is their total (Micron's "Total GHG"; 6,101,940 = 2,280,963 + 3,820,977).
+
+Before adopting them, the KPIs of all 25 reports and the 3 uploads were extracted again with the rules: 583 → 621 values. Equinix +27 (its renewable share and its 2019 baseline column in 2021–2024), Micron +15 (the Scope 1 + 2 total in four reports), Amazon +4 (FY2025's "Recycled" share of waste, 82 % = 100 − 16 landfilled − 2 burned for energy, which is diversion as the schema defines it), Amazon's FY2021 Scope 2 now market-based like its other years; out went Nestlé's share of all energy (3) and Alphabet's hourly carbon-free energy share (5; CFE counts nuclear power, so it is no renewable share).
+
+| Set | Before | After |
+| --- | --- | --- |
+| `amazon_fy2025_sr` (test, hand) | 1.000 | 1.000 |
+| `amd_fy2025_crr` (test, jury) | 1.000 | 1.000 |
+| `micron_fy2025_sr` (test, jury) | 0.875 | 0.941 (32/32, 4 ambiguous extras) |
+| `equinix_fy2023_sr` (test, image jury) | 0.750 | **1.000** (20/20) |
+| `nvidia_fy2025_sr` (dev, hand) | 1.000 | 1.000 |
+| Alphabet GHG table (hand, upload) | 1.000 | 1.000 (35/35) |
+| **Test sets pooled** | **0.918** | **0.981** (P 0.962, R 1.000) |
+
+No wrong value before or after. The Equinix and Micron sets showed the errors, so they are no longer held out for these rules; the rules were checked against the whole corpus, not tuned on the sets.
 
 
 ## Semantic QA quality and model tier (E19)
@@ -819,6 +852,7 @@ Pre-specified promotion rule: adopt into production when `Recall@budget` improve
 **Chosen (`StratifiedHybridRetriever` in `esg.indexing.retrieval` / `index.load_retriever`):**
 
 - **Promoted to production for multi-report queries (`len(doc_ids) > 1`):** `stratified_year` embeds the query once, retrieves per target `(company[, year])` bucket using company/year-prefixed BM25 (`×0.25`) + Chroma cosine, and interleaves round-robin. It lifts `Recall@budget` by **`+0.120`** on 25-report prose/target/entity queries (`0.551 → 0.671`, full hit `0.278 → 0.444`, MRR `0.549 → 0.616`) and **`+0.306`** on `esg5` (`0.372 → 0.678`) with **zero extra API cost, zero re-indexing, and ~60 ms query latency**. Single-report queries stay on the unchanged `HybridRetriever`.
+- **Jury check of `esg25_text` (17.12):** a jury of three model families (`esg.eval.reference_jury --hints`) checked that each question's key facts stand in its evidence elements: 14 of 18 passed; in r04, r12, r15 and r17 the listed elements did not hold the facts (they stand elsewhere on those pages, found by code too), so the four were dropped. On the 14 confirmed questions `hybrid` scores `R@budget` 0.542 and **`stratified_year` 0.673 (+0.131)**, MRR 0.532 → 0.625; `stratified_rerank` 0.667. The decision stands. The strategy is set in `configs/models.yaml` (`retrieval_across_reports`), apart from the index's own settings, so changing it re-indexes nothing.
 - **Not promoted by default:** API listwise reranking (`prompts/rerank_v1.md`) adds a further `+0.042` `Recall@budget` and `+0.134` MRR on 25 reports, but adds `+2.6 s` per query. Embedding-level headers (`header_embed`) dramatically boost short, nameless KPI table rows (`esg5` `0.372 → 0.960`), but add no gain over `stratified_year` on 25-report narrative/target/entity queries (`0.667` vs. `0.671`), and KPI queries are already answered from SQLite at `1.000` by `Query Graph`.
 
 
@@ -854,7 +888,8 @@ Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multi
 1. **Where an agent is unnecessary:** on single-step comparisons, trends, and totals (`esg5`), fixed `graph` (`3.0 s/q`) and `workflow_rich` (`3.1 s/q`) match `bounded_agent` at `1.000` while running **2.3× faster** (the agent spends an extra planner turn confirming `done: true`).
 2. **Where a bounded agent wins (`+0.104` on `multi_hop`):** `bounded_agent` beats `graph` by **`+0.104`** (`0.958` vs. `0.854`, passing the `+0.10` bar) and `workflow_rich` by `+0.062` (`0.896`), with `1.000` deterministic verification and zero regression on `esg5` (`1.000`). On `m09` (*missed 66% supplier SBT → latest Scope 3*), both fixed workflows guessed `years=[2025]` in one shot and failed (`0.50`) because Equinix's Scope 3 table ends in 2024; `bounded_agent` discovered Equinix in step 1, saw the empty 2025 result in step 2, and adaptively re-queried all years in step 3 to recover FY2024's `1,435,000 mtCO2e` (`1.00`).
 3. **Provider pinning is critical for tool-calling loops:** with an unpinned OpenRouter planner (`reasoning_effort: low`), `bounded_agent` collapsed to `0.647` (`14.3 s/q`, `$0.106`) from thinking-token loops (repeating E21); pinning the planner to DeepInfra/Wafer `fp8` with thinking off lifted it to **`1.000`** at **`$0.026`** (cheaper than the unpinned fixed graph).
-4. **Decision:** keep fixed `Query Graph` as the fast default for standard KPI queries (`3.0 s/q`), and expose `esg.qa.agent` (`workflow_rich` and bounded 3-step `bounded_agent`) with shared SQLite `targets` + `entities` tools (`esg.qa.tools`) for multi-hop analytical workflows.
+4. **Reference check (17.12):** the set's facts had been taken from the pipeline's own store (targets, entities, KPI values) and checked against that store. Each answerable question now names the pages its facts stand on, and a jury of three model families checked every fact on them (`esg.eval.reference_jury`): **13 of 13 confirmed, all 3/3** ([`esg5_multihop.jury.md`](../eval/agent/esg5_multihop.jury.md)), among them the target statuses the summaries had read ("not met"). The jury shows facts true on their pages, not that a list such as "which companies" is complete. The results above stand.
+5. **Decision:** keep fixed `Query Graph` as the fast default for standard KPI queries (`3.0 s/q`), and expose `esg.qa.agent` (`workflow_rich` and bounded 3-step `bounded_agent`) with shared SQLite `targets` + `entities` tools (`esg.qa.tools`) for multi-hop analytical workflows.
 
 
 ## NER stability and independent jury silver set (E27)
@@ -888,6 +923,7 @@ Production `LLMExtractor` (`prompts/ner_llm_v3.md`) scored across all 9 pages (p
 **Decision:**
 
 1. **Keep `Qwen3.8 27B` (`fp8`) for NER:** neither `GPT-6.2 Sol` (`+0.000` full, `0.892` no-self; `$0.46/60p`) nor `Gemini 4 Hydrogen` (`+0.018` full, `0.894` no-self; `$0.75/60p`) satisfies the E12 adoption rule (`≥ +0.03` F1 and `≤ $0.50/report`). On leave-self-out F1, `Qwen3.8 27B` (`0.923`, independent of all three jury families) outperforms both frontier models.
-2. **Keep `reasoning_effort: low` for NER:** unlike KPI mapping (E21) and question understanding (E23), NER applies multi-clause boundary rules that gain `+0.041` silver F1 (`0.882 → 0.923`) from low-effort reasoning; `deepinfra_none` remains available via `LLMExtractor(..., providers=..., reasoning_effort="none")` when fast/deterministic extraction is preferred over the last ~3–4 F1 points.
+2. **Not pinned to DeepInfra for now:** `deepinfra_low` raises repeat agreement (Jaccard 0.663 → 0.724) at the same F1 (0.781 vs. 0.777), but takes 2.3× as long per run, and a change of the entities' settings rebuilds every report's entities (about $8 for the corpus). A setting to revisit before the next full rebuild. #82 itself changed only optional parameters, so the stored entities were restamped (`make restamp STAGE=entities`) rather than rebuilt.
+3. **Keep `reasoning_effort: low` for NER:** unlike KPI mapping (E21) and question understanding (E23), NER applies multi-clause boundary rules that gain `+0.041` silver F1 (`0.882 → 0.923`) from low-effort reasoning; `deepinfra_none` remains available via `LLMExtractor(..., providers=..., reasoning_effort="none")` when fast/deterministic extraction is preferred over the last ~3–4 F1 points.
 
 
