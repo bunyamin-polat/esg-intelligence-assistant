@@ -5,7 +5,12 @@ doc_id: micron_fy2025_sr
 status: verified
 origin: jury
 verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
-  reading raw page tables on 2026-12-14, verified against printed cell values; see micron_fy2025_sr.jury.md.'
+  reading raw page tables on 2026-12-14, verified against printed cell values; see micron_fy2025_sr.jury.md.
+  A second jury read images of the pages (python -m esg.eval.kpi_jury --source image, 2026-12-17) and
+  gave the same 32 values, all 3/3. It also gave Micron''s "Waste reuse/recycle/recovery rate" (93-96%,
+  2022-2025) as waste_diversion_rate, 3/3; footnote 4 says that rate includes energy recovery while the
+  schema''s diversion counts recycling, composting and reuse, and the first jury left it out 2 to 1, so
+  the four rows stay out as ambiguous (micron_fy2025_sr.image.jury.md).'
 split: test
 pages:
 - 92
