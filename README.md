@@ -103,7 +103,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - **Overview:** its period, E/S/G coverage, four KPIs of the year with the change, four highlights from its summary, the standards it names and its targets in one line ("6 targets · 3 achieved · 2 new").
   - **Topics, KPIs, Entities and Targets** each have a tab; entities can be filtered.
 - **Compare:** a KPI of the companies in scope on one chart, by year.
-  - **One line per company:** each year comes from the company's newest report in scope that gives it, since later reports often restate earlier years (in the corpus, 32 of 217 company-years). A restated value is marked ↺, and its tooltip says what the older report gave.
+  - **One line per company:** each year comes from the company's newest report in scope that gives it, since later reports often restate earlier years (in the corpus, 33 of 225 company-years). A restated value is marked ↺, and its tooltip says what the older report gave.
   - **Two views:** the values on a log scale, or each company's change since the first year they all report.
   - **Metrics list:** each metric says in how many of the reports it has a value.
 
