@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -184,3 +185,35 @@ def test_run_jury_writes_schema_valid_gold_file_loadable_by_eval(tmp_path) -> No
         ("renewable_electricity_share", 2025): pytest.approx(58.0),
     }
     assert loaded.pages == frozenset({100})
+
+
+def test_an_image_jury_sees_the_page_and_is_checked_against_the_text_layer(monkeypatch) -> None:
+    monkeypatch.setattr(kpi_jury, "page_image", lambda pdf, page: "data:image/png;base64,AAAA")
+    # the PDF's own text layer, scrambled as it often is, still prints every number
+    monkeypatch.setattr(kpi_jury, "page_text", lambda pdf, page: "Scope 1 2024 2025 13,586 12,419")
+    seen = []
+
+    def fake_ask(prompt, output, config):
+        seen.append(prompt)
+        return SimpleNamespace(observations=[
+            _obs("scope1", 2025, 13586, "mtCO2e", "Scope 1"),
+            _obs("scope1", 2024, 99999, "mtCO2e", "Scope 1"),  # not on the page
+        ])  # fmt: skip
+
+    consensus, rejected = kpi_jury.run_jury(
+        "demo_fy2025_sr", [100], [], SCHEMA, jurors=JURORS, ask_fn=fake_ask, workers=1,
+        source="image", pdf_path=Path("demo.pdf"),
+    )  # fmt: skip
+    message = seen[0][0]
+    assert message.content[1]["image_url"]["url"].startswith("data:image/png")
+    assert "image of the page" in message.content[0]["text"]  # no Docling tables in the prompt
+    assert [c.fiscal_year for c in consensus if c.kept] == [2025]
+    assert any("99999 not printed" in r for r in rejected)
+    gold = kpi_jury.to_gold_dict("demo_fy2025_sr", [100], consensus, jurors=JURORS, source="image")
+    assert "image of each page" in gold["verified_by"]
+
+
+def test_the_text_layer_numbers_drop_thousands_separators() -> None:
+    assert kpi_jury.text_layer_numbers("Scope 1 13,586 and 58% of 2,079,000.5") == [
+        1.0, 13586.0, 58.0, 2079000.5,
+    ]  # fmt: skip
