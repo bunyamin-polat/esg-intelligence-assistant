@@ -332,6 +332,12 @@ def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
     assert not llm.share_of_all_energy(*share_row(named, "Renewable electricity percentage"))
 
 
+def test_an_electricity_row_is_not_all_the_energy_used() -> None:
+    assert llm.electricity_only("Electricity Consumption")
+    assert not llm.electricity_only("Total energy consumption")
+    assert not llm.electricity_only("Energy use (electricity and fuels)")
+
+
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
     merged = table(
         [

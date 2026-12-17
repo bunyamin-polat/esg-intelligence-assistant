@@ -442,6 +442,8 @@ def checked_rows(
             grid, header_of(found, mapping.row), mapping.row
         ):
             stats["rejected_share_of_all_energy"] += 1
+        elif mapping.metric in OF_ALL_ENERGY and electricity_only(grid.text(mapping.row, 0)):
+            stats["rejected_electricity_only"] += 1
         else:
             passed.append(mapping)
     if not one_row:
@@ -545,6 +547,7 @@ def apply_rows(
 
 
 OF_ELECTRICITY = ("renewable_electricity_share",)  # its definition: electricity, not all energy
+OF_ALL_ENERGY = ("energy_consumption",)  # its definition: fuels, electricity and heat
 ELECTRIC = re.compile(r"electric", re.IGNORECASE)
 ENERGY_USED = re.compile(  # "Energy consumption", "Total energy used", "Consumed energy"
     r"\benergy\b.*\b(consum|use)|\b(consum|use)\w*\b.*\benergy\b", re.IGNORECASE
@@ -564,6 +567,15 @@ def share_of_all_energy(grid: Grid, lay: Layout, row: int) -> bool:
         r != row and ENERGY_USED.search(grid.text(r, 0)) and not ELECTRIC.search(grid.text(r, 0))
         for r in grid.rows
     )
+
+
+ENERGY = re.compile(r"\benergy\b", re.IGNORECASE)
+
+
+def electricity_only(label: str) -> bool:
+    """Whether a row names electricity and not energy: a part of the energy used, not the total
+    of fuels, electricity and heat (Equinix's "Electricity Consumption", T124)."""
+    return bool(ELECTRIC.search(label)) and not ENERGY.search(label)
 
 
 TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)
