@@ -55,13 +55,19 @@ ALPHABET_LIKE = table(
         ("CY22 3", 2022),
         ("FY25⁵", 2025),
         ("FY2024 3", 2024),
+        ("2019 (Baseline)", 2019),  # Equinix: a note on the year's column
+        ("FY2023 (restated)", 2023),
     ],  # Micron: calendar years, and footnote marks glued or apart
 )
 def test_reads_fiscal_years_from_headers(text: str, year: int) -> None:
     assert year_of(text) == year
 
 
-@pytest.mark.parametrize("text", ["Metric", "25", "1999", "2025 1", "Unit", "CY30 target", "FY25,"])
+@pytest.mark.parametrize(
+    "text",
+    ["Metric", "25", "1999", "2025 1", "Unit", "CY30 target", "FY25,", "2030 (target)",
+     "FY30 (Goal)", "(2025)"],
+)  # fmt: skip
 def test_other_header_cells_are_no_years(text: str) -> None:
     assert year_of(text) is None
 
