@@ -438,6 +438,12 @@ def checked_rows(
             stats["rejected_unread_section"] += 1
         elif not labels_agree(mapping.label, grid.text(mapping.row, 0)):
             stats["rejected_label"] += 1
+        elif mapping.metric in OF_ELECTRICITY and share_of_all_energy(
+            grid, header_of(found, mapping.row), mapping.row
+        ):
+            stats["rejected_share_of_all_energy"] += 1
+        elif mapping.metric in OF_ALL_ENERGY and electricity_only(grid.text(mapping.row, 0)):
+            stats["rejected_electricity_only"] += 1
         else:
             passed.append(mapping)
     if not one_row:
@@ -492,10 +498,13 @@ def apply_rows(
     pdf_path: Path | None = None,
 ) -> list[Observation]:
     """Observations from the rows the model mapped, values read from the year columns. With the
-    PDF, a value cell is read from its characters (`as_set`)."""
+    PDF, a value cell is read from its characters (`as_set`). A total row left unmapped that adds
+    up the table's Scope 1 and Scope 2 is read too (`scope_total`)."""
     out = []
     found = sections(grid, lay)
+    mapped = set()
     for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
+        mapped.add(mapping.row)
         row_lay = header_of(found, mapping.row)  # the header of the row's section
         label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
@@ -533,7 +542,113 @@ def apply_rows(
                     flags=unstated,
                 )
             )
+    out += scope_total(doc_id, table, grid, found, out, mapped, schema, stats, pdf_path)
     return out
+
+
+OF_ELECTRICITY = ("renewable_electricity_share",)  # its definition: electricity, not all energy
+OF_ALL_ENERGY = ("energy_consumption",)  # its definition: fuels, electricity and heat
+ELECTRIC = re.compile(r"electric", re.IGNORECASE)
+ENERGY_USED = re.compile(  # "Energy consumption", "Total energy used", "Consumed energy"
+    r"\benergy\b.*\b(consum|use)|\b(consum|use)\w*\b.*\benergy\b", re.IGNORECASE
+)
+
+
+def share_of_all_energy(grid: Grid, lay: Layout, row: int) -> bool:
+    """Whether a share whose row and group rows do not say electricity sits in a table that
+    reports all the energy used (a row of energy consumed, not electricity): then it is the
+    renewable share of all energy, fuels and heat included, which the electricity metric is not
+    (Nestle's "Energy consumed that is renewable energy (%)" beside "Energy consumption
+    (gigajoules)"). A table whose consumption is electricity passes (Equinix's "% Renewable
+    Energy" beside "Electricity Consumption")."""
+    if any(ELECTRIC.search(t) for t in (grid.text(row, 0), *group_rows_above(grid, lay, row))):
+        return False
+    return any(
+        r != row and ENERGY_USED.search(grid.text(r, 0)) and not ELECTRIC.search(grid.text(r, 0))
+        for r in grid.rows
+    )
+
+
+ENERGY = re.compile(r"\benergy\b", re.IGNORECASE)
+
+
+def electricity_only(label: str) -> bool:
+    """Whether a row names electricity and not energy: a part of the energy used, not the total
+    of fuels, electricity and heat (Equinix's "Electricity Consumption", T124)."""
+    return bool(ELECTRIC.search(label)) and not ENERGY.search(label)
+
+
+TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)
+SUM_TOLERANCE = 0.005  # a reported total may round each part
+
+
+def scope_total(
+    doc_id: str,
+    table: dict,
+    grid: Grid,
+    found: list,
+    read: list[Observation],
+    mapped: set[int],
+    schema: Schema,
+    stats: Counter,
+    pdf_path: Path | None = None,
+) -> list[Observation]:
+    """The table's Scope 1 + 2 (market-based) total, from a row the model left unmapped whose
+    label says total and whose values are, year by year, the sum of the Scope 1 and Scope 2
+    market-based values read from the same table: Micron's "Total GHG". The sum proves what the
+    label does not say. Every year with all three values must add up, and at least two must."""
+    parts: dict[str, dict[int, float]] = {"scope1": {}, "scope2_market": {}}
+    for o in read:
+        if o.metric == "scope1_2_market" and o.boundary == "ghg_protocol":
+            return []  # the model mapped the total itself
+        if o.metric in parts and o.boundary == "ghg_protocol" and o.value_std is not None:
+            parts[o.metric].setdefault(o.fiscal_year, o.value_std)
+    years = set(parts["scope1"]) & set(parts["scope2_market"])
+    if len(years) < 2:
+        return []
+    dimension = schema.dimensions[schema.metrics["scope1_2_market"].dimension]
+    for row in grid.rows:
+        label = grid.text(row, 0)
+        row_lay = header_of(found, row)
+        if row in mapped or row_lay is None or row <= row_lay.header_row or not TOTAL.search(label):
+            continue
+        unit_cell = unit_text(grid, row_lay, row)
+        groups = group_rows_above(grid, row_lay, row)
+        found_here, agree = [], 0
+        for col, year in row_lay.years.items():
+            cell = as_set(grid.cell(row, col), table, pdf_path, stats)
+            parsed = parse_value(cell["text"]) if cell else None
+            if parsed is None or year not in years:
+                continue
+            unit = row_unit(dimension, parsed.percent, unit_cell, label, groups)
+            value_std = schema.to_standard(parsed.value, unit, "scope1_2_market") if unit else None
+            expected = parts["scope1"][year] + parts["scope2_market"][year]
+            if value_std is None or abs(value_std - expected) > SUM_TOLERANCE * max(expected, 1):
+                break  # one year that does not add up: not their total
+            agree += 1
+            found_here.append(
+                Observation.at_cell(
+                    schema,
+                    table,
+                    cell,
+                    row=row,
+                    col=col,
+                    doc_id=doc_id,
+                    metric="scope1_2_market",
+                    fiscal_year=year,
+                    value=parsed.value,
+                    unit=unit,
+                    label=label,
+                    method=MAPPER,
+                    footnote=parsed.footnote,
+                    qualifier=parsed.qualifier,
+                )  # fmt: skip
+            )
+        else:
+            if agree >= 2:
+                stats["total_by_sum"] += agree
+                return found_here
+    return []
 
 
 def locate(grid: Grid, lay: Layout, label: str, year: int, value: float) -> tuple[int, int] | None:

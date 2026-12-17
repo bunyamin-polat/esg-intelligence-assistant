@@ -66,7 +66,7 @@ def test_rerank_candidates_reorders_and_appends_omitted() -> None:
 def test_esg25_text_benchmark_loads_and_scores() -> None:
     bench = cr.load_benchmark("esg25_text")
     assert len(bench.scope) == 25
-    assert len(bench.questions) == 18
+    assert len(bench.questions) == 14  # 18 drafted; 4 dropped by the jury check (17.12)
     q0 = bench.questions[0]
     hits = [
         Chunk(

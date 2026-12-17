@@ -26,3 +26,23 @@ def test_a_lighter_bm25_lets_the_embeddings_lead() -> None:
     assert retrieval.rrf([bm25, embeddings])[2] == "b"  # equal weights: a and c tie above b
     assert retrieval.rrf([bm25, embeddings], weights=[0.25, 1.0])[0] == "c"
     assert retrieval.rrf([bm25, embeddings], weights=[1.0, 0.25])[0] == "a"
+
+
+def test_several_reports_are_searched_as_the_config_says(monkeypatch) -> None:
+    chunks = [Chunk(f"{d}:section:0", d, "section", "text", (1,), ("#/texts/1",), ())
+              for d in ("nvidia_fy2025_sr", "amazon_fy2025_sr")]  # fmt: skip
+    monkeypatch.setattr(index, "load_chunks", lambda doc_ids, chunk_dir: chunks)
+    monkeypatch.setattr(index, "store", lambda index_dir: None)
+    monkeypatch.setattr(index, "StoredEmbeddingRetriever", lambda *args: None)
+    monkeypatch.setitem(retrieval.SETTINGS, "retriever", "hybrid")
+    docs = ["nvidia_fy2025_sr", "amazon_fy2025_sr"]
+    monkeypatch.setitem(retrieval.ACROSS, "strategy", "stratified_year")
+    assert isinstance(index.load_retriever(docs), retrieval.StratifiedHybridRetriever)
+    monkeypatch.setitem(retrieval.ACROSS, "strategy", "hybrid")  # one search over all reports
+    assert isinstance(index.load_retriever(docs), retrieval.HybridRetriever)
+    monkeypatch.setitem(retrieval.ACROSS, "strategy", "stratified_year")
+    assert isinstance(index.load_retriever(docs[:1]), retrieval.HybridRetriever)  # one report
+
+
+def test_the_multi_report_choice_is_no_part_of_the_index_fingerprint() -> None:
+    assert "strategy" not in retrieval.SETTINGS  # read at question time; the index stays valid

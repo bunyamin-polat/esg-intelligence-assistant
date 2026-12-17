@@ -9,7 +9,7 @@ import pytest
 from esg.eval.kpi import Gold, score
 from esg.extraction import llm
 from esg.extraction.schema import load_schema
-from esg.extraction.tables import Grid
+from esg.extraction.tables import Grid, layout
 
 SCHEMA = load_schema()
 ROWS, VALUES = llm.output_models(tuple(SCHEMA.metrics))
@@ -255,6 +255,87 @@ def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> 
     answer.rows[1].metric = "scope2_market"
     found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
     assert {(o.row, o.flags) for o in found} == {(2, ("method_not_stated",)), (4, ())}
+
+
+MICRON_LIKE = table(
+    [
+        ["", "Unit", "CY23", "FY24", "FY25"],
+        ["Emissions from operations (scope 1)", "MTCO2e", "2,698,572", "2,574,449", "2,280,963"],
+        ["Emissions from purchased energy (scope 2, market-based)", "MTCO2e", "4,138,062",
+         "4,002,529", "3,820,977"],
+        ["Scope 3", "MTCO2e", "100", "100", "100"],
+        ["Total GHG", "MTCO2e", "6,836,634", "6,576,978", "6,101,940"],
+    ]
+)  # fmt: skip
+SCOPES = ROWS(
+    rows=[
+        {"row": 1, "label": "Emissions from operations (scope 1)", "metric": "scope1",
+         "unit": "MTCO2e", "boundary": "ghg_protocol"},
+        {"row": 2, "label": "Emissions from purchased energy (scope 2, market-based)",
+         "metric": "scope2_market", "unit": "MTCO2e", "boundary": "ghg_protocol"},
+    ]
+)  # fmt: skip
+
+
+def test_a_total_row_that_adds_up_scope_1_and_2_is_their_total(monkeypatch) -> None:
+    canned(monkeypatch, SCOPES)
+    stats: Counter = Counter()
+    found = llm.extract(llm.MAPPER, "r", [MICRON_LIKE], SCHEMA, stats)
+    totals = sorted((o.fiscal_year, o.value) for o in found if o.metric == "scope1_2_market")
+    assert totals == [(2023, 6836634), (2024, 6576978), (2025, 6101940)]
+    assert stats["total_by_sum"] == 3
+
+
+def test_a_total_that_does_not_add_up_is_left_out(monkeypatch) -> None:
+    with_scope3 = table(
+        [
+            ["", "Unit", "CY23", "FY24", "FY25"],
+            ["Emissions from operations (scope 1)", "MTCO2e", "2,698,572", "2,574,449",
+             "2,280,963"],
+            ["Emissions from purchased energy (scope 2, market-based)", "MTCO2e", "4,138,062",
+             "4,002,529", "3,820,977"],
+            ["Total GHG (scopes 1-3)", "MTCO2e", "9,000,000", "9,100,000", "9,200,000"],
+        ]
+    )  # fmt: skip
+    canned(monkeypatch, SCOPES)
+    found = llm.extract(llm.MAPPER, "r", [with_scope3], SCHEMA)
+    assert not [o for o in found if o.metric == "scope1_2_market"]
+
+
+def share_row(rows: list[list[str]], label: str) -> tuple:
+    grid = Grid.from_table(table(rows))
+    return grid, layout(grid), next(r for r in grid.rows if grid.text(r, 0) == label)
+
+
+def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
+    all_energy = [
+        ["", "2022", "2023"],
+        ["Energy consumption (gigajoules)", "92", "90"],
+        ["Energy consumed that is renewable energy (%)", "30.6", "35.0"],
+        ["Energy consumed that was supplied from grid electricity (%)", "40", "38"],
+    ]
+    nestle = "Energy consumed that is renewable energy (%)"
+    assert llm.share_of_all_energy(*share_row(all_energy, nestle))
+    electricity = [
+        ["Metric", "2022", "2023"],
+        ["Electricity Consumption", "7,750", "8,170"],
+        ["Renewable Energy", "7,430", "7,850"],
+        ["% Renewable Energy", "96%", "96%"],
+        ["Energy Intensity", "1.077", "1.007"],
+    ]
+    assert not llm.share_of_all_energy(*share_row(electricity, "% Renewable Energy"))
+    named = [
+        ["", "2024", "2025"],
+        ["Total energy used", "800", "821"],
+        ["Renewable electricity percentage", "76", "100"],
+    ]
+    assert not llm.share_of_all_energy(*share_row(named, "Renewable electricity percentage"))
+
+
+def test_an_electricity_row_is_not_all_the_energy_used() -> None:
+    assert llm.electricity_only("Electricity Consumption")
+    assert not llm.electricity_only("Total energy consumption")
+    assert not llm.electricity_only("Energy use (electricity and fuels)")
 
 
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:

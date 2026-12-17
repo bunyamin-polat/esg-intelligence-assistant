@@ -1,0 +1,134 @@
+# Held-out KPI reference set for equinix_fy2023_sr (pages [7]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See equinix_fy2023_sr.jury.md for full per-juror votes.
+doc_id: equinix_fy2023_sr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-17, verified against the numbers of the PDF''s text layer;
+  see equinix_fy2023_sr.jury.md.'
+split: test
+pages:
+- 7
+footnotes: {}
+observations:
+- metric: renewable_electricity_share
+  fiscal_year: 2019
+  value: 92
+  unit: '%'
+  page: 7
+  label: '% Renewable Energy'
+- metric: renewable_electricity_share
+  fiscal_year: 2021
+  value: 95
+  unit: '%'
+  page: 7
+  label: '% Renewable Energy'
+- metric: renewable_electricity_share
+  fiscal_year: 2022
+  value: 96
+  unit: '%'
+  page: 7
+  label: '% Renewable Energy'
+- metric: renewable_electricity_share
+  fiscal_year: 2023
+  value: 96
+  unit: '%'
+  page: 7
+  label: '% Renewable Energy'
+- metric: scope1
+  fiscal_year: 2019
+  value: 40700
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 1'
+- metric: scope1
+  fiscal_year: 2021
+  value: 50700
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 1'
+- metric: scope1
+  fiscal_year: 2022
+  value: 40300
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 1'
+- metric: scope1
+  fiscal_year: 2023
+  value: 29000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 1'
+- metric: scope2_location
+  fiscal_year: 2019
+  value: 2079000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (location-based)'
+- metric: scope2_location
+  fiscal_year: 2021
+  value: 2307600
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (location-based)'
+- metric: scope2_location
+  fiscal_year: 2022
+  value: 2405200
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (location-based)'
+- metric: scope2_location
+  fiscal_year: 2023
+  value: 2610200
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (location-based)'
+- metric: scope2_market
+  fiscal_year: 2019
+  value: 306000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (market-based)'
+- metric: scope2_market
+  fiscal_year: 2021
+  value: 254800
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (market-based)'
+- metric: scope2_market
+  fiscal_year: 2022
+  value: 228200
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (market-based)'
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 234100
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 2 (market-based)'
+- metric: scope3
+  fiscal_year: 2019
+  value: 1311000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 3'
+- metric: scope3
+  fiscal_year: 2021
+  value: 1504000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 3'
+- metric: scope3
+  fiscal_year: 2022
+  value: 1292000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 3'
+- metric: scope3
+  fiscal_year: 2023
+  value: 1249000
+  unit: mtCO2e
+  page: 7
+  label: 'GHG Emissions: Scope 3'

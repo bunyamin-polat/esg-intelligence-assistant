@@ -25,10 +25,18 @@ FOOTNOTE = r"(?:\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\d⁰¹²³⁴⁵⁶⁷⁸⁹
 FISCAL_YEAR = re.compile(rf"(20\d{{2}})|[FC]Y\s?'?(20\d{{2}}|\d{{2}}){FOOTNOTE}", re.IGNORECASE)
 UNIT_HEADER = re.compile(r"units?\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹,]*", re.IGNORECASE)
 PARENS = re.compile(r"\(([^()]*)\)")
+NOTE = re.compile(r"\s*\(([^()]*)\)\s*$")  # "2019 (Baseline)": a note on the year's column
+PLANNED = re.compile(r"target|goal|aim|ambition|commitment|plan", re.IGNORECASE)
 
 
 def year_of(text: str) -> int | None:
-    """The fiscal (or calendar) year a header cell names, or None."""
+    """The fiscal (or calendar) year a header cell names, or None. A note in parentheses after
+    the year leaves it the year ("2019 (Baseline)"), unless it makes the column a plan
+    ("2030 (target)")."""
+    text = text.strip()
+    note = NOTE.search(text)
+    if note and not PLANNED.search(note[1]):
+        text = text[: note.start()]
     match = FISCAL_YEAR.fullmatch(text.strip())
     if not match:
         return None

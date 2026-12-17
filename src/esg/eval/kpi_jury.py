@@ -1,11 +1,18 @@
 """Build a held-out KPI evaluation set with a three-model jury (`python -m esg.eval.kpi_jury`).
 
 Three model families distinct from the pipeline's KPI extractor (GPT, Gemini, Claude) each read
-the raw Markdown tables and page notes of the chosen report pages independently of `llm_mapper`
-(no shared layout parser, unit rules, or mapper prompt). Code verifies every emitted observation:
+the chosen report pages independently of `llm_mapper` (no shared unit rules or mapper prompt):
+
+- `--source image` (default): an image of each page, as a person reads it. Nothing is shared
+  with the pipeline: not Docling's table cells either, so a cell Docling dropped or merged still
+  reaches the reference (E24 review).
+- `--source tables`: Docling's Markdown tables and the page's notes, which the extractor reads
+  too (the first E24 sets).
+
+Code verifies every emitted observation:
 - its metric is in the KPI schema and its unit converts cleanly to the standard unit;
-- its numeric value appears verbatim in one of the page's table cells (no derived or fabricated
-  numbers).
+- its numeric value is printed on the page: in the PDF's own text layer (`image`) or in one of
+  Docling's table cells (`tables`); no derived or fabricated numbers.
 
 An observation enters the held-out YAML (`eval/kpi/<doc_id>.yaml`) when at least two of the three
 jurors agree on `(metric, fiscal_year)` and on the standardized value (`kpi.same`). Full per-juror
@@ -15,6 +22,8 @@ votes and dropped items are recorded beside the YAML in `<doc_id>.jury.md`.
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import re
 import sys
 from collections import defaultdict
@@ -35,7 +44,10 @@ from esg.extraction import llm
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
 
-PROMPT = "kpi_jury_v1.md"
+PROMPT = "kpi_jury_v1.md"  # tables
+IMAGE_PROMPT = "kpi_jury_v2.md"  # an image of the page
+MAX_SIDE = 1800  # pixels: a page at 144 dpi went past one juror's image limit (30,000 patches)
+NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 MAX_NOTES_CHARS = 4000
 SUPERSCRIPT_RE = re.compile(r"[¹²³⁴⁵⁶⁷⁸⁹⁰*†‡§¶]+$")
 
@@ -85,6 +97,52 @@ def output_model(metric_keys: tuple[str, ...]) -> type[BaseModel]:
         observations: list[JuryObservation]
 
     return PageObservations
+
+
+def page_image(pdf_path: Path, page: int) -> str:
+    """A 1-based page as a PNG data URL, at most `MAX_SIDE` pixels on its longer side."""
+    image = viewer.render_page(pdf_path, page, scale=2.0)
+    image.thumbnail((MAX_SIDE, MAX_SIDE))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def text_layer_numbers(text: str) -> list[float]:
+    """Every number of a page's text layer, thousands separators removed."""
+    out = []
+    for match in NUMBER_RE.findall(text):
+        try:
+            out.append(float(match.replace(",", "")))
+        except ValueError:
+            continue
+    return out
+
+
+def page_text(pdf_path: Path, page: int) -> str:
+    """The PDF's own text layer of a 1-based page (not Docling's reading of it)."""
+    import pypdfium2 as pdfium
+
+    from esg.pdf_lock import PDFIUM
+
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(pdf_path)
+        try:
+            return pdf[page - 1].get_textpage().get_text_range()
+        finally:
+            pdf.close()
+
+
+def image_prompt(doc_id: str, page: int, image: str, schema: Schema) -> list[Any]:
+    """The jury's message for one page: the instructions and an image of the page."""
+    from langchain_core.messages import HumanMessage
+
+    text = (llm.PROMPTS / IMAGE_PROMPT).read_text(encoding="utf-8")
+    for key, value in {"metrics": llm.metric_lines(schema), "report": doc_id,
+                       "page": str(page)}.items():  # fmt: skip
+        text = text.replace("{{" + key + "}}", value)
+    picture = {"type": "image_url", "image_url": {"url": image}}
+    return [HumanMessage(content=[{"type": "text", "text": text}, picture])]
 
 
 def page_tables(elements: Sequence[dict[str, Any]], page: int) -> list[dict[str, Any]]:
@@ -264,6 +322,7 @@ def to_gold_dict(
     jurors: Sequence[str] = JURY,
     min_votes: int = 2,
     today: str | None = None,
+    source: str = "tables",
 ) -> dict[str, Any]:
     """Serialize consensus observations into the `eval/kpi/<doc_id>.yaml` schema."""
     stamp = today or date.today().isoformat()
@@ -289,8 +348,13 @@ def to_gold_dict(
         "origin": "jury",
         "verified_by": (
             f"Independent {len(jurors)}-model jury ({min_votes}/{len(jurors)} majority: {names}) "
-            f"reading raw page tables on {stamp}, verified against printed cell values; "
-            f"see {doc_id}.jury.md."
+            + (
+                f"reading an image of each page on {stamp}, verified against the numbers of the "
+                "PDF's text layer; "
+                if source == "image"
+                else f"reading raw page tables on {stamp}, verified against printed cell values; "
+            )
+            + f"see {doc_id}.jury.md."
         ),
         "split": split,
         "pages": sorted(set(pages)),
@@ -343,8 +407,8 @@ def audit_markdown(
 
 
 YAML_HEADER = """# Held-out KPI reference set for {doc_id} (pages {pages}), built by an independent
-# three-model jury (python -m esg.eval.kpi_jury) reading the raw page tables and notes without
-# sharing code or prompts with llm_mapper. See {doc_id}.jury.md for full per-juror votes.
+# three-model jury (python -m esg.eval.kpi_jury --source {source}) without sharing code or
+# prompts with llm_mapper. See {doc_id}.jury.md for full per-juror votes.
 """
 
 
@@ -356,7 +420,8 @@ def write_outputs(
 ) -> tuple[Path, Path]:
     yaml_path = out_dir / f"{doc_id}.yaml"
     md_path = out_dir / f"{doc_id}.jury.md"
-    header = YAML_HEADER.format(doc_id=doc_id, pages=gold_dict["pages"])
+    source = "image" if "image of each page" in gold_dict["verified_by"] else "tables"
+    header = YAML_HEADER.format(doc_id=doc_id, pages=gold_dict["pages"], source=source)
     body = yaml.safe_dump(gold_dict, sort_keys=False, allow_unicode=True, width=100)
     yaml_path.write_text(header + body, encoding="utf-8")
     md_path.write_text(audit_md, encoding="utf-8")
@@ -373,11 +438,21 @@ def run_jury(
     min_votes: int = 2,
     ask_fn: Ask = llm.ask,
     workers: int = 6,
+    source: str = "tables",
+    pdf_path: Path | None = None,
 ) -> tuple[list[Consensus], list[str]]:
-    """Ask every juror independently about every requested page and take `min_votes` consensus."""
+    """Ask every juror independently about every requested page and take `min_votes` consensus.
+    With `source="image"`, jurors see an image of each page of `pdf_path`."""
     model = output_model(tuple(schema.metrics))
-    page_data: dict[int, tuple[list[float], str]] = {}
+    page_data: dict[int, tuple[list[float], Any]] = {}
     for page in sorted(set(pages)):
+        if source == "image":
+            if pdf_path is None:
+                raise ValueError(f"{doc_id}: the PDF is needed to read its pages as images")
+            numbers = text_layer_numbers(page_text(pdf_path, page))
+            prompt: Any = image_prompt(doc_id, page, page_image(pdf_path, page), schema)
+            page_data[page] = (numbers, prompt)
+            continue
         tables = page_tables(elements, page)
         if not tables:
             raise ValueError(f"{doc_id}: page {page} has no tables")
@@ -412,17 +487,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=["dev", "test"], default="test")
     parser.add_argument("--out-dir", type=Path, default=GOLD_DIR)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument(
+        "--source", choices=["image", "tables"], default="image",
+        help="what the jurors read: an image of each page, or Docling's tables (the first sets)",
+    )  # fmt: skip
     args = parser.parse_args(argv)
 
     elements, _ = viewer.read_clean(args.doc)
-    if not elements:
+    pdf_path = llm.pdf_of(args.doc)
+    if args.source == "tables" and not elements:
         print(f"{args.doc}: no clean output; run the pipeline first", file=sys.stderr)
+        return 1
+    if args.source == "image" and pdf_path is None:
+        print(f"{args.doc}: the PDF is not on disk", file=sys.stderr)
         return 1
 
     schema = load_schema()
     llm.USAGE.clear()
-    consensus, rejected = run_jury(args.doc, args.pages, elements, schema, workers=args.workers)
-    gold_dict = to_gold_dict(args.doc, args.pages, consensus, split=args.split)
+    consensus, rejected = run_jury(
+        args.doc, args.pages, elements, schema, workers=args.workers,
+        source=args.source, pdf_path=pdf_path,
+    )  # fmt: skip
+    gold_dict = to_gold_dict(args.doc, args.pages, consensus, split=args.split, source=args.source)
     audit_md = audit_markdown(args.doc, args.pages, consensus, rejected)
     yaml_path, md_path = write_outputs(args.doc, gold_dict, audit_md, out_dir=args.out_dir)
 

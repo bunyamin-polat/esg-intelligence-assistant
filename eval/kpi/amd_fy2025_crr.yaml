@@ -5,7 +5,9 @@ doc_id: amd_fy2025_crr
 status: verified
 origin: jury
 verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
-  reading raw page tables on 2026-12-14, verified against printed cell values; see amd_fy2025_crr.jury.md.'
+  reading raw page tables on 2026-12-14, verified against printed cell values; see amd_fy2025_crr.jury.md.
+  A second jury read an image of the page (python -m esg.eval.kpi_jury --source image, 2026-12-17) and
+  gave the same 28 values, all 3/3 (amd_fy2025_crr.image.jury.md).'
 split: test
 pages:
 - 100

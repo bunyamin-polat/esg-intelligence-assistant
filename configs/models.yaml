@@ -33,6 +33,10 @@ retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
   bm25_weight: 0.1  # E13b: at equal weight BM25 pulled paraphrases down; at 0.1 QA matches Voyage alone
   rrf_k: 60  # reciprocal rank fusion constant (Cormack et al., 2009)
   candidates: 50  # how deep each ranking goes before fusion
+retrieval_across_reports:  # how a question over several reports is searched (E25); read at
+  # question time only, apart from `retrieval`, whose settings are part of the index's fingerprint
+  strategy: stratified_year  # E25: per company (and per year it names) · hybrid: one global search
+  header_bm25_weight: 0.25  # E25: BM25 over chunks headed with company and year weighs more
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   model: openrouter:qwen/qwen3.8-27b  # the KPI model (E12)
   quantizations: [fp8]

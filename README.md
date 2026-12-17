@@ -174,6 +174,10 @@ The reading rules were made general by uploading reports the code had never seen
 
 On Alphabet's GHG table, checked by hand earlier, the upload read 35 of 35 values right.
 
+### Test sets a jury made
+
+New test reports were added without anyone's reading of the pipeline: three model families (GPT, Gemini, Claude) each read an image of the page and listed its values, and a value is in the set when two of three agree (`python -m esg.eval.kpi_jury`). On AMD FY2025, Micron FY2025 and Equinix FY2023, with Amazon's table, the extractor first scored F1 0.918 with no wrong value; the misses were two general errors, and three rules fixed them: a year column with a note ("2019 (Baseline)"), a renewable share that is of electricity or of all energy depending on what the table consumes, and a Scope 1 + 2 total whose label does not say so but whose values are the sum. After them: F1 0.981, every gold value found, no wrong value. Details in [`docs/evaluation.md`](docs/evaluation.md) (E24).
+
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
 uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out test set
