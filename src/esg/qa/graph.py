@@ -417,7 +417,11 @@ def answer_question(
     start = time.perf_counter()
     graph = build_graph(chunks, retriever, db_path, settings, ask)
     state = graph.invoke({"question": question, "doc_ids": docs})
-    seconds = round(time.perf_counter() - start, 1)
+    return package(question, docs, state, round(time.perf_counter() - start, 1))
+
+
+def package(question: str, docs: Sequence[str], state: State, seconds: float) -> GraphAnswer:
+    """The answer from the graph's final state: its sources, citations and the numbers checked."""
     sources: dict[str, Any] = {c.chunk_id: c for c in state["context"]}
     sources |= {f.fact_id: f for f in state["facts"]}
     draft = state.get("draft")
