@@ -4,7 +4,7 @@ Source-grounded analysis of corporate sustainability reports. Extract ESG metric
 
 [![CI](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml)
 
-> **Status:** the 25 reports of the corpus are built end to end (KPIs, entities, summaries, search index), the web app asks, compares and shows them, and reports from other companies can be uploaded. Next: deeper retrieval and LangGraph work, then deployment on Google Cloud Run; see the [roadmap](#roadmap).
+> **Status:** the 25 reports of the corpus are built end to end (KPIs, entities, summaries, search index), the web app asks, compares and shows them, and reports from other companies can be uploaded. Next: deployment on Google Cloud Run; see the [roadmap](#roadmap).
 
 ## Why
 
@@ -420,7 +420,7 @@ ask                      4.3 s   one question over AMD's 2024 report
 - [x] Web app (React + FastAPI): ask, compare, report view, upload, Docker image
 - [x] Scale-up to 25 reports: one series per company, tested on reports from outside the corpus
 - [x] Phase 9 evaluation suite (E19, E24–E27): held-out jury KPI test, semantic QA quality & model tier, 25-report retrieval ablation, workflow vs. bounded agent, NER stability & jury silver set
-- [ ] Deeper RAG: a jury-checked retrieval set over all 25 reports and a reranker (E28) are done; chunking, conversation memory and streaming in LangGraph, and a vector database comparison are next
+- [x] Deeper RAG (E28–E30): a jury-checked retrieval set over all 25 reports, a reranker, chunking and vector store experiments, one LangGraph flow with streamed steps, conversations kept by a checkpointer, and tracing
 - [ ] Deployment on Google Cloud Run, technical report and demo
 
 ## License
