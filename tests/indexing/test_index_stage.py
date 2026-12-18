@@ -78,3 +78,15 @@ def test_stops_when_ollama_is_not_running(dirs, monkeypatch, capsys) -> None:
     monkeypatch.setattr(index, "ollama_running", lambda: False)
     assert index.main(["--docs", DOC], **dirs) == 1
     assert "Ollama is not running" in capsys.readouterr().err
+
+
+def test_the_table_reader_is_part_of_the_index_fingerprint(monkeypatch, tmp_path) -> None:
+    from esg.extraction import pdf_tables, tables, values
+    from esg.indexing import chunks
+
+    seen = []
+    monkeypatch.setattr(index, "code_fingerprint", lambda *modules: seen.extend(modules) or "x")
+    (tmp_path / "d.jsonl").write_text("{}\n")
+    index.inputs("d", tmp_path)
+    # table rows are written by the table reader: a change to it rewrites the chunks (E29)
+    assert {chunks, tables, pdf_tables, values} <= set(seen)
