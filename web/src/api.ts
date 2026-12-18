@@ -17,6 +17,7 @@ export interface ReportListItem {
   coverage: Coverage[]
   pages: number | null
   kpis: number
+  kpi_note: string | null // why the report has no KPIs, such as numbers written 1.234,5
   entities: number
   has_summary: boolean
   indexed: boolean

@@ -130,3 +130,13 @@ def test_values_of_a_metric_the_schema_dropped_are_skipped(tmp_path: Path, capsy
     )
     assert counts["metric_observations"] == 0
     assert "skipped 1 values" in capsys.readouterr().err
+
+
+def test_a_report_keeps_the_note_on_why_it_has_no_kpis(tmp_path: Path) -> None:
+    (tmp_path / "amd_fy2025_crr.meta.json").write_text(json.dumps({"note": "No KPIs read"}))
+    (tmp_path / "nvidia_fy2025_sr.meta.json").write_text(json.dumps({"n_observations": 4}))
+    db = tmp_path / "esg.db"
+    build(db, tmp_path)
+    with sqlite3.connect(db) as con:
+        notes = dict(con.execute("SELECT doc_id, kpi_note FROM documents"))
+    assert notes["amd_fy2025_crr"] == "No KPIs read" and notes["nvidia_fy2025_sr"] is None

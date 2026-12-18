@@ -18,7 +18,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts (one line per company, restated values marked), summaries and corpus-wide Q&A | Available (25 reports) |
 | 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; query graph and bounded agent evaluated across the five companies) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (25 reports and uploads) |
-| 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (25 reports; tested on three reports from outside the corpus) |
+| 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (25 reports; tested on three reports from outside the corpus; English reports in US number format, see [which reports it reads](#which-reports-it-reads)) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); single-report hybrid search (BM25 + Voyage embeddings) and company/year-stratified hybrid search across multiple reports, chosen by experiment | Available (all reports; evaluated on pilot and 25-report corpus) |
 | 🏷️ | **Named entities**: the organizations and initiatives, standards and certifications, people and roles, places, products, materials and technologies a report names, each with the pages it appears on. An LLM reads every page, chosen by experiment over GLiNER, NuExtract and asking fixed questions | Available (all reports; evaluated on five reports) |
 | 📝 | **Report summaries**: every report on the same template: the KPIs of its year, then per topic (climate, energy, water, circularity, nature, supply chain, people, governance) the current state and the targets in bullets with their pages, a targets table and the standards it names. Every number is checked against the cited pages | Available (all reports; evaluated on the pilot) |
@@ -161,6 +161,16 @@ The method was chosen with Qwen3 30B-A3B. The model was then compared the same w
 Qwen3.8 27B keeps the development score, and on the test table it no longer takes Amazon's total footprint for Scope 1 + 2. It is about three times slower, which suits a pipeline that runs offline. Its remaining test errors are 7 intensity values whose unit phrasing is not in the schema. The smaller and mixture-of-experts candidates skip whole tables, such as NVIDIA's energy, waste and water tables. The gold sets, the metric and every experiment are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 The KPIs are ten core metrics. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
+
+### Which reports it reads
+
+The KPI tables are read as English reports in US number format write them: a comma sets off thousands and a point starts the decimals ("12,952", "1,234.5"), years are headed "2025", "FY25" or "FY2025", and units are ones the schema knows. Other reports fail closed, with no value rather than a wrong one:
+
+- A report whose tables write decimals with a comma ("1.234,5", "0,8", "45,2 %") gets no KPIs, and its page in the app says why. In such a report "12.952" means twelve thousand; read the US way it would be a thousand times too small.
+- Numbers grouped by spaces ("82 779 476", "33 061") or apostrophes ("12'345") are not read as values.
+- A year column such as "2023/24", a unit the schema does not know, charts and scanned pages (no OCR) give no value.
+
+The number format matters only for the KPI tables: questions, entities and summaries read the report's text.
 
 ### Reports it was not built on
 

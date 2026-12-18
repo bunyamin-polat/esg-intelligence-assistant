@@ -33,6 +33,9 @@ class Settings(api.Settings):
         return self.pdf
 
 
+NOTE = "No KPIs read: 3 table cells write decimals with a comma"
+
+
 @pytest.fixture
 def client(tmp_path: Path, make_pdf) -> TestClient:
     kpi_dir = tmp_path / "kpi"
@@ -51,6 +54,8 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
     for doc_id, rows in records.items():
         lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
         (kpi_dir / f"{doc_id}.jsonl").write_text(lines)
+    (kpi_dir / "micron_fy2025_sr.jsonl").write_text("")
+    (kpi_dir / "micron_fy2025_sr.meta.json").write_text(json.dumps({"note": NOTE}))
     build(tmp_path / "esg.db", kpi_dir, tmp_path / "entities", tmp_path / "summaries")
     chunks = tmp_path / "chunks"
     chunks.mkdir()
@@ -65,6 +70,7 @@ def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
     assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
     assert reports["micron_fy2025_sr"]["kpis"] == 0 and not reports["micron_fy2025_sr"]["indexed"]
+    assert reports["micron_fy2025_sr"]["kpi_note"] == NOTE and reports[NVIDIA]["kpi_note"] is None
     assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
 
 

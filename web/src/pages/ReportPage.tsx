@@ -59,7 +59,7 @@ export function ReportPage() {
         </div>
         {tab === 'overview' && <Overview report={r} open={open} go={go} />}
         {tab === 'topics' && <TopicsTab report={r} open={open} />}
-        {tab === 'kpis' && <KpisTab docId={docId} open={open} />}
+        {tab === 'kpis' && <KpisTab docId={docId} note={r.kpi_note} open={open} />}
         {tab === 'entities' && <EntitiesTab docId={docId} open={open} />}
         {tab === 'targets' && <TargetsTab targets={r.summary?.targets ?? []} open={open} />}
       </main>
@@ -115,6 +115,11 @@ function Header({ report: r }: { report: ReportDetail }) {
 function Overview({ report: r, open, go }: { report: ReportDetail; open: Open; go: Go }) {
   return (
     <>
+      {r.kpi_note && (
+        <section className="notice" aria-label="No KPIs">
+          <p>{r.kpi_note}</p>
+        </section>
+      )}
       <Glance kpis={r.kpis_latest} open={open} />
       {r.summary ? (
         <Highlights report={r} open={open} go={go} />
@@ -311,11 +316,12 @@ function TopicsTab({ report: r, open }: { report: ReportDetail; open: Open }) {
   )
 }
 
-function KpisTab({ docId, open }: { docId: string; open: Open }) {
+function KpisTab({ docId, note, open }: { docId: string; note: string | null; open: Open }) {
   const kpis = useApi(() => api.kpis(docId), `kpis-${docId}`)
   if (kpis.state === 'loading') return <p className="loading">Loading KPIs…</p>
   if (kpis.state === 'error') return <p className="error">{kpis.message}</p>
   const shown = kpis.data.filter((k) => k.role === 'kpi')
+  if (shown.length === 0) return <p className="muted">{note ?? 'The report’s tables gave no KPIs.'}</p>
   return (
     <div className="scroll">
       <table className="table">

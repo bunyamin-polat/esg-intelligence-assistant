@@ -4,7 +4,8 @@ Only this stage writes the database; the app reads numbers from it, never from a
 database is rebuilt from scratch on every run, into a temporary file that replaces the old one,
 so a reader never sees half a database. Tables:
 
-- `documents`: one row per report in data/manifest.csv
+- `documents`: one row per report in data/manifest.csv, with the kpi stage's note on why a report
+  has no KPIs, such as numbers written with a decimal comma
 - `metric_observations`: every KPI in data/processed/kpi/*.jsonl, with the metric's name, topic
   and role from the schema, its source (page, table, row, column, cell box) and its flags. Role
   `check` marks a value kept only to validate others, such as the Scope 1 and 2 total
@@ -36,7 +37,8 @@ CREATE TABLE documents (
     coverage_fiscal_year INTEGER NOT NULL,
     period_start TEXT NOT NULL,
     period_end TEXT NOT NULL,
-    publication_year INTEGER NOT NULL
+    publication_year INTEGER NOT NULL,
+    kpi_note TEXT  -- why the kpi stage read no values (its meta's note), or NULL
 );
 CREATE TABLE metric_observations (
     id INTEGER PRIMARY KEY,
@@ -132,6 +134,16 @@ def read_records(kpi_dir: Path) -> list[dict[str, Any]]:
     return records
 
 
+def read_notes(kpi_dir: Path) -> dict[str, str]:
+    """The kpi stage's note per report, where its meta has one."""
+    notes = {}
+    for path in sorted(kpi_dir.glob("*.meta.json")):
+        note = json.loads(path.read_text(encoding="utf-8")).get("note")
+        if note:
+            notes[path.name.removesuffix(".meta.json")] = note
+    return notes
+
+
 def read_summaries(summaries_dir: Path) -> list[dict[str, Any]]:
     """Each report's summary with its method and model (from its meta file)."""
     out = []
@@ -154,6 +166,7 @@ def build(
     schema = load_schema()
     reports = load_reports()
     records = read_records(kpi_dir)
+    notes = read_notes(kpi_dir)
     stale = [r for r in records if r["metric"] not in schema.metrics]
     if stale:  # written before the schema dropped the metric (D102); the kpi stage redoes them
         docs = sorted({r["doc_id"] for r in stale})
@@ -169,7 +182,7 @@ def build(
         with sqlite3.connect(tmp) as con:
             con.executescript(SCHEMA_SQL)
             con.executemany(
-                "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         r.doc_id,
@@ -179,6 +192,7 @@ def build(
                         r.period_start.isoformat(),
                         r.period_end.isoformat(),
                         r.publication_year,
+                        notes.get(r.doc_id),
                     )
                     for r in reports
                 ],

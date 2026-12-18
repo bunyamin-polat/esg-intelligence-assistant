@@ -73,3 +73,26 @@ def test_a_report_that_fails_does_not_stop_the_others(dirs, monkeypatch, capsys)
     assert kpi.main(["--docs", other, DOC], out_dir=out, clean_dir=clean) == 1
     assert (out / f"{DOC}.jsonl").exists() and not (out / f"{other}.jsonl").exists()
     assert f"{other}: failed, RuntimeError: the model gave no answer" in capsys.readouterr().err
+
+
+def test_a_report_with_decimal_commas_gets_no_values_and_a_note(dirs, monkeypatch, capsys) -> None:
+    clean, out = dirs
+    cells = [{"text": t} for t in ("Scope 1", "1.234,5", "0,8", "45,2 %", "12.952")]
+    table = {"type": "table", "cells": cells}
+    (clean / f"{DOC}.jsonl").write_text(json.dumps(table) + "\n", encoding="utf-8")
+    monkeypatch.setattr(llm, "extract", lambda *a, **k: pytest.fail("no model call"))
+    assert kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 0
+    assert (out / f"{DOC}.jsonl").read_text() == ""
+    meta = json.loads((out / f"{DOC}.meta.json").read_text())
+    assert meta["n_observations"] == 0
+    assert meta["number_format"] == {"comma_grouped": 0, "decimal_comma": 3, "readable": False}
+    assert meta["note"].startswith("No KPIs read: 3 table cells write decimals with a comma")
+    assert '("1.234,5", "0,8", "45,2 %")' in meta["note"]
+    assert meta["note"] in capsys.readouterr().out
+
+
+def test_a_report_in_us_format_has_no_note(dirs) -> None:
+    clean, out = dirs
+    kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean)
+    meta = json.loads((out / f"{DOC}.meta.json").read_text())
+    assert meta["number_format"]["readable"] and "note" not in meta

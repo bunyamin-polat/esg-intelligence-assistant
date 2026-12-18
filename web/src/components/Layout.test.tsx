@@ -7,7 +7,7 @@ import { Layout } from './Layout'
 function report(docId: string, name: string, kpis: number, year = 2025) {
   return { doc_id: docId, company: name.toLowerCase(), source: 'official', company_name: name, report_title: 'R', fiscal_year: year,
            period_start: '2025-01-01', period_end: '2025-12-31', publication_year: 2026, calendar_year: true,
-           coverage: ['E'], pages: 10, kpis, entities: 0, has_summary: false, indexed: kpis > 0 }
+           coverage: ['E'], pages: 10, kpis, kpi_note: null, entities: 0, has_summary: false, indexed: kpis > 0 }
 }
 
 function renderLayout() {
