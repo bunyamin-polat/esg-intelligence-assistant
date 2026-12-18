@@ -40,9 +40,11 @@ describe('AskBox', () => {
     vi.stubGlobal('fetch', fetch)
     inRouter(<AskBox chat docIds={['nvidia_fy2025_sr', 'amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
-    expect(fetch).toHaveBeenCalledWith('/api/ask/stream', expect.objectContaining({ method: 'POST',
-      body: JSON.stringify({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'],
-        history: [] }) }))
+    expect(fetch).toHaveBeenCalledWith('/api/ask/stream', expect.objectContaining({ method: 'POST' }))
+    const sent = JSON.parse(fetch.mock.calls[0][1].body)
+    expect(sent).toMatchObject({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'],
+      history: [] })
+    expect(sent.conversation_id).toMatch(/^[0-9a-f-]{36}$/)
     expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument()
     expect(screen.getByText('✓ Every number is in its sources')).toBeInTheDocument()
     expect(screen.getByText('How it was calculated')).toBeInTheDocument()
@@ -80,9 +82,12 @@ describe('AskBox conversation', () => {
     inRouter(box)
     expect(screen.getByText(ANSWER.answer)).toBeInTheDocument()
     expect(screen.getByText(/1 question · kept while this tab is open/)).toBeInTheDocument()
+    const kept = sessionStorage.getItem('chat:test:id')
+    expect(kept).toMatch(/^[0-9a-f-]{36}$/) // the same conversation, back from another screen
     await userEvent.click(screen.getByRole('button', { name: 'New conversation' }))
     expect(screen.queryByText(ANSWER.answer)).not.toBeInTheDocument()
     expect(sessionStorage.getItem('chat:test')).toBe('[]')
+    expect(sessionStorage.getItem('chat:test:id')).not.toBe(kept) // a new id for the server
   })
 })
 
