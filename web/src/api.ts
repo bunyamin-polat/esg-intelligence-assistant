@@ -209,6 +209,13 @@ export interface Inspection {
   guess: UploadDetails
 }
 
+export interface Removed {
+  doc_id: string
+  whole: boolean // an upload, gone with its PDF; else only its build
+  files: number
+  vectors: number
+}
+
 export interface Job {
   doc_id: string
   state: 'running' | 'done' | 'failed'
@@ -304,6 +311,8 @@ export const api = {
     send<Inspection>('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
   addUpload: (uploadId: string, details: UploadDetails) => post<Job>(`/api/uploads/${uploadId}`, details),
   process: (docId: string) => post<Job>(`/api/reports/${docId}/process`),
+  /** An upload goes as a whole; a catalogue report loses its build and can be processed again. */
+  remove: (docId: string) => send<Removed>(`/api/reports/${docId}`, { method: 'DELETE' }),
   job: (docId: string) => get<Job>(`/api/jobs/${docId}`),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })

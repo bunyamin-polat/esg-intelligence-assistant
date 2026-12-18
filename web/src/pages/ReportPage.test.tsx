@@ -145,6 +145,34 @@ describe('ReportPage', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
+  it('removes what was built for a catalogue report once asked again', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => ({
+      ok: true,
+      json: async () =>
+        init?.method === 'DELETE'
+          ? { doc_id: 'nvidia_fy2025_sr', whole: false, files: 12, vectors: 224 }
+          : url.endsWith('/entities') ? ENTITIES : REPORT,
+    }))
+    vi.stubGlobal('fetch', fetch)
+    render(
+      <MemoryRouter initialEntries={['/reports/nvidia_fy2025_sr']}>
+        <Routes>
+          <Route path="/reports/:docId" element={<ReportPage />} />
+          <Route path="/reports" element={<p>The reports</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove what was built…' }))
+    const asked = screen.getByRole('region', { name: 'Remove this report' })
+    expect(within(asked).getByText(/stays in the catalogue and can be processed again/)).toBeInTheDocument()
+    await userEvent.click(within(asked).getByRole('button', { name: 'Keep it' }))
+    expect(fetch).not.toHaveBeenCalledWith('/api/reports/nvidia_fy2025_sr', expect.anything())
+    await userEvent.click(screen.getByRole('button', { name: 'Remove what was built…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the build' }))
+    expect(fetch).toHaveBeenCalledWith('/api/reports/nvidia_fy2025_sr', { method: 'DELETE' })
+    expect(await screen.findByText('The reports')).toBeInTheDocument()
+  })
+
   it('says what went wrong when the report cannot be loaded', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false, status: 404, statusText: 'Not Found', json: async () => ({ detail: "unknown report 'x'" }),

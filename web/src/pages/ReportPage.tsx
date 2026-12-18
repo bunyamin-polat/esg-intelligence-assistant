@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useContext, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type Standard, type Target } from '../api'
 import { AskBox } from '../components/AskBox'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { examples } from '../lib/examples'
 import { day, direction, kpiChange, number, pages, shortName, yearLabel } from '../lib/format'
 import { keyKpis } from '../lib/metrics'
+import { ScopeContext } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
 const GROUPS: Record<string, string[]> = {
@@ -108,6 +109,7 @@ function Header({ report: r }: { report: ReportDetail }) {
         </span>
         {r.pages && <span>{r.pages} pages</span>}
       </div>
+      <Remove report={r} />
     </div>
   )
 }
@@ -483,6 +485,56 @@ function TargetsTab({ targets, open }: { targets: Target[]; open: Open }) {
         Targets and their status as the report states them, collected by a language model from the cited pages; not
         checked by hand.
       </p>
+    </section>
+  )
+}
+
+/** Take the report out: an upload as a whole, a catalogue report's build (it stays in the catalogue
+ * and can be processed again). Asked once more before anything is deleted. */
+function Remove({ report: r }: { report: ReportDetail }) {
+  const [asking, setAsking] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [error, setError] = useState('')
+  const scope = useContext(ScopeContext) // the library beside the page, when there is one
+  const navigate = useNavigate()
+  const upload = r.source === 'upload'
+  if (!asking) {
+    return (
+      <div>
+        <button type="button" className="linkbtn" onClick={() => setAsking(true)}>
+          {upload ? 'Remove this report…' : 'Remove what was built…'}
+        </button>
+      </div>
+    )
+  }
+  const remove = async () => {
+    setRemoving(true)
+    setError('')
+    try {
+      await api.remove(r.doc_id)
+      scope?.reload()
+      navigate('/reports')
+    } catch (e) {
+      setError((e as Error).message)
+      setRemoving(false)
+    }
+  }
+  return (
+    <section className="notice" aria-label="Remove this report">
+      <p>
+        {upload
+          ? 'Remove this report from the library? Its PDF and everything built from it are deleted, and its values leave the comparisons.'
+          : 'Remove what was built for this report? Its KPIs, entities, summary and search index are deleted; the report stays in the catalogue and can be processed again.'}
+      </p>
+      {error && <p className="error">{error}</p>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn primary" disabled={removing} onClick={() => void remove()}>
+          {removing ? 'Removing…' : upload ? 'Remove the report' : 'Remove the build'}
+        </button>
+        <button type="button" className="btn" disabled={removing} onClick={() => setAsking(false)}>
+          Keep it
+        </button>
+      </div>
     </section>
   )
 }
