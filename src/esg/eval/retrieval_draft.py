@@ -29,6 +29,7 @@ import argparse
 import random
 import re
 import sys
+import textwrap
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal
@@ -163,13 +164,15 @@ HEADER = """\
 # from a table row, drafted by a model from a seeded sample of the indexed chunks
 # (python -m esg.eval.retrieval_draft). Each question names its company and year and keeps its
 # report as `scope`; `paraphrase` asks the same in a reader's words. key_facts are copied from the
-# chunk; evidence lists its elements that hold them. {status}
+# chunk; evidence lists its elements that hold them.
+{status}
 """
 
 
 def write(data: dict[str, Any], path: Path, status: str) -> None:
     body = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100)
-    path.write_text(HEADER.format(status=status) + body, encoding="utf-8")
+    note = textwrap.fill(status, width=98, initial_indent="# ", subsequent_indent="# ")
+    path.write_text(HEADER.format(status=note) + body, encoding="utf-8")
 
 
 def verify(path: Path, ask: Any = llm.ask) -> tuple[dict[str, Any], list[str]]:
@@ -191,11 +194,13 @@ def main(argv: list[str] | None = None) -> int:
     path = paths.EVAL / "retrieval" / f"{NAME}.yaml"
     llm.USAGE.clear()
     if args.verify:
+        total = len(yaml.safe_load(path.read_text(encoding="utf-8"))["questions"])
         data, lines = verify(path)
         path.with_suffix(".jury.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
         status = (
             f"A jury of three model families confirmed each question's facts on its evidence "
-            f"(2 of 3, {NAME}.jury.md, {date.today().isoformat()}); the others were dropped."
+            f"(2 of 3, {NAME}.jury.md, {date.today().isoformat()}); {len(data['questions'])} of"
+            f" {total} passed, the others were dropped."
         )
         write(data, path, status)
     else:
