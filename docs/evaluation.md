@@ -406,6 +406,8 @@ The graph answered all 17, as in E17b with three companies. `make eval` runs it 
 ### Gold set
 
 `eval/ner/<doc_id>.yaml` holds the entities on 12 pages of the five FY2025 reports: eight pages of the pilot report and one of each other report. The rules are in `eval/ner/GUIDELINES.md`.
+
+Apple's and Microsoft's reports left the catalogue when the corpus became five companies' FY2021–2025 reports (D97), so their two sets could no longer be scored. They were removed on 18.12.2026; the scores below were measured with them, and the sets are in the history at commit `f706713`.
 - **Only relevant entities count.** An entity is annotated when the report says something about it that bears on the company's ESG conduct, such as a partner, a standard it follows, a certified site or a sourced material.
 - **Names that do not count are left in on purpose.** Legal boilerplate (the pilot's page 40 names the SEC and Delaware law), event names and the company's internal units stay in the scored text, so an extractor that picks them up loses precision.
 
