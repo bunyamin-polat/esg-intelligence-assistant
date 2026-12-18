@@ -16,6 +16,16 @@ const KEPT = 30 // questions a conversation keeps
 
 /** The conversation kept under `key` for this browser tab, so it is still there after another
  * screen or a reload; a stored one that does not read is dropped. */
+/** The conversation's id: kept with it for the tab, new for a new conversation. The server
+ * keeps the conversation's turns under it; the turns sent with each question stand in when it
+ * holds none. */
+function conversationId(key: string | undefined): string {
+  const kept = key ? sessionStorage.getItem(`${key}:id`) : null
+  return kept ?? newId()
+}
+
+const newId = () => crypto.randomUUID()
+
 function stored(key: string | undefined): Asked[] {
   if (!key) return []
   try {
@@ -50,6 +60,7 @@ export function AskBox({
 }) {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState<Asked[]>(() => stored(storageKey)) // oldest first
+  const [conversation, setConversation] = useState(() => conversationId(storageKey))
   const [pending, setPending] = useState<string | null>(null)
   const [steps, setSteps] = useState<string[]>([]) // the steps of the pending question that ended
   const [page, setPage] = useState<PageRef | null>(null)
@@ -64,10 +75,11 @@ export function AskBox({
     if (!storageKey) return
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(asked.slice(-KEPT)))
+      sessionStorage.setItem(`${storageKey}:id`, conversation)
     } catch {
       // storage full or blocked: the conversation still runs, it is only not kept
     }
-  }, [storageKey, asked])
+  }, [storageKey, asked, conversation])
 
   const ask = async (text: string) => {
     const q = text.trim()
@@ -76,7 +88,9 @@ export function AskBox({
     setSteps([])
     setQuestion('')
     try {
-      const answer = await api.askStream(q, docIds, turns(asked), (step) => setSteps((list) => [...list, step]))
+      const answer = await api.askStream(q, docIds, turns(asked), conversation, (step) =>
+        setSteps((list) => [...list, step]),
+      )
       setAsked((list) => [...list, { question: q, docIds, answer }])
       onAnswer?.(answer)
     } catch (e) {
@@ -146,7 +160,14 @@ export function AskBox({
               <span className="muted">
                 {asked.length} {asked.length === 1 ? 'question' : 'questions'} · kept while this tab is open
               </span>
-              <button type="button" className="linkbtn" onClick={() => setAsked([])}>
+              <button
+                type="button"
+                className="linkbtn"
+                onClick={() => {
+                  setAsked([])
+                  setConversation(newId())
+                }}
+              >
                 New conversation
               </button>
             </div>

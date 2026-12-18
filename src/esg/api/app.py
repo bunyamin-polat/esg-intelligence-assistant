@@ -18,6 +18,7 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
                                           the conversation, for a follow-up)
     POST /api/ask/stream                  the same, each step sent as it ends (server-sent
                                           events), then the answer
+    GET  /api/conversations/{id}          the turns the server keeps for a conversation
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
@@ -125,6 +126,9 @@ class AskRequest(BaseModel):
     doc_ids: list[str] = Field(min_length=1, max_length=25)
     # the conversation's earlier turns, oldest first, so a follow-up can be understood
     history: list[AskedBefore] = Field(default=[], max_length=10)
+    # the conversation's id (a UUID the browser makes): the server keeps its turns; `history`
+    # stands in when the server holds none (a restart, another instance)
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
 
 
 class UploadDetails(BaseModel):
@@ -287,8 +291,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         chunks, retriever, history = prepared(request, body)
         understood, out = qa.answer_in_conversation(
-            body.question, body.doc_ids, history, chunks, retriever
-        )
+            body.question, body.doc_ids, history, chunks, retriever,
+            conversation_id=body.conversation_id,
+        )  # fmt: skip
         return answered(body, understood, out, chunks)
 
     @app.post("/api/ask/stream")
@@ -302,7 +307,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         def events() -> Iterator[str]:
             stream = qa.stream_in_conversation(
-                body.question, body.doc_ids, history, chunks, retriever
+                body.question, body.doc_ids, history, chunks, retriever, body.conversation_id
             )
             for kind, value in stream:
                 if kind == "step":
@@ -315,6 +320,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
         return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+    @app.get("/api/conversations/{conversation_id}")
+    def conversation(conversation_id: str) -> dict[str, Any]:
+        """The turns the server keeps for a conversation, oldest first."""
+        from esg.qa import memory
+
+        turns = memory.turns(conversation_id)
+        return {"conversation_id": conversation_id,
+                "turns": [{"question": t.question, "answer": t.answer} for t in turns]}  # fmt: skip
 
     @app.post("/api/uploads")
     async def receive_upload(request: Request) -> dict[str, Any]:

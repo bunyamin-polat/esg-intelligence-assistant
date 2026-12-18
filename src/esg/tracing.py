@@ -70,6 +70,14 @@ def span(name: str, kind: str = "CHAIN", **inputs: Any) -> Iterator[Any]:
         yield current
 
 
+def session(conversation_id: str | None) -> None:
+    """Group the current trace with the other questions of its conversation."""
+    if _on and conversation_id:
+        import mlflow
+
+        mlflow.update_current_trace(session_id=conversation_id)
+
+
 def outputs(current: Any, value: Any) -> None:
     if current is not None:
         current.set_outputs(value)

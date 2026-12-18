@@ -209,6 +209,35 @@ def test_a_failure_in_the_stream_is_sent_as_an_error(client, monkeypatch) -> Non
     assert '"type": "error"' in text and "the model is down" in text
 
 
+def test_the_server_keeps_a_conversation_by_its_id(client, monkeypatch, tmp_path) -> None:
+    from esg.qa import answer as chain
+    from esg.qa import memory, understand
+    from esg.qa.understand import Understood
+
+    monkeypatch.setattr(memory, "PATH", tmp_path / "conversations.sqlite")
+    heard = []
+
+    def read(question, history, doc_ids):
+        heard.append([t.question for t in history])
+        return Understood(question)
+
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(understand, "understand", read)
+    monkeypatch.setattr(chain, "build_context", lambda *args: [])
+    monkeypatch.setattr(chain, "answer_from_context", lambda question, *args: GraphAnswer(
+        question, f"About {question}", True, None, None, (), (), "", 0.1))  # fmt: skip
+    body = {"question": "Scope 1?", "doc_ids": [NVIDIA], "conversation_id": "c0ffee-1234"}
+    client.post("/api/ask", json=body)
+    client.post("/api/ask", json=body | {"question": "And in 2024?"})  # no history sent
+    assert heard == [[], ["Scope 1?"]]
+    kept = client.get("/api/conversations/c0ffee-1234").json()
+    assert [t["question"] for t in kept["turns"]] == ["Scope 1?", "And in 2024?"]
+    assert kept["turns"][1]["answer"] == "About And in 2024?"
+    assert client.get("/api/conversations/unknown-0000").json()["turns"] == []
+    bad = client.post("/api/ask", json=body | {"conversation_id": "../../etc"})
+    assert bad.status_code == 422
+
+
 def test_the_metrics_say_which_reports_give_a_value(client) -> None:
     metrics = {m["key"]: m for m in client.get("/api/metrics").json()}
     assert metrics["scope1"]["unit"] == "tCO2e" and "docs_with_values" not in metrics["scope1"]

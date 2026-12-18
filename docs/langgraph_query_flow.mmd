@@ -33,18 +33,23 @@ flowchart TD
     end
     VER -->|passes or no retry left| PKG["package<br/>answer · sources · numbers not found"]
 
-    OFF --> E(["END"])
-    ANS1 --> E
-    PKG --> E
+    OFF --> REM["remember<br/>the turn added to the conversation"]
+    ANS1 --> REM
+    PKG --> REM
+    REM --> E(["END"])
+    REM -.->|"kept by conversation id"| CK[("checkpointer<br/>SQLite · data/app/conversations.sqlite")]
+    CK -.->|"earlier turns, for a follow-up"| UND
 
-    NOTE["Each step's end is streamed to the browser<br/>(POST /api/ask/stream); ESG_TRACING=1 traces it in MLflow"]
+    NOTE["Each step's end is streamed to the browser<br/>(POST /api/ask/stream); ESG_TRACING=1 traces it in MLflow;<br/>without a kept conversation the browser's turns stand in"]
 
     classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
     classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
     classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
     classDef cNote fill:#FAFAFA,stroke:#BDBDBD,color:#333333,stroke-dasharray: 4 3
+    classDef cStore fill:#FFF4CC,stroke:#B8962E,color:#3A2E00
 
-    class L1,S,E,OFF,FACTS,VER,PKG cCode
+    class L1,S,E,OFF,FACTS,VER,PKG,REM cCode
+    class CK cStore
     class L2,RET1,RET2 cModel
     class L3,UND,ANS1,ROUTE,ANS2 cLLM
     class NOTE cNote

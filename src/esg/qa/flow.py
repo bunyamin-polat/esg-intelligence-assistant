@@ -1,8 +1,8 @@
 """How a question is answered, as one LangGraph graph.
 
-    understand ─┬─ off topic ──────────────────────────────────────────── off_topic
-                ├─ one report ─── retrieve ── answer
-                └─ several ────── query_graph ─────────────────────────── package
+    understand ─┬─ off topic ──────────────────────────────────────────── off_topic ─┐
+                ├─ one report ─── retrieve ── answer ─────────────────────────────────┤ remember
+                └─ several ────── query_graph ─────────────────────────── package ────┘
                                   (route ∥ retrieve → facts → answer → verify, esg.qa.graph)
 
 The question is first understood (esg.qa.understand). Over one report it is answered from the
@@ -10,13 +10,17 @@ passages the search finds (esg.qa.answer, the Phase 4 chain as two nodes); over 
 query graph runs as a subgraph and its final state is packaged as its answer. Running the graph
 with `run()` reports each step as it finishes, the query graph's own steps included, so the app
 can show the browser what is being done while the question is answered.
+
+With a conversation id the graph runs with the checkpointer of esg.qa.memory: `remember` adds
+the turn to the conversation's `turns`, and the next question is understood from them.
 """
 
 from __future__ import annotations
 
+import operator
 import time
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Annotated, Any
 
 from langgraph.graph import END, START, StateGraph
 
@@ -35,15 +39,26 @@ class Flow(query.State, total=False):
     kind: str  # "reports" or "off_topic"
     started: float  # when the question was understood, for the query graph's seconds
     result: Any  # the Answer or GraphAnswer
+    turns: Annotated[list[Any], operator.add]  # the conversation so far, kept by a checkpointer
 
 
-def build(chunks: Sequence[Any], retriever: Any, db_path: Any = paths.DB) -> Any:
+ANEW = {  # what one question leaves in the state: cleared before the next is answered
+    "route": {}, "facts": [], "context": [], "draft": None, "labels": {}, "context_text": "",
+    "problems": [], "attempts": 0, "result": None,
+}  # fmt: skip
+
+
+def build(
+    chunks: Sequence[Any], retriever: Any, db_path: Any = paths.DB, checkpointer: Any = None
+) -> Any:
     settings = llm.model_config("qa_answer")
     mode = settings["context"]
 
     def understand(state: Flow) -> Flow:
-        found = reading.understand(state["asked"], state.get("history", []), state["doc_ids"])
-        return {"question": found.question, "kind": found.kind, "started": time.perf_counter()}
+        earlier = state.get("turns") or state.get("history", [])  # the server's, else the browser's
+        found = reading.understand(state["asked"], earlier, state["doc_ids"])
+        return ANEW | {"question": found.question, "kind": found.kind,
+                       "started": time.perf_counter()}  # fmt: skip
 
     def way(state: Flow) -> str:
         if state["kind"] == "off_topic":
@@ -69,6 +84,12 @@ def build(chunks: Sequence[Any], retriever: Any, db_path: Any = paths.DB) -> Any
         seconds = round(time.perf_counter() - state["started"], 1)
         return {"result": query.package(state["question"], state["doc_ids"], state, seconds)}
 
+    def remember(state: Flow) -> Flow:
+        turn = reading.Turn(state["asked"], state["result"].answer)
+        if not state.get("turns") and state.get("history"):  # the browser's turns come first
+            return {"turns": [*state["history"], turn]}
+        return {"turns": [turn]}
+
     graph = StateGraph(Flow)
     graph.add_node("understand", understand)
     graph.add_node("off_topic", off_topic)
@@ -76,13 +97,15 @@ def build(chunks: Sequence[Any], retriever: Any, db_path: Any = paths.DB) -> Any
     graph.add_node("answer", answer)
     graph.add_node("query_graph", query.build_graph(chunks, retriever, db_path))
     graph.add_node("package", package)
+    graph.add_node("remember", remember)
     graph.add_edge(START, "understand")
     graph.add_conditional_edges("understand", way, ["off_topic", "retrieve", "query_graph"])
     graph.add_edge("retrieve", "answer")
     graph.add_edge("query_graph", "package")
     for last in ("off_topic", "answer", "package"):
-        graph.add_edge(last, END)
-    return graph.compile()
+        graph.add_edge(last, "remember")
+    graph.add_edge("remember", END)
+    return graph.compile(checkpointer=checkpointer)
 
 
 def uses_graph(doc_ids: Sequence[str]) -> bool:
@@ -98,15 +121,21 @@ def run(
     chunks: Sequence[Any],
     retriever: Any,
     on_step: Step | None = None,
+    conversation_id: str | None = None,
 ) -> tuple[reading.Understood, Any]:
     """The question as understood and its answer; `on_step` hears each step's name as it ends
-    ("understand", "retrieve", "route", "facts", "answer", "verify" ...)."""
-    flow = build(chunks, retriever)
+    ("understand", "retrieve", "route", "facts", "answer", "verify" ...). With a conversation
+    id, the conversation's turns are kept by the server (esg.qa.memory)."""
+    from esg.qa import memory
+
+    kept = memory.saver() if conversation_id else None
+    flow = build(chunks, retriever, checkpointer=kept)
+    config = memory.config(conversation_id) if conversation_id else None
     state: dict[str, Any] = {}
     inputs = {"asked": question, "doc_ids": list(doc_ids), "history": list(history)}
-    for _, update in flow.stream(inputs, stream_mode="updates", subgraphs=True):
+    for _, update in flow.stream(inputs, config, stream_mode="updates", subgraphs=True):
         for node, values in update.items():
-            if on_step is not None and node not in ("package", "query_graph"):
+            if on_step is not None and node not in ("package", "query_graph", "remember"):
                 on_step(node)
             if values:
                 state |= {k: v for k, v in values.items() if k in ("question", "kind", "result")}

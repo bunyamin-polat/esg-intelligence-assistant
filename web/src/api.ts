@@ -288,8 +288,18 @@ export const api = {
   ask: (question: string, docIds: string[], history: Turn[] = []) =>
     post<Answer>('/api/ask', { question, doc_ids: docIds, history }),
   /** The same answer as `ask`, with each step's name sent to `onStep` as it ends. */
-  askStream: (question: string, docIds: string[], history: Turn[], onStep: (step: string) => void) =>
-    streamAnswer('/api/ask/stream', { question, doc_ids: docIds, history }, onStep),
+  askStream: (
+    question: string,
+    docIds: string[],
+    history: Turn[],
+    conversationId: string,
+    onStep: (step: string) => void,
+  ) =>
+    streamAnswer(
+      '/api/ask/stream',
+      { question, doc_ids: docIds, history, conversation_id: conversationId },
+      onStep,
+    ),
   upload: (file: Blob) =>
     send<Inspection>('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
   addUpload: (uploadId: string, details: UploadDetails) => post<Job>(`/api/uploads/${uploadId}`, details),
