@@ -109,7 +109,6 @@ function Header({ report: r }: { report: ReportDetail }) {
         </span>
         {r.pages && <span>{r.pages} pages</span>}
       </div>
-      <Remove report={r} />
     </div>
   )
 }
@@ -130,6 +129,7 @@ function Overview({ report: r, open, go }: { report: ReportDetail; open: Open; g
       )}
       <Standards standards={r.standards} open={open} go={go} />
       {r.summary && r.summary.targets.length > 0 && <TargetsLine targets={r.summary.targets} go={go} />}
+      <Remove report={r} />
     </>
   )
 }
@@ -500,11 +500,17 @@ function Remove({ report: r }: { report: ReportDetail }) {
   const upload = r.source === 'upload'
   if (!asking) {
     return (
-      <div>
-        <button type="button" className="linkbtn" onClick={() => setAsking(true)}>
+      <section aria-label="Manage this report" className="sectionhead manage">
+        <h2 className="label">Report</h2>
+        <button type="button" className="btn" onClick={() => setAsking(true)}>
           {upload ? 'Remove this report…' : 'Remove what was built…'}
         </button>
-      </div>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {upload
+            ? 'Deletes its PDF and everything built from it.'
+            : 'It stays in the catalogue and can be processed again.'}
+        </span>
+      </section>
     )
   }
   const remove = async () => {
