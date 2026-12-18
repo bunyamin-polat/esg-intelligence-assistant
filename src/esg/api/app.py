@@ -16,6 +16,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     POST /api/ask                         an answer with its sources (pages, cells, boxes);
                                           each question is understood first (`history`:
                                           the conversation, for a follow-up)
+    POST /api/ask/stream                  the same, each step sent as it ends (server-sent
+                                          events), then the answer
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
@@ -29,7 +31,9 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
+from collections.abc import Iterator
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -37,7 +41,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from esg import paths, tracing, viewer
@@ -260,24 +264,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"metric": metric, "name": m.name, "unit": schema.dimensions[m.dimension].unit,
                 "series": series}  # fmt: skip
 
-    @app.post("/api/ask")
-    def ask(request: Request, body: AskRequest) -> dict[str, Any]:
+    def prepared(request: Request, body: AskRequest) -> tuple[Any, Any, list[Any]]:
+        """The question's chunks, search and history; 409 for a report not indexed yet."""
         for doc_id in body.doc_ids:
             if not known(request, doc_id)["indexed"]:
                 raise HTTPException(409, f"{doc_id} is not indexed yet: run the pipeline")
-        from esg.qa import ask as qa
         from esg.qa.understand import Turn
 
         chunks, retriever = index_of(tuple(body.doc_ids), cfg(request).chunk_dir)
-        history = [Turn(t.question, t.answer) for t in body.history]
-        understood, out = qa.answer_in_conversation(
-            body.question, body.doc_ids, history, chunks, retriever
-        )
+        return chunks, retriever, [Turn(t.question, t.answer) for t in body.history]
+
+    def answered(body: AskRequest, understood: Any, out: Any, chunks: Any) -> dict[str, Any]:
         asked = understood.question
         return answer_json(out, {c.chunk_id: c for c in chunks}) | {
             "understood_as": asked if asked.strip() != body.question.strip() else None,
             "off_topic": understood.kind == "off_topic",
         }
+
+    @app.post("/api/ask")
+    def ask(request: Request, body: AskRequest) -> dict[str, Any]:
+        from esg.qa import ask as qa
+
+        chunks, retriever, history = prepared(request, body)
+        understood, out = qa.answer_in_conversation(
+            body.question, body.doc_ids, history, chunks, retriever
+        )
+        return answered(body, understood, out, chunks)
+
+    @app.post("/api/ask/stream")
+    def ask_stream(request: Request, body: AskRequest) -> StreamingResponse:
+        """The same answer as /api/ask, with each step sent as it ends (server-sent events):
+        {"type": "step", "step": "understand"} ..., then {"type": "answer", ...} or
+        {"type": "error", "message": ...}."""
+        from esg.qa import ask as qa
+
+        chunks, retriever, history = prepared(request, body)
+
+        def events() -> Iterator[str]:
+            stream = qa.stream_in_conversation(
+                body.question, body.doc_ids, history, chunks, retriever
+            )
+            for kind, value in stream:
+                if kind == "step":
+                    event = {"type": "step", "step": value}
+                elif kind == "done":
+                    event = {"type": "answer"} | answered(body, *value, chunks)
+                else:
+                    event = {"type": "error", "message": f"{type(value).__name__}: {value}"}
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
 
     @app.post("/api/uploads")
     async def receive_upload(request: Request) -> dict[str, Any]:

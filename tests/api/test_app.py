@@ -167,6 +167,48 @@ def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> Non
     assert "question" not in asked  # nothing was looked up
 
 
+def test_the_stream_sends_each_step_then_the_answer(client, monkeypatch) -> None:
+    import json
+
+    from esg.qa import answer as chain
+    from esg.qa import understand
+    from esg.qa.understand import Understood
+
+    chunk = Chunk("c1", NVIDIA, "section", "Scope 1: 12,952", (29,), ("#/tables/11",),
+                  ((29, (1.0, 2.0, 3.0, 4.0)),))  # fmt: skip
+    answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("c1",), ("c1",), "ctx", 0.5,
+                         sources={"c1": chunk})  # fmt: skip
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], None))
+    monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
+    monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
+    body = {"question": "Scope 1?", "doc_ids": [NVIDIA]}
+    with client.stream("POST", "/api/ask/stream", json=body) as response:
+        assert response.headers["content-type"].startswith("text/event-stream")
+        lines = [line for line in response.iter_lines() if line.startswith("data: ")]
+    events = [json.loads(line.removeprefix("data: ")) for line in lines]
+    steps = [e["step"] for e in events if e["type"] == "step"]
+    assert steps == ["understand", "retrieve", "answer"]
+    last = events[-1]
+    assert last["type"] == "answer" and last["answer"] == "12,952 MT CO2e."
+    assert last["citations"][0]["pages"] == [29] and last["understood_as"] is None
+    refused = client.post("/api/ask/stream", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
+    assert refused.status_code == 409  # before any event
+
+
+def test_a_failure_in_the_stream_is_sent_as_an_error(client, monkeypatch) -> None:
+    from esg.qa import understand
+
+    def down(*args):
+        raise RuntimeError("the model is down")
+
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(understand, "understand", down)
+    body = {"question": "Scope 1?", "doc_ids": [NVIDIA]}
+    text = client.post("/api/ask/stream", json=body).text
+    assert '"type": "error"' in text and "the model is down" in text
+
+
 def test_the_metrics_say_which_reports_give_a_value(client) -> None:
     metrics = {m["key"]: m for m in client.get("/api/metrics").json()}
     assert metrics["scope1"]["unit"] == "tCO2e" and "docs_with_values" not in metrics["scope1"]
