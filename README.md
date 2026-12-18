@@ -372,6 +372,22 @@ make mlflow         # browse experiment runs on http://localhost:5001
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI runs `make check` on every push and pull request.
 
+### Traces
+
+Set `ESG_TRACING=1` to trace every question in MLflow (experiment `qa_traces`, tab Traces of `make mlflow`): the question as a whole, the step that understands it, the search with the passages it found, the reranker with its scores, every model call with its tokens, and in the query graph each node. Tracing is off by default, so tests and ordinary runs leave no traces.
+
+```bash
+ESG_TRACING=1 make app   # every question the app answers leaves a trace
+```
+
+```
+ask                      4.3 s   one question over AMD's 2024 report
+  understand             1.1 s   model call: the question in the report's terms
+  retrieve               0.8 s   BM25 + Voyage: the passages within 1,500 words
+    rerank               0.5 s   Voyage rerank-3 over the first 30 candidates
+  answer                 0.7 s   model call: the answer and its citations
+```
+
 ## Tech stack
 
 | Area | Tools |
