@@ -26,6 +26,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from esg import tracing
 from esg.extraction import llm
 from esg.indexing.chunks import Chunk, within_budget
 
@@ -79,10 +80,13 @@ def build_context(
     if mode == "full":
         return list(chunks)
     by_id = {c.chunk_id: c for c in chunks}
-    ranked = [by_id[i] for i in retriever.search(question, POOL) if i in by_id]
-    if mode == "expand_tables":
-        ranked = expand_tables(ranked, chunks)
-    return within_budget(ranked, budget)
+    with tracing.span("retrieve", "RETRIEVER", question=question, mode=mode) as span:
+        ranked = [by_id[i] for i in retriever.search(question, POOL) if i in by_id]
+        if mode == "expand_tables":
+            ranked = expand_tables(ranked, chunks)
+        context = within_budget(ranked, budget)
+        tracing.outputs(span, tracing.documents(context))
+    return context
 
 
 def passages(
@@ -181,9 +185,11 @@ def answer_question(
     prompt = build_prompt(prompt_file, docs, context_text, question)
     run_config = config | {"num_ctx": config["full_num_ctx" if mode == "full" else "num_ctx"]}
     start = time.perf_counter()
-    out = llm.ask(prompt, AnswerOutput, run_config)
-    if out is not None and cut_off(out.answer):  # a reply that stopped mid-sentence: once more
-        out = llm.ask(prompt, AnswerOutput, run_config) or out
+    with tracing.span("answer", question=question, passages=len(context)) as span:
+        out = llm.ask(prompt, AnswerOutput, run_config)
+        if out is not None and cut_off(out.answer):  # stopped mid-sentence: asked once more
+            out = llm.ask(prompt, AnswerOutput, run_config) or out
+        tracing.outputs(span, out.model_dump() if out is not None else None)
     seconds = round(time.perf_counter() - start, 1)
     ids = tuple(c.chunk_id for c in context)
     if out is None:
