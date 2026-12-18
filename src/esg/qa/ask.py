@@ -55,10 +55,12 @@ def answer_in_conversation(
     chunks: Sequence[Any] | None = None,
     retriever: Any = None,
     on_step: Callable[[str], None] | None = None,
+    conversation_id: str | None = None,
 ) -> tuple[Any, Any]:
     """The question as it was understood (esg.qa.understand.Understood) and its answer, through
     the one graph of esg.qa.flow. `history` holds the conversation's earlier turns
-    (esg.qa.understand.Turn), oldest first; `on_step` hears each step's name as it ends."""
+    (esg.qa.understand.Turn), oldest first; `on_step` hears each step's name as it ends. With a
+    `conversation_id` the server keeps the conversation (esg.qa.memory)."""
     from esg import tracing
     from esg.indexing.index import load_chunks, load_retriever
     from esg.qa import flow
@@ -67,7 +69,10 @@ def answer_in_conversation(
     chunks = chunks if chunks is not None else load_chunks(docs)
     retriever = retriever if retriever is not None else load_retriever(docs)
     with tracing.span("ask", question=question, doc_ids=docs, turns=len(history)) as s:
-        understood, out = flow.run(question, docs, history, chunks, retriever, on_step)
+        tracing.session(conversation_id)
+        understood, out = flow.run(
+            question, docs, history, chunks, retriever, on_step, conversation_id
+        )
         tracing.outputs(s, {
             "understood_as": understood.question, "kind": understood.kind,
             "answer": out.answer, "found": out.found, "citations": list(out.citations),
@@ -81,6 +86,7 @@ def stream_in_conversation(
     history: Sequence[Any] = (),
     chunks: Sequence[Any] | None = None,
     retriever: Any = None,
+    conversation_id: str | None = None,
 ) -> Iterator[tuple[str, Any]]:
     """("step", name) as each step ends, then ("done", (understood, answer)) or ("error", e).
     The question runs in one thread of its own, so a trace keeps its steps together however the
@@ -96,6 +102,7 @@ def stream_in_conversation(
                 chunks,
                 retriever,
                 on_step=lambda step: events.put(("step", step)),
+                conversation_id=conversation_id,
             )
             events.put(("done", found))
         except Exception as e:  # reported to the caller, which tells the browser
