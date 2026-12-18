@@ -223,7 +223,7 @@ def inspect(
     if share is not None and share < MIN_ENGLISH:
         notes.append(
             f"The first pages do not read as English ({share:.0%} common English words, about"
-            " 20-27 % in an English report). The app reads English reports: its answers,"
+            " 20-27% in an English report). The app reads English reports: its answers,"
             " entities and KPIs may be missing or wrong."
         )
     return Inspection(
