@@ -498,21 +498,6 @@ function Remove({ report: r }: { report: ReportDetail }) {
   const scope = useContext(ScopeContext) // the library beside the page, when there is one
   const navigate = useNavigate()
   const upload = r.source === 'upload'
-  if (!asking) {
-    return (
-      <section aria-label="Manage this report" className="sectionhead manage">
-        <h2 className="label">Report</h2>
-        <button type="button" className="btn" onClick={() => setAsking(true)}>
-          {upload ? 'Remove this report…' : 'Remove what was built…'}
-        </button>
-        <span className="muted" style={{ fontSize: 13 }}>
-          {upload
-            ? 'Deletes its PDF and everything built from it.'
-            : 'It stays in the catalogue and can be processed again.'}
-        </span>
-      </section>
-    )
-  }
   const remove = async () => {
     setRemoving(true)
     setError('')
@@ -525,22 +510,41 @@ function Remove({ report: r }: { report: ReportDetail }) {
       setRemoving(false)
     }
   }
+  // One row in both states, so the page does not move when the question is asked
   return (
-    <section className="notice" aria-label="Remove this report">
-      <p>
-        {upload
-          ? 'Remove this report from the library? Its PDF and everything built from it are deleted, and its values leave the comparisons.'
-          : 'Remove what was built for this report? Its KPIs, entities, summary and search index are deleted; the report stays in the catalogue and can be processed again.'}
-      </p>
-      {error && <p className="error">{error}</p>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="btn primary" disabled={removing} onClick={() => void remove()}>
-          {removing ? 'Removing…' : upload ? 'Remove the report' : 'Remove the build'}
-        </button>
-        <button type="button" className="btn" disabled={removing} onClick={() => setAsking(false)}>
-          Keep it
-        </button>
-      </div>
+    <section aria-label={asking ? 'Remove this report' : 'Manage this report'} className="sectionhead manage">
+      <h2 className="label">Report</h2>
+      {asking ? (
+        <>
+          <span style={{ fontSize: 14 }}>
+            {upload
+              ? 'Delete its PDF and everything built from it? Its values leave the comparisons.'
+              : 'Delete its KPIs, entities, summary and search index? It stays in the catalogue and can be processed again.'}
+          </span>
+          <button type="button" className="btn primary" disabled={removing} onClick={() => void remove()}>
+            {removing ? 'Removing…' : upload ? 'Remove the report' : 'Remove the build'}
+          </button>
+          <button type="button" className="btn" disabled={removing} onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+          {error && (
+            <span role="alert" style={{ fontSize: 13, color: 'var(--worse)' }}>
+              {error}
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <button type="button" className="btn" onClick={() => setAsking(true)}>
+            {upload ? 'Remove this report…' : 'Remove what was built…'}
+          </button>
+          <span className="muted" style={{ fontSize: 13 }}>
+            {upload
+              ? 'Deletes its PDF and everything built from it.'
+              : 'It stays in the catalogue and can be processed again.'}
+          </span>
+        </>
+      )}
     </section>
   )
 }
