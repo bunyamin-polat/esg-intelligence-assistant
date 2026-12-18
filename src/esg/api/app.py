@@ -19,6 +19,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     POST /api/ask/stream                  the same, each step sent as it ends (server-sent
                                           events), then the answer
     GET  /api/conversations/{id}          the turns the server keeps for a conversation
+    DELETE /api/reports/{doc_id}          take a report out: an upload as a whole, a catalogue
+                                          report's build (it can be processed again)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
     POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
@@ -329,6 +331,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         turns = memory.turns(conversation_id)
         return {"conversation_id": conversation_id,
                 "turns": [{"question": t.question, "answer": t.answer} for t in turns]}  # fmt: skip
+
+    @app.delete("/api/reports/{doc_id}")
+    def remove_report(request: Request, doc_id: str) -> dict[str, Any]:
+        """Take a report out of the library: an upload as a whole, a catalogue report's build
+        (esg.ingestion.remove)."""
+        from esg.ingestion import remove
+
+        known(request, doc_id)  # 404 for a report the library does not hold
+        busy = request.app.state.jobs.busy()
+        if busy:
+            raise HTTPException(409, f"{busy} is being processed; try again when it is done")
+        settings = cfg(request)
+
+        def rebuild() -> None:
+            from esg.storage.build_db import build
+
+            build(settings.db_path)
+
+        out = remove.remove(
+            doc_id, raw_root=settings.raw_root, manifest=settings.uploads / "manifest.csv",
+            company_file=settings.uploads / "companies.yaml", registry=settings.registry,
+            rebuild=rebuild,
+        )  # fmt: skip
+        index_of.cache_clear()  # no question reads the index from before
+        rendered.cache_clear()
+        return {"doc_id": out.doc_id, "whole": out.whole, "files": out.files,
+                "vectors": out.vectors}  # fmt: skip
 
     @app.post("/api/uploads")
     async def receive_upload(request: Request) -> dict[str, Any]:
