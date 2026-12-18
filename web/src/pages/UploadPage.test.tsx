@@ -10,7 +10,7 @@ function report(docId: string, name: string, kpis: number): ReportListItem {
   return {
     doc_id: docId, company: name.toLowerCase(), source: 'official', company_name: name, report_title: `${name} Report`,
     fiscal_year: 2025, period_start: '2025-01-01', period_end: '2025-12-31', publication_year: 2026,
-    calendar_year: true, coverage: ['E'], pages: 80, kpis, entities: 0, has_summary: kpis > 0, indexed: kpis > 0,
+    calendar_year: true, coverage: ['E'], pages: 80, kpis, kpi_note: null, entities: 0, has_summary: kpis > 0, indexed: kpis > 0,
   }
 }
 

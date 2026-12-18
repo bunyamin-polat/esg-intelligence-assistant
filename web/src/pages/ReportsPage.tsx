@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { api } from '../api'
+import { api, type ReportListItem } from '../api'
 import { day, yearLabel } from '../lib/format'
 import { useApi } from '../lib/useApi'
 
@@ -8,7 +8,7 @@ export function ReportsPage() {
   const reports = useApi(api.reports, 'reports')
   if (reports.state === 'loading') return <p className="loading">Loading the catalogue…</p>
   if (reports.state === 'error') return <p className="error">{reports.message}</p>
-  const processed = reports.data.filter((r) => r.kpis > 0).length
+  const processed = reports.data.filter(isProcessed).length
   return (
     <main className="page">
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
@@ -33,7 +33,7 @@ export function ReportsPage() {
               <tr key={r.doc_id}>
                 <th scope="row" style={{ fontWeight: 500 }}>{r.company_name}</th>
                 <td>
-                  {r.kpis > 0 ? <Link to={`/reports/${r.doc_id}`}>{r.report_title}</Link> : r.report_title}
+                  {isProcessed(r) ? <Link to={`/reports/${r.doc_id}`}>{r.report_title}</Link> : r.report_title}
                 </td>
                 <td>
                   {yearLabel(r.fiscal_year)} · {day(r.period_start)} – {day(r.period_end)}
@@ -45,10 +45,8 @@ export function ReportsPage() {
                     ))}
                   </span>
                 </td>
-                <td className="muted">
-                  {r.kpis > 0
-                    ? `${r.kpis} KPIs · ${r.entities} entities${r.has_summary ? ' · summary' : ''}`
-                    : 'In the catalogue, not processed yet'}
+                <td className="muted" title={r.kpi_note ?? undefined}>
+                  {isProcessed(r) ? built(r) : 'In the catalogue, not processed yet'}
                 </td>
               </tr>
             ))}
@@ -57,4 +55,12 @@ export function ReportsPage() {
       </div>
     </main>
   )
+}
+
+const isProcessed = (r: ReportListItem) => r.indexed || r.kpis > 0
+
+/** What the pipeline built for a report: "63 KPIs · 168 entities · summary". */
+function built(r: ReportListItem): string {
+  const kpis = r.kpis > 0 ? `${r.kpis} KPIs` : 'No KPIs'
+  return `${kpis} · ${r.entities} entities${r.has_summary ? ' · summary' : ''}`
 }

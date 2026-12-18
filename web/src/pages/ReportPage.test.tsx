@@ -19,6 +19,7 @@ const REPORT: ReportDetail = {
   coverage: ['E', 'S', 'G'],
   pages: 40,
   kpis: 63,
+  kpi_note: null,
   entities: 168,
   has_summary: true,
   indexed: true,
@@ -128,6 +129,20 @@ describe('ReportPage', () => {
       'src',
       '/api/reports/nvidia_fy2025_sr/pages/29?box=376.6%2C156.3%2C406.5%2C165.5&scale=2',
     )
+  })
+
+  it('says why a report has no KPIs', async () => {
+    const note = 'No KPIs read: 40 table cells write decimals with a comma ("0,8")'
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (url.endsWith('/kpis') ? [] : { ...REPORT, kpis: 0, kpis_latest: [], kpi_note: note }),
+    })))
+    renderAt('/reports/nvidia_fy2025_sr')
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'At a glance' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /KPIs/ }))
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('says what went wrong when the report cannot be loaded', async () => {

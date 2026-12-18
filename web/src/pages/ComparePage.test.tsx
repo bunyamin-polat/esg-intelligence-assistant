@@ -10,7 +10,7 @@ function report(docId: string, company: string, name: string, calendar: boolean,
   return {
     doc_id: docId, company, source: 'official', company_name: name, report_title: 'Report', fiscal_year: 2025,
     period_start: calendar ? '2025-01-01' : '2024-01-29', period_end: calendar ? '2025-12-31' : '2025-01-26',
-    publication_year: 2025, calendar_year: calendar, coverage: ['E'], pages: 40, kpis, entities: 10,
+    publication_year: 2025, calendar_year: calendar, coverage: ['E'], pages: 40, kpis, kpi_note: null, entities: 10,
     has_summary: true, indexed: true,
   }
 }

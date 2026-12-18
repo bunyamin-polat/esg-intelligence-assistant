@@ -378,6 +378,7 @@ def documents(settings: Settings) -> list[dict[str, Any]]:
     companies = settings.companies()
     pages = page_counts(settings.registry)
     counts = queries.report_counts(settings.db_path) if settings.db_path.exists() else {}
+    notes = queries.kpi_notes(settings.db_path) if settings.db_path.exists() else {}
     calendar = {k for k, c in companies.items() if c.get("fiscal_year_end") == "December 31"}
     out = []
     for r in settings.reports():
@@ -389,8 +390,8 @@ def documents(settings: Settings) -> list[dict[str, Any]]:
             "period_start": r.period_start.isoformat(), "period_end": r.period_end.isoformat(),
             "publication_year": r.publication_year, "calendar_year": r.company in calendar,
             "coverage": coverage(companies.get(r.company, {})), "pages": pages.get(r.doc_id),
-            "kpis": n.get("kpis", 0), "entities": n.get("entities", 0),
-            "has_summary": bool(n.get("summary")),
+            "kpis": n.get("kpis", 0), "kpi_note": notes.get(r.doc_id),
+            "entities": n.get("entities", 0), "has_summary": bool(n.get("summary")),
             "indexed": (settings.chunk_dir / f"{r.doc_id}.jsonl").exists(),
         })  # fmt: skip
     return sorted(out, key=lambda d: (-d["fiscal_year"], d["company"]))

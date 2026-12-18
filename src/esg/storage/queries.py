@@ -214,6 +214,12 @@ def report_counts(db_path: Path) -> dict[str, dict[str, int]]:
     return dict(out)
 
 
+def kpi_notes(db_path: Path) -> dict[str, str]:
+    """Per report without KPIs for a reason the kpi stage states: that reason."""
+    with closing(connect(db_path)) as con:
+        return dict(con.execute("SELECT doc_id, kpi_note FROM documents WHERE kpi_note NOT NULL"))
+
+
 def written(row: dict[str, Any]) -> str:
     """A value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
     text = " ".join(row["cell_text"].split())
