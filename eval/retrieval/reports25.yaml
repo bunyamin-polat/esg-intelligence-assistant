@@ -1,0 +1,912 @@
+# Retrieval test set over the 25 reports: two questions from each report's running text and one
+# from a table row, drafted by a model from a seeded sample of the indexed chunks
+# (python -m esg.eval.retrieval_draft). Each question names its company and year and keeps its
+# report as `scope`; `paraphrase` asks the same in a reader's words. key_facts are copied from the
+# chunk; evidence lists its elements that hold them.
+# A jury of three model families confirmed each question's facts on its evidence (2 of 3,
+# reports25.jury.md, 2026-12-18); 68 of 75 passed, the others were dropped.
+name: reports25
+status: verified
+scope:
+- amazon_fy2021_sr
+- amazon_fy2022_sr
+- amazon_fy2023_sr
+- amazon_fy2024_sr
+- amazon_fy2025_sr
+- amd_fy2021_crr
+- amd_fy2022_crr
+- amd_fy2023_crr
+- amd_fy2024_crr
+- amd_fy2025_crr
+- equinix_fy2021_sr
+- equinix_fy2022_sr
+- equinix_fy2023_sr
+- equinix_fy2024_sr
+- equinix_fy2025_sr
+- micron_fy2021_sr
+- micron_fy2022_sr
+- micron_fy2023_sr
+- micron_fy2024_sr
+- micron_fy2025_sr
+- nvidia_fy2021_csr
+- nvidia_fy2022_crr
+- nvidia_fy2023_crr
+- nvidia_fy2024_sr
+- nvidia_fy2025_sr
+questions:
+- id: s01
+  type: entity
+  scope:
+  - amazon_fy2021_sr
+  question: Which international risk index does Amazon use to analyze supply chain risks in its 2021 sustainability
+    report?
+  paraphrase: What global governance metric does Amazon rely on to evaluate potential dangers in its supplier
+    network during the 2021 reporting period?
+  key_facts:
+  - World Bank's Worldwide Governance Indicators
+  evidence:
+  - - 'amazon_fy2021_sr 61 #/texts/1388'
+- id: s02
+  type: narrative
+  scope:
+  - amazon_fy2021_sr
+  question: What does Amazon state about its commitment to employee grievance mechanisms in its 2021 Sustainability
+    Report?
+  paraphrase: How does Amazon describe its policy on handling employee complaints and providing remedies
+    in 2021, specifically regarding union status?
+  key_facts:
+  - grievance mechanisms and remedial action
+  - regardless of collective bargaining presence
+  evidence:
+  - - 'amazon_fy2021_sr 57 #/texts/1283'
+- id: s03
+  type: numeric_table
+  scope:
+  - amazon_fy2021_sr
+  question: What was the percentage of suppliers with machine safeguarding issues in Amazon's 2021 supplier
+    assessments?
+  paraphrase: How many of Amazon's vendors had problems with equipment safety protections during the 2021
+    review period?
+  key_facts:
+  - <1%
+  - '2021'
+  evidence:
+  - - 'amazon_fy2021_sr 98 #/tables/16'
+- id: s04
+  type: target
+  scope:
+  - amazon_fy2022_sr
+  question: What specific financial commitment did Amazon make in November 2022 to support women-founded
+    climate tech companies through The Climate Pledge Fund?
+  paraphrase: How much money did Amazon pledge in late 2022 to help female entrepreneurs in the green
+    technology sector get funding?
+  key_facts:
+  - $ 50 million
+  - Female Founder Initiative
+  - November 2022
+  evidence:
+  - - 'amazon_fy2022_sr 14 #/texts/433'
+- id: s05
+  type: narrative
+  scope:
+  - amazon_fy2022_sr
+  question: What specific packaging changes did Amazon make in Europe and Australia in 2022 regarding
+    single-use plastic delivery bags and air pillows?
+  paraphrase: How did the company handle disposable plastic mailers and cushioning materials in its European
+    and Australian operations during the 2022 reporting period?
+  key_facts:
+  - eliminated single-use plastic delivery bags for orders shipped from European fulfillment centers
+  - eliminated single-use air pillows in Europe and Australia
+  - curbside-recyclable alternatives
+  evidence:
+  - - 'amazon_fy2022_sr 29 #/texts/829'
+- id: s06
+  type: numeric_table
+  scope:
+  - amazon_fy2022_sr
+  question: What was the percentage of suppliers assessed for pollution management and prevention by Amazon
+    in fiscal 2022?
+  paraphrase: How many of Amazon's vendors were checked for environmental waste control practices during
+    the 2022 reporting period?
+  key_facts:
+  - <1%
+  - '2022'
+  evidence:
+  - - 'amazon_fy2022_sr 44 #/tables/1'
+- id: s07
+  type: narrative
+  scope:
+  - amazon_fy2023_sr
+  question: How much in financial resources did Amazon's Brightside emergency savings fund program provide
+    to employees in fiscal 2023, and how much did employees contribute to their savings accounts?
+  paraphrase: What was the total value of the emergency reserve benefits Amazon offered to staff in 2023,
+    and what was the total amount workers put into those accounts?
+  key_facts:
+  - $13.9 million
+  - $7.4 million
+  evidence:
+  - - 'amazon_fy2023_sr 77 #/texts/2453'
+- id: s08
+  type: entity
+  scope:
+  - amazon_fy2023_sr
+  question: Which specific initiative does Amazon use to allow customers to shop at storefronts supporting
+    women-owned and Black-owned businesses, and what is the name of the store displaying products made
+    by women supported by NGOs in India?
+  paraphrase: What program does Amazon run to help customers buy from minority-owned suppliers, and what
+    is the name of the specific online shop for products made by women in India?
+  key_facts:
+  - Supplier Diversity Initiative
+  - Amazon Saheli Store
+  evidence:
+  - - 'amazon_fy2023_sr 59 #/texts/1791'
+- id: s10
+  type: narrative
+  scope:
+  - amazon_fy2024_sr
+  question: What strategic partnership did Amazon India Operations enter into in 2024 to develop low-carbon
+    fuels for long-haul transportation?
+  paraphrase: Which company did Amazon team up with in India to create cleaner fuels from waste for their
+    trucks?
+  key_facts:
+  - Hindustan Petroleum Corporation Limited (HPCL)
+  - Low Carbon Fuels (LCFs)
+  - agricultural and agro-industrial waste
+  evidence:
+  - - 'amazon_fy2024_sr 12 #/texts/281'
+- id: s11
+  type: narrative
+  scope:
+  - amazon_fy2024_sr
+  question: What specific heavy goods vehicle model did Amazon announce it would order in early 2025 for
+    its European transportation network?
+  paraphrase: Which brand and model of electric truck did Amazon say it was buying in early 2025 to move
+    packages in Europe?
+  key_facts:
+  - Mercedes-Benz Trucks eActros 600
+  - early 2025
+  - Europe
+  evidence:
+  - - 'amazon_fy2024_sr 9 #/texts/170'
+- id: s12
+  type: numeric_table
+  scope:
+  - amazon_fy2024_sr
+  question: How many renewable energy projects did Amazon have in Ireland in fiscal 2024?
+  paraphrase: What was the count of green energy installations Amazon operated in the Irish region during
+    the 2024 financial year?
+  key_facts:
+  - '4'
+  evidence:
+  - - 'amazon_fy2024_sr 50 #/tables/13'
+- id: s13
+  type: narrative
+  scope:
+  - amazon_fy2025_sr
+  question: What specific technologies does Amazon's BNG.AI™ tool use to identify and assess habitat type
+    and condition for development sites?
+  paraphrase: How does the artificial intelligence software Amazon uses to check nature on new building
+    plots work, and what data sources does it rely on?
+  key_facts:
+  - satellite imagery
+  - AI
+  - machine learning
+  evidence:
+  - - 'amazon_fy2025_sr 24 #/texts/546'
+    - 'amazon_fy2025_sr 24 #/texts/549'
+- id: s14
+  type: numeric_table
+  scope:
+  - amazon_fy2025_sr
+  question: How much in financial solutions did Amazon's Brightside Financial Care program deliver to
+    hourly employees in 2025?
+  paraphrase: What was the total value of the money management services provided by Amazon to its hourly
+    staff in 2025?
+  key_facts:
+  - $42 million
+  - Brightside Financial Care
+  evidence:
+  - - 'amazon_fy2025_sr 30 #/texts/723'
+- id: s15
+  type: numeric_table
+  scope:
+  - amazon_fy2025_sr
+  question: What percentage of the pay of white employees did racial and ethnic minorities in comparable
+    jobs earn in the U.S. according to Amazon's 2025 Sustainability Report?
+  paraphrase: In Amazon's 2025 report, how much did underrepresented groups make compared to their white
+    counterparts in similar roles within the United States?
+  key_facts:
+  - '99.0'
+  - U.S.
+  evidence:
+  - - 'amazon_fy2025_sr 30 #/tables/8'
+- id: s16
+  type: entity
+  scope:
+  - amd_fy2021_crr
+  question: Which specific processor and accelerator products does AMD list in its portfolio for data
+    centers and cloud environments in fiscal 2021?
+  paraphrase: What hardware solutions did AMD offer for high-performance computing and cloud needs during
+    the 2021 reporting period?
+  key_facts:
+  - AMD EPYC™ processors
+  - AMD Instinct™ GPU accelerators
+  - Pensando data processing units
+  evidence:
+  - - 'amd_fy2021_crr 6 #/texts/53'
+- id: s17
+  type: narrative
+  scope:
+  - amd_fy2021_crr
+  question: In fiscal 2021, which specific mineral did AMD add to its due diligence scope beyond the standard
+    conflict minerals (3TG)?
+  paraphrase: Aside from tin, tantalum, tungsten, and gold, what other material did AMD start checking
+    for social and environmental risks in its supply chain during the 2021 reporting period?
+  key_facts:
+  - cobalt
+  - 3TG
+  evidence:
+  - - 'amd_fy2021_crr 55 #/texts/660'
+    - 'amd_fy2021_crr 55 #/texts/661'
+- id: s18
+  type: numeric_table
+  scope:
+  - amd_fy2021_crr
+  question: What percentage of AMD's global workforce was located in the Asia-Pacific/China/Japan region
+    in 2021?
+  paraphrase: In 2021, what share of AMD's total staff was based in the Asia-Pacific, China, or Japan
+    area?
+  key_facts:
+  - 45%
+  - '2021'
+  evidence:
+  - - 'amd_fy2021_crr 82 #/tables/18'
+- id: s19
+  type: narrative
+  scope:
+  - amd_fy2022_crr
+  question: Why did AMD report 2022 water and waste data for the combined company but not for prior years?
+  paraphrase: What was the reason AMD only provided recent year figures for water and waste after the
+    acquisitions, instead of showing historical data?
+  key_facts:
+  - AMD did not have related public goals at the time of the acquisitions
+  evidence:
+  - - 'amd_fy2022_crr 62 #/texts/1380'
+- id: s20
+  type: entity
+  scope:
+  - amd_fy2022_crr
+  question: Which industry frameworks does AMD's Responsible AI Council use to define parameters and guidelines
+    in fiscal 2022?
+  paraphrase: What external standards or principles did AMD's internal group for ethical AI rely on to
+    set their rules during the 2022 reporting period?
+  key_facts:
+  - National Institute of Standards and Technology (NIST)
+  - UNESCO
+  - Organization for Economic Cooperation and Development (OECD)
+  evidence:
+  - - 'amd_fy2022_crr 19 #/texts/396'
+- id: s22
+  type: narrative
+  scope:
+  - amd_fy2023_crr
+  question: What new technology did AMD experiment with in 2023 to map mineral sources to the mine?
+  paraphrase: In 2023, what kind of automated system did AMD try out to help trace where raw materials
+    come from in their supply chain?
+  key_facts:
+  - AI
+  - map mineral sources to the mine
+  evidence:
+  - - 'amd_fy2023_crr 69 #/texts/1220'
+- id: s23
+  type: entity
+  scope:
+  - amd_fy2023_crr
+  question: Which charity organization did AMD partner with in Singapore for the 'Paint To Love' Art Jamming
+    program in 2023?
+  paraphrase: Who was the non-profit group that AMD employees collaborated with in Singapore to host an
+    art event for children in 2023?
+  key_facts:
+  - Marymount Center
+  evidence:
+  - - 'amd_fy2023_crr 79 #/texts/1395'
+- id: s24
+  type: entity
+  scope:
+  - amd_fy2023_crr
+  question: Which specific committee at AMD maintains formal oversight of the company's focus on ESG in
+    fiscal 2023?
+  paraphrase: In 2023, which board group at AMD is responsible for formally supervising the company's
+    environmental, social, and governance priorities?
+  key_facts:
+  - Nominating and Corporate Governance Committee
+  - formal oversight
+  evidence:
+  - - 'amd_fy2023_crr 91 #/tables/16'
+- id: s25
+  type: numeric_table
+  scope:
+  - amd_fy2024_crr
+  question: How many hours of education did AMD's top talent leaders accumulate in 2024?
+  paraphrase: What was the total amount of training time recorded for the high-potential employee programs
+    at AMD during the 2024 fiscal year?
+  key_facts:
+  - 17,900 hours
+  - '2024'
+  evidence:
+  - - 'amd_fy2024_crr 56 #/texts/979'
+    - 'amd_fy2024_crr 56 #/texts/985'
+    - 'amd_fy2024_crr 56 #/texts/986'
+- id: s26
+  type: narrative
+  scope:
+  - amd_fy2024_crr
+  question: According to AMD's 2024-25 Corporate Responsibility Report, what specific future risks does
+    the company identify as being addressed by investing in STEM programs?
+  paraphrase: In 2024, what problems related to the workforce and skills does AMD say it is trying to
+    solve by supporting education in science and math?
+  key_facts:
+  - future labor shortages
+  - skills gaps
+  evidence:
+  - - 'amd_fy2024_crr 18 #/texts/303'
+- id: s27
+  type: numeric_table
+  scope:
+  - amd_fy2024_crr
+  question: How many volunteer hours did AMD report for the period associated with the 0.03 metric in
+    its 2024-25 Corporate Responsibility Report?
+  paraphrase: What was the total number of community service hours logged by AMD employees during the
+    year linked to the 0.03 figure in their latest sustainability report?
+  key_facts:
+  - 33,388
+  evidence:
+  - - 'amd_fy2024_crr 93 #/tables/9'
+- id: s29
+  type: entity
+  scope:
+  - amd_fy2025_crr
+  question: Which specific guidance framework does AMD adopt for its responsible mineral sourcing program
+    in fiscal 2025?
+  paraphrase: What international standard or set of rules does AMD follow to ensure its supply chain for
+    minerals is ethical and safe in 2025?
+  key_facts:
+  - OECD Due Diligence Guidance for Responsible Supply Chains of Minerals from Conflict-Affected and High-Risk
+    Areas
+  evidence:
+  - - 'amd_fy2025_crr 73 #/texts/1249'
+- id: s30
+  type: numeric_table
+  scope:
+  - amd_fy2025_crr
+  question: What was AMD's total water consumption in million liters in fiscal 2025?
+  paraphrase: How much water did AMD use in total during the 2025 financial year, measured in millions
+    of liters?
+  key_facts:
+  - '32'
+  - '2025'
+  evidence:
+  - - 'amd_fy2025_crr 100 #/tables/11'
+- id: s31
+  type: numeric_table
+  scope:
+  - equinix_fy2021_sr
+  question: How many managers participated in inclusive leadership and bias mitigation skills training
+    at Equinix in fiscal 2021?
+  paraphrase: What was the number of managers who took part in training on leadership inclusion and reducing
+    bias at Equinix during the 2021 financial year?
+  key_facts:
+  - 300 + managers
+  - inclusive leadership and bias mitigation skills training
+  evidence:
+  - - 'equinix_fy2021_sr 8 #/texts/158'
+    - 'equinix_fy2021_sr 8 #/texts/160'
+- id: s32
+  type: numeric_table
+  scope:
+  - equinix_fy2021_sr
+  question: What was the year-over-year increase in the number of Equinix employees using wellbeing and
+    mental health benefits in fiscal 2021?
+  paraphrase: By what percentage did the usage of mental health and wellness perks grow among Equinix
+    staff in 2021 compared to the previous year?
+  key_facts:
+  - +20% YoY
+  - wellbeing and mental health benefit offerings
+  evidence:
+  - - 'equinix_fy2021_sr 8 #/texts/163'
+    - 'equinix_fy2021_sr 8 #/texts/164'
+- id: s33
+  type: narrative
+  scope:
+  - equinix_fy2021_sr
+  question: What does Equinix's Code of Business Conduct detail regarding corporate values and ethics
+    in fiscal 2021?
+  paraphrase: In 2021, what specific requirements and standards are outlined in Equinix's main conduct
+    guide for staff and representatives?
+  key_facts:
+  - corporate values and ethics
+  - compliance requirements
+  - employees and all individuals acting on Equinix's behalf
+  evidence:
+  - - 'equinix_fy2021_sr 15 #/tables/5'
+- id: s34
+  type: numeric_table
+  scope:
+  - equinix_fy2022_sr
+  question: What was the score for Belonging in the quarterly employee satisfaction survey for Equinix
+    in fiscal 2022?
+  paraphrase: How did employees rate their sense of belonging in the company's regular satisfaction checks
+    during the 2022 financial year?
+  key_facts:
+  - '85'
+  - Belonging
+  - quarterly employee satisfaction survey
+  evidence:
+  - - 'equinix_fy2022_sr 8 #/texts/160'
+    - 'equinix_fy2022_sr 8 #/texts/163'
+    - 'equinix_fy2022_sr 8 #/texts/164'
+- id: s35
+  type: narrative
+  scope:
+  - equinix_fy2022_sr
+  question: What specific actions does Equinix state it is taking in fiscal 2022 to address climate change
+    and improve sustainability?
+  paraphrase: How is Equinix working to help the environment and support low-carbon goals during the 2022
+    financial year?
+  key_facts:
+  - partnering with like-minded companies to advance climate change and low-carbon energy policies
+  - sharing renewable energy buying knowledge
+  - encouraging innovation in the design and operation of data centers
+  evidence:
+  - - 'equinix_fy2022_sr 6 #/texts/63'
+- id: s36
+  type: numeric_table
+  scope:
+  - equinix_fy2022_sr
+  question: How many permanent employees did Equinix have in the EMEA region in fiscal 2022?
+  paraphrase: What was the count of full-time staff working for Equinix in Europe, the Middle East, and
+    Africa during the 2022 financial year?
+  key_facts:
+  - 3,769
+  - EMEA
+  - '2022'
+  evidence:
+  - - 'equinix_fy2022_sr 14 #/tables/4'
+- id: s37
+  type: narrative
+  scope:
+  - equinix_fy2023_sr
+  question: What does the Equinix Board of Directors state is their primary focus in fiscal 2023 to support
+    the company's success and longevity?
+  paraphrase: In 2023, what did Equinix's leadership say they were concentrating on to ensure the business
+    stays successful and lasts a long time?
+  key_facts:
+  - maintaining the trust of our stakeholders
+  - underpin our success and longevity
+  evidence:
+  - - 'equinix_fy2023_sr 10 #/texts/251'
+- id: s38
+  type: entity
+  scope:
+  - equinix_fy2023_sr
+  question: Which reporting standards did Equinix reference when preparing its comprehensive interactive
+    sustainability report for fiscal 2023?
+  paraphrase: What framework did the company use to structure its annual environmental and social disclosure
+    document for the year ending in 2023?
+  key_facts:
+  - Global Reporting Initiative (GRI) Standards
+  evidence:
+  - - 'equinix_fy2023_sr 4 #/texts/46'
+- id: s39
+  type: narrative
+  scope:
+  - equinix_fy2023_sr
+  question: What specific channels does Equinix provide for employees to report concerns about violations
+    of its Code of Business Conduct in fiscal 2023?
+  paraphrase: How can staff at Equinix in 2023 report if they believe company rules are being broken,
+    and who can they talk to?
+  key_facts:
+  - talk with your manager, Equinix's Chief Compliance Officer, the chief legal officer and chief HR officer
+  - report anonymously using the Ethics and Compliance Helpline
+  evidence:
+  - - 'equinix_fy2023_sr 16 #/tables/7'
+- id: s40
+  type: numeric_table
+  scope:
+  - equinix_fy2024_sr
+  question: How many hours of employee volunteering did Equinix report in fiscal 2024?
+  paraphrase: What was the total amount of time Equinix staff spent volunteering in 2024?
+  key_facts:
+  - 37,695 hours
+  evidence:
+  - - 'equinix_fy2024_sr 8 #/texts/153'
+- id: s41
+  type: entity
+  scope:
+  - equinix_fy2024_sr
+  question: To which board committees is Equinix's Sustainability Program Office accountable in 2024?
+  paraphrase: Which groups on the board of directors does Equinix's sustainability team report to for
+    accountability in 2024?
+  key_facts:
+  - Sustainability Executive Steering Committee
+  - Nominating and Governance Committee
+  evidence:
+  - - 'equinix_fy2024_sr 5 #/texts/69'
+- id: s42
+  type: narrative
+  scope:
+  - equinix_fy2024_sr
+  question: Which committee of the Board of Directors is responsible for sustainability oversight and
+    reviewing strategies, policies, practices, performance and reporting related to sustainability matters
+    at Equinix in 2024?
+  paraphrase: Who on the board handles the supervision of sustainability issues and reviews the related
+    strategies and reports for Equinix in 2024?
+  key_facts:
+  - Nominating and Governance Committee
+  - sustainability oversight
+  - reviewing strategies, policies, practices, performance and reporting related to sustainability matters
+  evidence:
+  - - 'equinix_fy2024_sr 20 #/tables/11'
+- id: s43
+  type: narrative
+  scope:
+  - equinix_fy2025_sr
+  question: What preliminary results did Equinix report for the filtration technology pilot at AT4 and
+    NY4 in fiscal 2025?
+  paraphrase: What benefits did Equinix expect to see from testing the new water cleaning system in its
+    Atlanta and New York data centers in 2025?
+  key_facts:
+  - significant energy savings
+  - reduced chemical usage
+  evidence:
+  - - 'equinix_fy2025_sr 26 #/texts/940'
+- id: s44
+  type: narrative
+  scope:
+  - equinix_fy2025_sr
+  question: What specific local activity did the WeAreEquinix team at the New York site lead during Equinix
+    Impact Month in 2025?
+  paraphrase: What community service project did the employee group at the New York location organize
+    for the city of Secaucus during the annual impact month in 2025?
+  key_facts:
+  - emergency food drive
+  - city of Secaucus
+  evidence:
+  - - 'equinix_fy2025_sr 39 #/texts/1240'
+- id: s45
+  type: numeric_table
+  scope:
+  - equinix_fy2025_sr
+  question: What was the green bond allocation percentage for Equinix in March 2025?
+  paraphrase: How much of the company's green bond funds were still allocated as of early 2025?
+  key_facts:
+  - 68.5%
+  evidence:
+  - - 'equinix_fy2025_sr 68 #/tables/3'
+- id: s46
+  type: narrative
+  scope:
+  - micron_fy2021_sr
+  question: What specific environmental restoration activities did Micron Taiwan team members perform
+    in the Dongshi Forest District and Dajia River area in fiscal 2021?
+  paraphrase: Describe the volunteer efforts by Micron employees in Taiwan during the 2021 reporting period
+    regarding forest maintenance and river cleanup.
+  key_facts:
+  - cleared more than a ton of invasive vines
+  - planted saplings
+  - collecting 280 pounds of waste
+  evidence:
+  - - 'micron_fy2021_sr 30 #/texts/607'
+- id: s47
+  type: narrative
+  scope:
+  - micron_fy2021_sr
+  question: What specific changes did Micron make to its education assistance program in fiscal 2021?
+  paraphrase: How did the company adjust the budget and application process for its staff training support
+    in 2021?
+  key_facts:
+  - increased this program's budget
+  - automated much of the application process
+  evidence:
+  - - 'micron_fy2021_sr 43 #/texts/854'
+- id: s49
+  type: entity
+  scope:
+  - micron_fy2022_sr
+  question: Which specific international regulations and conventions does Micron cite in its 2023 Sustainability
+    Report regarding the regulation of chemicals and materials in its products?
+  paraphrase: What global rules and agreements does Micron follow to ensure the substances in its chips
+    are safe and legal, as described in their 2023 report?
+  key_facts:
+  - Restriction of Hazardous Substances (RoHS)
+  - Registration, Evaluation, Authorisation and Restriction of Chemicals (REACH)
+  - Stockholm Convention on Persistent Organic Pollutants (POPs)
+  evidence:
+  - - 'micron_fy2022_sr 32 #/texts/581'
+- id: s51
+  type: numeric_table
+  scope:
+  - micron_fy2022_sr
+  question: How many metric tons of nonhazardous waste did Micron generate in fiscal 2022?
+  paraphrase: What was the total amount of non-toxic trash produced by Micron during the 2022 reporting
+    period?
+  key_facts:
+  - 83,426
+  - Nonhazardous waste
+  evidence:
+  - - 'micron_fy2022_sr 79 #/tables/24'
+- id: s52
+  type: numeric_table
+  scope:
+  - micron_fy2023_sr
+  question: What was Micron's average RBA facility audit score as of December 31, 2023?
+  paraphrase: How did Micron's manufacturing sites perform on their average compliance score at the end
+    of 2023?
+  key_facts:
+  - '198.2'
+  - '200'
+  evidence:
+  - - 'micron_fy2023_sr 14 #/texts/311'
+- id: s54
+  type: narrative
+  scope:
+  - micron_fy2023_sr
+  question: Which specific Micron facilities were identified as sourcing water from areas of high water
+    stress in the 2023 assessment?
+  paraphrase: In 2023, which of Micron's manufacturing sites were flagged for drawing water from regions
+    with severe water scarcity?
+  key_facts:
+  - Xi'an, China
+  - Boise, Idaho
+  - Manassas, Virginia
+  evidence:
+  - - 'micron_fy2023_sr 71 #/tables/16'
+- id: s55
+  type: narrative
+  scope:
+  - micron_fy2024_sr
+  question: What specific water restoration project did Micron partner with Global Peace Foundation Malaysia
+    to support in fiscal 2024, and how many households does it benefit?
+  paraphrase: Which water improvement initiative did Micron collaborate on with a peace foundation in
+    Malaysia during the 2024 reporting period, and what is the estimated number of families that will
+    receive benefits from it?
+  key_facts:
+  - AquaConnect
+  - approximately 460 households
+  evidence:
+  - - 'micron_fy2024_sr 8 #/texts/165'
+- id: s57
+  type: numeric_table
+  scope:
+  - micron_fy2024_sr
+  question: What was the amount of Micron's program-related investments in community impact for calendar
+    year 2024?
+  paraphrase: How much money did Micron spend on direct community support projects in 2024?
+  key_facts:
+  - CY24
+  - $0.53M
+  evidence:
+  - - 'micron_fy2024_sr 88 #/tables/34'
+- id: s58
+  type: narrative
+  scope:
+  - micron_fy2025_sr
+  question: What RBA facility score and status did Micron's manufacturing sites achieve in fiscal 2025?
+  paraphrase: How did Micron's factories perform in their annual compliance checks for the 2025 financial
+    year, specifically regarding their final rating and tier?
+  key_facts:
+  - perfect RBA facility score of 200
+  - Platinum status
+  evidence:
+  - - 'micron_fy2025_sr 18 #/texts/386'
+- id: s59
+  type: narrative
+  scope:
+  - micron_fy2025_sr
+  question: How does Micron describe its approach to resolving differences with tax authorities in fiscal
+    2025?
+  paraphrase: What is Micron's policy for handling disagreements with government tax agencies during the
+    2025 financial year?
+  key_facts:
+  - timely and transparent discussions
+  - established channels for dispute resolution
+  evidence:
+  - - 'micron_fy2025_sr 20 #/texts/422'
+- id: s60
+  type: numeric_table
+  scope:
+  - micron_fy2025_sr
+  question: What percentage of Micron's electricity was renewable in fiscal year 2025?
+  paraphrase: How much of the power Micron used came from green sources during the 2025 financial year?
+  key_facts:
+  - 13%
+  evidence:
+  - - 'micron_fy2025_sr 92 #/tables/21'
+- id: s61
+  type: narrative
+  scope:
+  - nvidia_fy2021_csr
+  question: How does NVIDIA's support organization use data from customer forums in fiscal 2021?
+  paraphrase: What does the company do with the information gathered from its online user communities
+    to help its engineering teams in 2021?
+  key_facts:
+  - give our research and development organizations feedback
+  - what's working and what improvements our customers want
+  evidence:
+  - - 'nvidia_fy2021_csr 28 #/texts/347'
+- id: s62
+  type: narrative
+  scope:
+  - nvidia_fy2021_csr
+  question: What specific award did NVIDIA's executive team receive in the November 2020 Institutional
+    Investor survey?
+  paraphrase: How did NVIDIA's leadership rank in the annual survey by Institutional Investor in late
+    2020?
+  key_facts:
+  - Best CEO
+  - Best CFO
+  - Best Investor Relations Team
+  evidence:
+  - - 'nvidia_fy2021_csr 76 #/texts/1148'
+    - 'nvidia_fy2021_csr 76 #/texts/1149'
+    - 'nvidia_fy2021_csr 76 #/texts/1150'
+- id: s63
+  type: numeric_table
+  scope:
+  - nvidia_fy2021_csr
+  question: What was the percentage of women in NVIDIA's global workforce in fiscal 2021?
+  paraphrase: How many percent of NVIDIA's total employees were female during the 2021 financial year?
+  key_facts:
+  - 19.1%
+  - FY21
+  evidence:
+  - - 'nvidia_fy2021_csr 73 #/tables/20'
+- id: s64
+  type: entity
+  scope:
+  - nvidia_fy2022_crr
+  question: Which two contract manufacturers does NVIDIA identify as building, testing, and distributing
+    its branded devices in its FY22 report?
+  paraphrase: Who are the two main partners NVIDIA works with to assemble and ship its finished hardware
+    products in 2022?
+  key_facts:
+  - BYD Auto Co. Ltd.
+  - Hon Hai Precision Industry Co. (Foxconn)
+  evidence:
+  - - 'nvidia_fy2022_crr 36 #/texts/484'
+- id: s65
+  type: entity
+  scope:
+  - nvidia_fy2022_crr
+  question: Which organization provided moderate assurance on NVIDIA's FY22 global scope 1, scope 2, and
+    scope 3 fuel- and energy-related activities and business travel?
+  paraphrase: Who was the third-party auditor that verified NVIDIA's carbon footprint data for its data
+    centers and offices in fiscal year 2022?
+  key_facts:
+  - S&P Sustainable1
+  - moderate assurance
+  - AA1000AS v3
+  evidence:
+  - - 'nvidia_fy2022_crr 51 #/texts/692'
+- id: s66
+  type: narrative
+  scope:
+  - nvidia_fy2022_crr
+  question: What specific energy management system did NVIDIA implement in fiscal 2022?
+  paraphrase: Did NVIDIA finish setting up a formal energy management framework during its 2022 fiscal
+    year, and if so, which standard did they follow?
+  key_facts:
+  - ISO 50001 Energy Management System
+  - FY22
+  evidence:
+  - - 'nvidia_fy2022_crr 53 #/tables/22'
+- id: s67
+  type: narrative
+  scope:
+  - nvidia_fy2023_crr
+  question: How many weeks of fully paid leave does NVIDIA provide in the U.S. for the care of family
+    members in fiscal 2023?
+  paraphrase: What is the duration of the paid time off that NVIDIA offers to its American employees in
+    2023 to help them look after relatives?
+  key_facts:
+  - 12 weeks
+  - fully paid leave
+  - care of family members
+  evidence:
+  - - 'nvidia_fy2023_crr 18 #/texts/386'
+- id: s68
+  type: target
+  scope:
+  - nvidia_fy2023_crr
+  question: What is NVIDIA's goal for renewable energy usage in its offices and data centers by the end
+    of the fiscal year ending January 26, 2025?
+  paraphrase: By early 2025, what percentage of power for NVIDIA's global offices and data centers does
+    the company plan to source from renewable sources?
+  key_facts:
+  - 100%
+  - January 26, 2025
+  - offices and data centers
+  evidence:
+  - - 'nvidia_fy2023_crr 36 #/texts/773'
+- id: s69
+  type: numeric_table
+  scope:
+  - nvidia_fy2023_crr
+  question: How much construction and demolition waste did NVIDIA landfill in fiscal 2023?
+  paraphrase: What was the amount of building and tearing down debris that NVIDIA sent to a dump during
+    their 2023 financial year?
+  key_facts:
+  - '86'
+  - FY23
+  evidence:
+  - - 'nvidia_fy2023_crr 40 #/tables/24'
+- id: s70
+  type: narrative
+  scope:
+  - nvidia_fy2024_sr
+  question: How does NVIDIA handle older DGX servers that are not resold in the secondary market during
+    fiscal 2024?
+  paraphrase: What happens to the parts of old NVIDIA data center machines that cannot be sold again to
+    other customers in 2024?
+  key_facts:
+  - broken into components and recycled
+  evidence:
+  - - 'nvidia_fy2024_sr 21 #/texts/521'
+- id: s71
+  type: narrative
+  scope:
+  - nvidia_fy2024_sr
+  question: What specific support services does NVIDIA provide to new parents to help them transition
+    back to work after their leave in fiscal 2024?
+  paraphrase: How does NVIDIA help new mothers and fathers adjust to returning to their jobs after taking
+    time off for a baby in 2024?
+  key_facts:
+  - up to eight weeks of flex time
+  - parenting support modules
+  evidence:
+  - - 'nvidia_fy2024_sr 15 #/texts/401'
+- id: s72
+  type: numeric_table
+  scope:
+  - nvidia_fy2024_sr
+  question: What was NVIDIA's landfill diversion rate in fiscal 2024?
+  paraphrase: How much waste did NVIDIA keep out of landfills during their 2024 financial year?
+  key_facts:
+  - 71%
+  evidence:
+  - - 'nvidia_fy2024_sr 31 #/tables/14'
+- id: s73
+  type: entity
+  scope:
+  - nvidia_fy2025_sr
+  question: What specific third-party assessment does NVIDIA use to monitor its quality-management system
+    in fiscal 2025?
+  paraphrase: Which external certification audit does the company undergo annually to check its quality
+    control processes?
+  key_facts:
+  - ISO 9001
+  evidence:
+  - - 'nvidia_fy2025_sr 21 #/texts/540'
+- id: s74
+  type: narrative
+  scope:
+  - nvidia_fy2025_sr
+  question: How often does NVIDIA's Corporate Sustainability team update the Nominating and Corporate
+    Governance Committee on sustainability topics in fiscal 2025?
+  paraphrase: How frequently does the sustainability group at NVIDIA brief the board's governance committee
+    during the 2025 fiscal year?
+  key_facts:
+  - at least semiannually
+  evidence:
+  - - 'nvidia_fy2025_sr 8 #/texts/175'
+- id: s75
+  type: numeric_table
+  scope:
+  - nvidia_fy2025_sr
+  question: What was the percentage of managers who were women at NVIDIA in fiscal 2025?
+  paraphrase: How many of the people in charge at NVIDIA were female during the 2025 financial year?
+  key_facts:
+  - 18.7%
+  - FY25
+  evidence:
+  - - 'nvidia_fy2025_sr 36 #/tables/18'

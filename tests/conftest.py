@@ -47,3 +47,12 @@ def no_app_uploads(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> Non
     monkeypatch.setattr("esg.paths.UPLOADS", empty)
     monkeypatch.setattr("esg.paths.UPLOAD_MANIFEST", empty / "manifest.csv")
     monkeypatch.setattr("esg.paths.UPLOAD_COMPANIES", empty / "companies.yaml")
+
+
+@pytest.fixture(autouse=True)
+def no_hosted_reranker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Searches in tests use the first stage alone, whatever configs/models.yaml names, so no test
+    calls a rerank API; tests of reranking name their reranker themselves."""
+    from esg.indexing import rerank
+
+    monkeypatch.setitem(rerank.SETTINGS, "model", "none")

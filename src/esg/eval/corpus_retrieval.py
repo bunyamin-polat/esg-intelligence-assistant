@@ -74,6 +74,8 @@ class RetrievalQuestion(BaseModel):
     id: str
     type: str
     question: str
+    paraphrase: str = ""  # the same question in a reader's words
+    scope: tuple[str, ...] = ()  # the reports it is asked over, when not the whole set's
     key_facts: tuple[str, ...] = ()
     cells: tuple[str, ...] = ()
     evidence: tuple[tuple[Place, ...], ...]

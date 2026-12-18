@@ -33,7 +33,7 @@ from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.extraction.llm import pdf_of
 from esg.indexing import chunks as chunking
-from esg.indexing import retrieval
+from esg.indexing import rerank, retrieval
 from esg.indexing.chunks import Chunk, chunk_elements
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
@@ -198,11 +198,15 @@ class NoChunks:
 
 
 def load_retriever(
-    doc_ids: Sequence[str], chunk_dir: Path = OUT_DIR, index_dir: Path = INDEX_DIR
+    doc_ids: Sequence[str],
+    chunk_dir: Path = OUT_DIR,
+    index_dir: Path = INDEX_DIR,
+    rerank_with: str | None = None,
 ) -> Any:
     """The chosen retriever over the indexed reports: hybrid (E6/E13b), or over several reports
     the strategy of configs/models.yaml `retrieval_across_reports` (E25: company- and
-    year-stratified hybrid with BM25 headers)."""
+    year-stratified hybrid with BM25 headers), its first candidates reordered by the reranker of
+    `retrieval_rerank` (or `rerank_with`, "none" for none)."""
     found = load_chunks(doc_ids, chunk_dir)
     if not found:
         return NoChunks()
@@ -210,10 +214,15 @@ def load_retriever(
         store(index_dir), doc_ids, retrieval.SETTINGS["embedding_model"]
     )
     if retrieval.SETTINGS.get("retriever", "hybrid") == "embedding":
-        return embedding
-    if len(doc_ids) > 1 and retrieval.ACROSS.get("strategy") == "stratified_year":
-        return retrieval.StratifiedHybridRetriever(doc_ids, found, embedding)
-    return retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
+        base: Any = embedding
+    elif len(doc_ids) > 1 and retrieval.ACROSS.get("strategy") == "stratified_year":
+        base = retrieval.StratifiedHybridRetriever(doc_ids, found, embedding)
+    else:
+        base = retrieval.HybridRetriever(retrieval.BM25Retriever(found), embedding)
+    reranker = rerank.make_reranker(rerank_with or rerank.SETTINGS.get("model"))
+    if reranker is None:
+        return base
+    return rerank.Reranked(base, reranker, found, rerank.SETTINGS.get("pool", rerank.POOL))
 
 
 def main(

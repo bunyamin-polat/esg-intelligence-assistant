@@ -44,7 +44,7 @@ flowchart TB
         CHN["Retrieval chain<br/>passages + LLM"]
         RT["Router · LLM<br/>intent · metrics · companies · years"]
         MT["get_metric · SQL<br/>values, changes, units,<br/>rankings, sums by code"]
-        RET["Hybrid Retrieval<br/>Voyage + BM25"]
+        RET["Hybrid Retrieval<br/>Voyage + BM25 → rerank-3"]
         GEN["Answer · LLM<br/>facts + passages, citations"]
         CV{"Verify by code<br/>every number in a source"}
         CH["Chart Builder"]

@@ -2,7 +2,7 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
-## Experiment summary (E1–E27)
+## Experiment summary (E1–E28)
 
 | # | Area | Question | Baseline | Chosen / Result | Key Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 | E25 | Multi-report retrieval | Stratification, chunk headers, and reranker at 25-report scale | Global `hybrid` (`0.542` on 14 jury-checked `esg25_text` questions, `0.372` on `esg5`) | Promote `StratifiedHybridRetriever` for several reports (`configs/models.yaml`, `$0`, ~60 ms) | `R@budget` **`0.673`** (`+0.131` on 25 reports) & **`0.678`** (`+0.306` on `esg5`); `esg5` graph citeR → `1.000` |
 | E26 | Workflow vs. agent | Fixed KPI graph vs. rich workflow vs. bounded 3-step agent | Fixed `Query Graph` (`0.854` `multi_hop`, `1.000` `esg5`) | Keep `Query Graph` default (`3.0 s`); expose `esg.qa.agent` for multi-hop | `bounded_agent` (pinned): `multi_hop` **`0.958`** (`+0.104`), `esg5` **`1.000`** (`$0.026`, `7.0 s`) |
 | E27 | NER stability & jury | Repeat variance (T108) & frontier models on 3 new companies | Unpinned `Qwen3.8` (Jaccard `0.663`), `dictionary` (`0.350`) | Keep `Qwen3.8 27B` (`low`): `0.923` (`$0.27/60p`) | `deepinfra_none` Jaccard **`0.877`** (`8.2×` faster) but `-0.041` silver F1; GPT (`0.892` no-self) & Gemini (`0.894` no-self, `$0.75`) fail E12 bar |
+| E28 | Reranking | A cross-encoder over the first 30 candidates, hosted or local, on 68 jury-checked questions over all 25 reports | Hybrid search alone (MRR `0.805`, paraphrased `0.648`) | Voyage `rerank-3` through OpenRouter (`retrieval_rerank`, `+0.5 s`, `$0.0003`/question) | MRR **`0.931`**, paraphrased **`0.846`**; evidence gained on every set, **no question lost**; local `bge-reranker-v2-m3` lost 12 paraphrases |
 
 ## KPI extraction
 
@@ -927,3 +928,51 @@ Production `LLMExtractor` (`prompts/ner_llm_v3.md`) scored across all 9 pages (p
 3. **Keep `reasoning_effort: low` for NER:** unlike KPI mapping (E21) and question understanding (E23), NER applies multi-clause boundary rules that gain `+0.041` silver F1 (`0.882 → 0.923`) from low-effort reasoning; `deepinfra_none` remains available via `LLMExtractor(..., providers=..., reasoning_effort="none")` when fast/deterministic extraction is preferred over the last ~3–4 F1 points.
 
 
+
+## Reranking the search (E28)
+
+**Question.** The first stage scores the question and each chunk apart (BM25, Voyage embeddings, fused). Does a cross-encoder that reads the question with each of the first 30 candidates put the evidence higher, and does it fit a request's time and cost? E25's listwise LLM reranker raised MRR on `esg25_text` but not the evidence within the budget, and added 2.3 s a question, so it was not adopted.
+
+**A larger test set first.** The pilot's set has 44 answerable questions, all on one report; with the hybrid search they already reach `R@budget` 1.000, so it can only show ranking. `esg.eval.retrieval_draft` drafted three questions per report from a seeded sample of the indexed chunks (two from the running text, one from a table row; 75 questions, Qwen3.8 27B, $0.025): each names its company and year, keeps its report as `scope`, asks the same in a reader's words (`paraphrase`), and lists facts copied from the chunk. Code kept a draft only when every fact stands in its chunk. A jury of three model families (GPT, Gemini, Claude; `esg.eval.reference_jury`, 2 of 3) then checked each question's facts on its evidence elements: 68 of 75 passed ($0.60), `eval/retrieval/reports25.yaml`. One dropped question asked for Micron's "2023 Sustainability Report", the title of the FY2022 report, which the drafter had read as the year.
+
+**Method.** `esg.eval.search` scores the search the app runs (`index.load_retriever` over the stored index), alone and with each reranker reading the same 30 first-stage candidates (`esg.indexing.rerank`, `retrieval_rerank.pool`). A question is searched in its own report (as on a report's page) or, with `--across`, among all 25. Scores as in E25; "vs none" counts the questions whose evidence entered (+) or left (−) the answer's 1,500 words against the first stage alone. The hosted rerankers run through OpenRouter's rerank API; the local one on the Apple GPU (MPS).
+
+| Set (questions) | Reranker | R@5 | R@budget | MRR@10 | vs none | + s/question | $/question |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `reports25`, own report (68) | none | 0.971 | 0.971 | 0.805 | | | |
+| | **Voyage `rerank-3`** | **1.000** | **1.000** | 0.931 | **+2 −0** | 0.50 | 0.00034 |
+| | Voyage `rerank-3-lite` | 0.985 | 0.985 | **0.933** | +1 −0 | 0.41 | 0.00013 |
+| | Cohere `rerank-5-fast` | 0.956 | 0.985 | 0.863 | +1 −0 | 0.40 | 0.00014 |
+| | `bge-reranker-v2-m3`, local | 0.956 | 0.971 | 0.804 | +1 −1 | 1.37 | 0 |
+| `reports25`, paraphrased (68) | none | 0.882 | 0.956 | 0.648 | | | |
+| | **Voyage `rerank-3`** | **0.985** | **0.985** | **0.846** | **+2 −0** | 0.49 | 0.00034 |
+| | Voyage `rerank-3-lite` | 0.971 | 0.971 | 0.820 | +1 −0 | 0.46 | 0.00014 |
+| | Cohere `rerank-5-fast` | 0.897 | 0.926 | 0.756 | +0 −2 | 0.42 | 0.00014 |
+| | `bge-reranker-v2-m3`, local | 0.721 | 0.779 | 0.540 | +0 −12 | 1.42 | 0 |
+| `reports25`, among all 25 reports (68) | none | 0.926 | 0.926 | 0.804 | | | |
+| | **Voyage `rerank-3`** | **0.956** | **0.956** | 0.887 | **+2 −0** | 0.52 | 0.00033 |
+| | Voyage `rerank-3-lite` | 0.941 | 0.941 | **0.889** | +1 −0 | 0.43 | 0.00013 |
+| pilot, as written (44) | none | 0.966 | 1.000 | 0.854 | | | |
+| | **Voyage `rerank-3`** | **1.000** | 1.000 | **0.973** | +0 −0 | 0.43 | 0.00022 |
+| pilot, paraphrased (41) | none | 0.858 | 1.000 | 0.655 | | | |
+| | **Voyage `rerank-3`** | **0.976** | 1.000 | **0.852** | +0 −0 | 0.47 | 0.00023 |
+| | Cohere `rerank-5-fast` | 0.675 | 0.927 | 0.564 | +0 −3 | 0.42 | 0.00010 |
+| `esg25_text`, across reports (14) | none (stratified) | 0.583 | 0.673 | 0.625 | | | |
+| | **Voyage `rerank-3`** | **0.750** | 0.726 | 0.738 | **+2 −0** | 0.53 | 0.00038 |
+| | Voyage `rerank-3-lite` | 0.696 | **0.732** | **0.792** | +3 −1 | 0.48 | 0.00015 |
+| | Cohere `rerank-5-fast` | 0.565 | 0.601 | 0.746 | +2 −4 | 0.43 | 0.00016 |
+| | `bge-reranker-v2-m3`, local | 0.464 | 0.560 | 0.657 | +1 −5 | 1.36 | 0 |
+
+The rows left out of the pilot and the 25-report search are in MLflow (experiment `search`).
+
+**Findings.**
+
+1. **Voyage `rerank-3` gains on every set and loses no question.** It lifts MRR by 0.08–0.20 and brings the remaining misses into the budget (`reports25` 0.971 → 1.000 in its own report, 0.926 → 0.956 among all 25, `esg25_text` 0.673 → 0.726). It comes from the same family as the embeddings, and adds about half a second and $0.0003 a question.
+2. **The gain is largest where words do not match.** On paraphrased questions MRR rises 0.648 → 0.846 (`reports25`) and 0.655 → 0.852 (pilot): the reranker reads what a passage says, where BM25 and the embedding stage miss a reader's own words.
+3. **`rerank-3-lite` is close at 40 % of the cost**, one question behind on most sets; a fallback if cost matters.
+4. **Not every reranker helps.** Cohere's `rerank-5-fast` loses questions on paraphrases and on `esg25_text`. The local `bge-reranker-v2-m3` is free but loses 12 paraphrased questions and is slower on the Mac's GPU (1.4 s). It reads at most 512 tokens of question and passage, which cuts the longer section chunks; that cause is likely but was not checked. Running locally would also put torch and a 2.3 GB model into the app's image.
+5. **The small sets saturate.** The pilot reaches `R@budget` 1.000 with or without a reranker, and one question of `esg25_text` moves its recall by 0.07. The 68 questions over every report are what separate the candidates.
+
+**Decision (D118).** Voyage `rerank-3` reorders the first 30 candidates of every search, for one report and across reports (`configs/models.yaml` `retrieval_rerank`, read at question time, so the index stays valid). A failed rerank call leaves the first stage's order.
+
+With it, `make eval` passes every gate. Against its last run without the reranker (17.12): pilot answers stay correct as written (1.000) and paraphrased answers rise from 0.990 to 1.000; citation recall stays 1.000 and numeric faithfulness 0.992 / 0.963 (0.992 / 0.962 before); an answer takes 0.1–0.3 s longer (1.67 s and 1.59 s a question). The `esg5` graph stays at 1.000 with citation recall 1.000. Tests set the reranker to none (`tests/conftest.py`), so no test calls the rerank API.
