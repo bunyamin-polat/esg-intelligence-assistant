@@ -43,16 +43,19 @@ def test_each_reply_adds_its_tokens_and_cost() -> None:
         usage_metadata={
             "input_tokens": 1200,
             "output_tokens": 80,
+            "input_token_details": {"cache_read": 1000},  # the provider's prefix cache
             "output_token_details": {"reasoning": 30},
         },
         response_metadata={"token_usage": {"cost": 0.0021}},
     )
     llm.record_usage(reply)
-    llm.record_usage(SimpleNamespace(usage_metadata={"input_tokens": 10, "output_tokens": 5}))
+    no_cache = {"input_tokens": 10, "output_tokens": 5, "input_token_details": {"cache_read": None}}
+    llm.record_usage(SimpleNamespace(usage_metadata=no_cache))
     llm.record_usage(None)  # a reply without metadata still counts as a call
     assert llm.usage_metrics() == {
         "usage_calls": 3.0,
         "usage_input_tokens": 1210.0,
+        "usage_cached_input_tokens": 1000.0,  # read from the cache, at a quarter of the price
         "usage_output_tokens": 85.0,
         "usage_max_output_tokens": 80.0,  # the longest answer, for choosing `num_predict`
         "usage_reasoning_tokens": 30.0,
@@ -67,6 +70,7 @@ def test_an_answer_cut_at_its_bound_counts_as_no_answer(monkeypatch) -> None:
         prompt_tokens=196,
         completion_tokens=100,
         cost=0.001,
+        prompt_tokens_details=SimpleNamespace(cached_tokens=128),
         completion_tokens_details=SimpleNamespace(reasoning_tokens=100),
     )
 
@@ -83,6 +87,7 @@ def test_an_answer_cut_at_its_bound_counts_as_no_answer(monkeypatch) -> None:
     assert llm.usage_metrics()["usage_reasoning_tokens"] == 200.0
     assert llm.usage_metrics()["usage_cost_usd"] == 0.002
     assert llm.usage_metrics()["usage_reasked"] == 1.0
+    assert llm.usage_metrics()["usage_cached_input_tokens"] == 256.0
 
 
 def test_api_calls_go_only_to_providers_that_take_the_schema(monkeypatch) -> None:
