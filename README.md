@@ -190,6 +190,7 @@ Questions are answered from passages of the report, found by a hybrid search led
 
 1. **Chunks.** The report is split by section (up to about 380 words), and every table row becomes a chunk of its own, written as a sentence with its group and years: "GHG Emissions (MT CO2e) › Scope 1: FY25 12,952; FY24 11,896; FY23 9,672". A table the parser broke is rebuilt from the PDF's words first.
 2. **Search.** An embedding model (Voyage 4 large, through OpenRouter, vectors stored in ChromaDB) ranks the chunks by meaning and BM25 by the question's words. Reciprocal rank fusion merges the two, with BM25 at a tenth of the embeddings' weight (E13b): at equal weight, word matches pulled the wrong chunks up for questions asked in a user's own words.
+3. **Reranking.** A cross-encoder (Voyage's rerank-3, through OpenRouter) reads the question with each of the first 30 candidates and puts the passages that answer it first (E28). If the call fails, the search keeps the first stage's order.
 
 The setup was chosen by experiment, scored against 20 hand-checked questions about the pilot report. Each question was asked as written and again in a user's own words. Word matching collapses on the paraphrased questions. A small local embedding model needed BM25 beside it (E6), but a strong one does better alone (E13):
 
@@ -200,10 +201,23 @@ The setup was chosen by experiment, scored against 20 hand-checked questions abo
 | Hybrid, Voyage 4 large, BM25 at equal weight (E13) | 1.00 | 0.66 | 0.79 |
 | **Hybrid, Voyage 4 large, BM25 at weight 0.1 (E13b)** | 0.94 | **0.86** | **1.00** |
 
+The reranker was chosen on a larger set: 68 questions over all 25 reports, drafted by a model from the indexed chunks and kept only where a jury of three model families found the facts on the evidence (`eval/retrieval/reports25.yaml`). Every candidate reranked the same first-stage results:
+
+| Reranker | MRR@10, as written | MRR@10, paraphrased | Evidence within the 1,500 words, paraphrased | Questions gained / lost | Added per question |
+| --- | --- | --- | --- | --- | --- |
+| None (hybrid search alone) | 0.805 | 0.648 | 0.956 | | |
+| **Voyage rerank-3** | 0.931 | **0.846** | **0.985** | **+2 / −0** | 0.5 s, $0.0003 |
+| Voyage rerank-3-lite | **0.933** | 0.820 | 0.971 | +1 / −0 | 0.4 s, $0.0001 |
+| Cohere rerank-5-fast | 0.863 | 0.756 | 0.926 | +0 / −2 | 0.4 s, $0.0001 |
+| bge-reranker-v2-m3, local | 0.804 | 0.540 | 0.779 | +0 / −12 | 1.4 s, free |
+
+"Questions gained / lost" counts, for the paraphrased questions, those whose evidence entered or left the answer's 1,500 words against the search alone.
+
 Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash
 make eval-retrieval  # score every chunking and retriever on the QA gold set, logged to MLflow
+uv run python -m esg.eval.search --rerank none openrouter:mongodb/rerank-3  # the app's search, with and without a reranker (E28)
 ```
 
 ## Question answering
