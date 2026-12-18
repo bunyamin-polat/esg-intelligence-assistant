@@ -112,12 +112,14 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("fact:x", "c1"),
                          ("fact:x", "c1"), "ctx", 2.5, route={"intent": "metric"},
                          sources={"fact:x": fact, "c1": chunk})  # fmt: skip
-    from esg.qa import ask, understand
+    from esg.qa import answer as chain
+    from esg.qa import understand
     from esg.qa.understand import Understood
 
     monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], None))
     monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
-    monkeypatch.setattr(ask, "answer", lambda q, docs, chunks, retriever: answer)
+    monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
     out = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [NVIDIA]}).json()
     assert out["system"] == "graph" and out["verified"]
     fact_out, passage = out["citations"]
@@ -130,7 +132,8 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
 
 
 def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> None:
-    from esg.qa import ask, understand
+    from esg.qa import answer as chain
+    from esg.qa import understand
     from esg.qa.understand import Understood
 
     asked = {}
@@ -141,13 +144,14 @@ def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> Non
             return Understood(question, "off_topic")
         return Understood("What were NVIDIA's Scope 1 emissions in 2025?" if history else question)
 
-    def answer(question, docs, chunks, retriever):
+    def answer(question, docs, context, config, mode):
         asked["question"] = question
         return GraphAnswer(question, "12,952 MT CO2e.", True, None, None, (), (), "", 1.0)
 
     monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
     monkeypatch.setattr(understand, "understand", read)
-    monkeypatch.setattr(ask, "answer", answer)
+    monkeypatch.setattr(chain, "build_context", lambda *args: [])
+    monkeypatch.setattr(chain, "answer_from_context", answer)
     turn = {"question": "NVIDIA's Scope 1?", "answer": "12,952 MT CO2e in FY25."}
     body = {"question": "and this year?", "doc_ids": [NVIDIA], "history": [turn]}
     out = client.post("/api/ask", json=body).json()
