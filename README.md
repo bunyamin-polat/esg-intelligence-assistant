@@ -114,6 +114,9 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
   - The pipeline's own stages then build it in the background, one report at a time, and the screen follows each stage. It takes about 10–25 seconds a page.
   - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
+- **Remove a report:** from its page, asked once more first.
+  - An upload goes as a whole: its PDF, its catalogue row, everything built from it, and a company it brought that has no other upload.
+  - A report of the curated catalogue loses only what was built for it (its KPIs, entities, summary and search index). It stays in the catalogue, with its PDF, and can be processed again: the catalogue is kept by hand and versioned, and some PDFs were fetched by hand.
 
 ```bash
 make api           # backend on http://localhost:8000 (endpoints at /api/docs)
