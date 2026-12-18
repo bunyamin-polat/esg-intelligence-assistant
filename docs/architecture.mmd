@@ -11,26 +11,25 @@ flowchart TB
         L1["Code · deterministic"]
         L2["ML model · non-LLM"]
         L3["LLM node · fixed prompt + schema"]
-        L4["Agent · LLM chooses tools"]
         L5["Human in the loop"]
         L6[("Storage")]
     end
 
     subgraph SRC["Data Sources"]
         PDF["ESG PDF Reports<br/>5 companies · FY2021–2025<br/>official company sites"]
-        UP["User Upload<br/>form metadata · duplicate check"]
+        UP["User Upload<br/>form metadata · duplicate check<br/>English and US number format checked"]
     end
 
     subgraph ING["1 · Processing Pipeline (Airflow DAG · pilot first, then all reports)"]
         DOC["IBM Docling<br/>text · tables · layout · page + bbox"]
         FIL["Noise Filter<br/>drop headers, footers, pictures, captions, TOC"]
         META["Metadata<br/>manifest.csv · upload form"]
-        KPIA["KPI Extraction<br/>LLM node · agent only if needed"]
+        KPIA["KPI Extraction<br/>LLM names each table row's metric<br/>code reads every number, year and unit"]
         VAL{"KPI Validation<br/>units · totals · YoY range"}
-        HR["Flagged values<br/>shown with their source cell in the app"]
+        HR["Flagged values<br/>kept, shown with their source cell in the app"]
         NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
         SUM["Summarizer · LLM<br/>page batches → topics, number check"]
-        CHK["Chunking + Embeddings<br/>Sentence Transformers"]
+        CHK["Chunking + Embeddings<br/>sections + one chunk per table row<br/>Voyage 4 large"]
     end
 
     subgraph KB["Knowledge Base"]
@@ -39,9 +38,10 @@ flowchart TB
     end
 
     subgraph QRY["2 · Question answering (LangGraph)"]
-        Q["User Question<br/>+ reports in scope"]
+        Q["User Question<br/>+ reports in scope · conversation"]
+        UND["Understand · LLM<br/>follow-up written out · off-topic guard"]
         SC{"one report<br/>or several?"}
-        CHN["Retrieval chain<br/>passages + LLM"]
+        CHN["Search + Answer · LLM<br/>one report, with citations"]
         RT["Router · LLM<br/>intent · metrics · companies · years"]
         MT["get_metric · SQL<br/>values, changes, units,<br/>rankings, sums by code"]
         RET["Hybrid Retrieval<br/>Voyage + BM25 → rerank-3"]
@@ -51,16 +51,16 @@ flowchart TB
     end
 
     subgraph UI["3 · Web UI (React + FastAPI)"]
-        P1["Ask<br/>answers · sources · charts"]
+        P1["Ask<br/>answers · sources · each step streamed"]
         P2["Compare<br/>KPIs across companies and years"]
-        P3["Report Explorer<br/>summary · KPIs · entities · review queue"]
+        P3["Report<br/>summary · KPIs · entities · targets · remove"]
     end
 
     subgraph OPS["4 · Evaluation and MLOps"]
-        SL["Strong LLM<br/>GT candidates"]
-        GT[("Golden Set<br/>manually verified")]
-        JD["LLM Judge<br/>different model family"]
-        EV["Eval Runner · make eval<br/>numeric EM · citation acc. · recall@k · Ragas"]
+        SL["Model jury<br/>GPT · Gemini · Claude"]
+        GT[("Reference sets<br/>2 of 3 jurors agree;<br/>the pilot's checked by hand")]
+        JD["LLM Judge<br/>different model families"]
+        EV["Eval Runner · make eval<br/>correctness · citations · recall@budget · MRR"]
         MLF["MLflow<br/>experiments + tracing"]
         CI["GitHub Actions<br/>lint + unit tests"]
         AF["Airflow<br/>pipeline runs + UI"]
@@ -72,14 +72,13 @@ flowchart TB
     META --> KPIA & NER & SUM & CHK
     KPIA --> VAL
     VAL -->|pass| DB
-    VAL -.->|"fail: retry"| KPIA
     VAL -->|"flagged"| HR
     HR -->|"stored with the flag"| DB
     NER --> DB
     SUM --> DB
     CHK --> VDB
 
-    Q --> SC
+    Q --> UND --> SC
     SC -->|one report| CHN
     SC -->|several| RT
     SC -->|several| RET
@@ -98,7 +97,7 @@ flowchart TB
     DB --> P2
     DB --> P3
 
-    SL -->|manual check| GT --> EV
+    SL -->|"each fact on its page"| GT --> EV
     JD -.-> EV
     P1 -.->|answers| EV
     EV --> MLF
@@ -106,14 +105,12 @@ flowchart TB
     classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
     classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
     classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
-    classDef cAgent fill:#FFE2BF,stroke:#D9822B,color:#4A2600,stroke-width:2.5px
     classDef cHuman fill:#E3F4E8,stroke:#3B8A5A,color:#0F3320
     classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
 
     class L1,PDF,UP,DOC,FIL,META,VAL,Q,SC,MT,CV,CH,P1,P2,P3,EV,MLF,CI,AF cCode
     class L2,CHK,RET cModel
-    class L3,KPIA,NER,SUM,RT,GEN,CHN,SL,JD cLLM
-    class L4 cAgent
+    class L3,KPIA,NER,SUM,RT,GEN,CHN,SL,JD,UND cLLM
     class L5,HR cHuman
     class L6,DB,VDB,GT cStore
 
