@@ -8,9 +8,11 @@ import yaml
 from esg.ingestion.manifest import load_reports, parse_report
 from esg.ingestion.register import add_to_registry, read_registry, register_pdf
 from esg.ingestion.upload import (
+    MIN_ENGLISH,
     Details,
     add,
     drop_stale,
+    english_share,
     incoming_file,
     inspect,
     receive,
@@ -184,3 +186,27 @@ def test_a_title_year_that_is_the_publication_year_is_the_year_after_the_one_cov
         date(2025, 1, 1),
         date(2025, 12, 31),
     )
+
+
+ENGLISH = (
+    "Our greenhouse gas emissions fell by twelve percent in the year. We reached the targets that "
+    "we set for renewable energy, and the water we draw from rivers is lower at each of our sites. "
+)
+GERMAN = (
+    "Die Treibhausgasemissionen des Konzerns sind im Berichtsjahr um zwölf Prozent gesunken. Wir "
+    "haben unsere Ziele für erneuerbare Energien erreicht und die Wasserentnahme reduziert. "
+)
+
+
+def test_the_share_of_common_english_words() -> None:
+    assert english_share(ENGLISH * 8) > MIN_ENGLISH
+    assert english_share(GERMAN * 12) == 0.0
+    assert english_share("Scope 1 " * 50) is None  # too few words to tell
+
+
+def test_a_report_not_in_english_gets_a_note(make_pdf, tmp_path: Path) -> None:
+    german = make_pdf("de.pdf", ["Nachhaltigkeitsbericht 2024", GERMAN * 6, GERMAN * 6])
+    seen = inspect(german, tmp_path / "registry.csv", [NVIDIA_FY2025], COMPANIES)
+    assert any("not read as English" in note for note in seen.notes)
+    english = make_pdf("en.pdf", ["Sustainability Report 2024", ENGLISH * 6, ENGLISH * 6])
+    assert inspect(english, tmp_path / "registry.csv", [NVIDIA_FY2025], COMPANIES).notes == []

@@ -38,6 +38,15 @@ from esg.ingestion.register import add_to_registry, read_registry, register_pdf,
 INCOMING = paths.UPLOADS / "incoming"
 STALE_S = 24 * 3600  # a waiting upload older than a day was never confirmed
 YEARS = range(2000, 2100)
+# Words common in English and rare elsewhere: 20-27 % of the words on the first pages of the 25
+# reports, 0-3 % in German, French and Spanish text. The app reads English reports (D117).
+ENGLISH = frozenset({
+    "the", "and", "of", "to", "for", "is", "that", "with", "are", "this",
+    "our", "we", "from", "have", "which", "was", "were", "by", "its",
+})  # fmt: skip
+LANGUAGE_PAGES = 8
+MIN_WORDS = 200  # fewer words (a scanned or all-table start) say nothing about the language
+MIN_ENGLISH = 0.08
 # Left out of a new company's key: "Acme AG" -> acme.
 LEGAL_FORMS = {"ag", "sa", "se", "nv", "plc", "inc", "corp", "corporation", "co", "ltd", "llc",
                "gmbh", "group", "holding", "holdings", "company"}  # fmt: skip
@@ -165,6 +174,25 @@ def period_of(company: str | None, year: int, reports: list[Report]) -> tuple[da
     return _years_later(known.period_start, shift), _years_later(known.period_end, shift)
 
 
+def english_share(text: str) -> float | None:
+    """The share of common English words in a text, or None when it is too short to tell."""
+    words = re.findall(r"[a-zà-ÿß]+", text.lower())
+    if len(words) < MIN_WORDS:
+        return None
+    return round(sum(w in ENGLISH for w in words) / len(words), 2)
+
+
+def first_pages_text(path: Path, n: int = LANGUAGE_PAGES) -> str:
+    """The text of the first pages; a page whose text cannot be read counts as empty."""
+    texts = []
+    for page in PdfReader(path).pages[:n]:
+        try:
+            texts.append(page.extract_text() or "")
+        except Exception:
+            texts.append("")
+    return " ".join(texts)
+
+
 def inspect(
     path: Path,
     registry: Path = paths.REGISTRY,
@@ -191,6 +219,13 @@ def inspect(
         coverage=tuple(_coverage(companies[company])) if company else ("E", "S", "G"),
     )
     notes = [] if row["text_fingerprint"] else ["No text on the first pages: a scanned PDF?"]
+    share = english_share(first_pages_text(path))
+    if share is not None and share < MIN_ENGLISH:
+        notes.append(
+            f"The first pages do not read as English ({share:.0%} common English words, about"
+            " 20-27 % in an English report). The app reads English reports: its answers,"
+            " entities and KPIs may be missing or wrong."
+        )
     return Inspection(
         upload_id=str(row["sha256"]),
         pages=int(row["n_pages"]),
