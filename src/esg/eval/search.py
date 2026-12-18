@@ -1,0 +1,205 @@
+"""E28: score the app's search on the retrieval sets, with and without a reranker
+(`python -m esg.eval.search`).
+
+The search is the one the app runs: `index.load_retriever` over the stored index (Voyage
+embeddings in ChromaDB, BM25 rebuilt from the chunk files) for the reports a question is asked
+over. A question with its own `scope` (reports25: its report; the pilot's set: the pilot) is
+searched there, as on a report's page; `--across` searches every report of the set instead, so
+the search must also find the right report among 25. Every reranker named with `--rerank`
+reorders the same first-stage candidates (`esg.indexing.rerank`); `none` is the first stage alone.
+
+The sets: `reports25` (eval/retrieval, every report), `esg25_text` (eval/retrieval, questions
+across reports) and `qa:<doc_id>` (a report's QA gold set in eval/qa, its answerable questions).
+`--wording paraphrase` asks each question in a reader's words where the set has them.
+
+Per question, the scores of E25 (`corpus_retrieval.score_ranking`): recall at 5 and 10 and within
+the answering model's budget of 1,500 words, MRR@10, the share of key facts within the budget,
+and the seconds of the first stage and of the reranker. Against `none`, a reranker's questions
+that gained or lost evidence within the budget are counted. Each set, wording and reranker is
+one MLflow run in the experiment `search`.
+
+    uv run python -m esg.eval.search --rerank none openrouter:mongodb/rerank-3
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from collections.abc import Sequence
+from importlib.metadata import version
+from typing import Any
+
+from esg import paths
+from esg.eval import corpus_retrieval as cr
+from esg.eval.corpus import Place
+from esg.eval.qa import load_gold
+from esg.extraction import llm
+from esg.indexing import index, rerank
+
+EXPERIMENT = "search"
+POOL = 50  # candidates the first stage gives, as for an answer (esg.qa.answer)
+SETS = ("reports25", "esg25_text", "qa:nvidia_fy2025_sr")
+SHOWN = (
+    ("recall_at_5", "R@5"),
+    ("recall_at_budget", "R@budget"),
+    ("context_recall_at_budget", "CtxR@budget"),
+    ("mrr_at_10", "MRR@10"),
+)
+
+
+def load_set(name: str) -> cr.RetrievalBenchmark:
+    """A retrieval set by name; `qa:<doc_id>` turns a QA gold set into one."""
+    if not name.startswith("qa:"):
+        return cr.load_benchmark(name)
+    doc_id = name.removeprefix("qa:")
+    gold = load_gold(doc_id)
+    questions = tuple(
+        cr.RetrievalQuestion(
+            id=q.id, type=q.type, question=q.question, paraphrase=q.paraphrase or "",
+            key_facts=q.key_facts, scope=(doc_id,),
+            evidence=[[Place(doc_id=doc_id, page=loc.page, element_id=loc.element_id)
+                       for loc in group] for group in q.evidence],
+        )
+        for q in gold.questions
+        if q.type != "unanswerable" and q.evidence
+    )  # fmt: skip
+    return cr.RetrievalBenchmark(
+        name=name, status=gold.status, scope=(doc_id,), questions=questions
+    )
+
+
+class Remembered:
+    """A first stage that searches each question once: every reranker reads the same candidates,
+    and the first stage's seconds are counted once."""
+
+    def __init__(self, base: Any) -> None:
+        self.base = base
+        self.found: dict[str, list[str]] = {}
+        self.seconds: dict[str, float] = {}
+
+    def search(self, question: str, k: int) -> list[str]:
+        if question not in self.found:
+            start = time.perf_counter()
+            self.found[question] = self.base.search(question, POOL)
+            self.seconds[question] = time.perf_counter() - start
+        return self.found[question][:k]
+
+
+def scope_of(q: cr.RetrievalQuestion, bench: cr.RetrievalBenchmark, across: bool) -> tuple:
+    return tuple(bench.scope) if across or not q.scope else tuple(q.scope)
+
+
+def run(
+    bench: cr.RetrievalBenchmark,
+    rerankers: Sequence[str],
+    wording: str = "question",
+    across: bool = False,
+    load: Any = index.load_retriever,
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, float]]:
+    """Per reranker, one row per question (its scores, seconds and top chunks), and the cost of
+    its calls (the first stage's query embeddings fall to the first reranker, `none`)."""
+    chunks = {c.chunk_id: c for c in index.load_chunks(bench.scope)}
+    firsts: dict[tuple, Remembered] = {}
+    out: dict[str, list[dict[str, Any]]] = {}
+    costs: dict[str, float] = {}
+    for name in rerankers:
+        reranker = rerank.make_reranker(name)
+        spent = llm.USAGE["cost_usd"]
+        rows = []
+        for q in bench.questions:
+            text = q.paraphrase if wording == "paraphrase" else q.question
+            if not text:
+                continue
+            scope = scope_of(q, bench, across)
+            if scope not in firsts:
+                firsts[scope] = Remembered(load(list(scope), rerank_with="none"))
+            first = firsts[scope]
+            searched: Any = first
+            if reranker is not None:
+                pool = rerank.SETTINGS.get("pool", rerank.POOL)
+                searched = rerank.Reranked(first, reranker, list(chunks.values()), pool)
+            ranked = [chunks[i] for i in searched.search(text, POOL) if i in chunks]
+            rows.append(
+                {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranked[:10]]}
+                | cr.score_ranking(ranked, q)
+                | {
+                    "first_seconds": first.seconds[text],
+                    "rerank_seconds": getattr(searched, "seconds", 0.0),
+                }
+            )
+        out[name] = rows
+        costs[name] = llm.USAGE["cost_usd"] - spent
+    return out, costs
+
+
+def mean(rows: Sequence[dict[str, Any]], key: str) -> float:
+    values = [float(r[key]) for r in rows if key in r]
+    return sum(values) / len(values) if values else 0.0
+
+
+def against(rows: Sequence[dict], base: Sequence[dict], key: str = "recall_at_budget") -> str:
+    """How many questions gained and lost evidence within the budget against the base."""
+    before = {r["id"]: r[key] for r in base}
+    gained = sum(r[key] > before[r["id"]] for r in rows)
+    lost = sum(r[key] < before[r["id"]] for r in rows)
+    return f"+{gained} −{lost}"
+
+
+def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> None:
+    import mlflow  # slow to import; only needed when a run is logged
+
+    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
+    mlflow.set_experiment(EXPERIMENT)
+    name = f"{params['set']} · {params['wording']} · {params['reranker']}"
+    with mlflow.start_run(run_name=name):
+        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
+        mlflow.log_metrics(metrics)
+        mlflow.log_dict({"questions": rows}, "questions.json")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Score the app's search, with rerankers (E28).")
+    parser.add_argument("--set", nargs="+", default=list(SETS), dest="sets")
+    parser.add_argument("--rerank", nargs="+", default=["none"], help="none, openrouter:<id>, ...")
+    parser.add_argument("--wording", choices=["question", "paraphrase"], default="question")
+    parser.add_argument("--across", action="store_true", help="search every report of the set")
+    parser.add_argument("--no-mlflow", action="store_true")
+    args = parser.parse_args(argv)
+    rerankers = list(dict.fromkeys(["none", *args.rerank]))
+    print(f"{'set':22} {'reranker':36} {'n':>4}" + "".join(f"{label:>12}" for _, label in SHOWN)
+          + f"{'vs none':>10}{'first s':>9}{'rerank s':>9}{'cost $':>9}")  # fmt: skip
+    for name in args.sets:
+        bench = load_set(name)
+        results, costs = run(bench, rerankers, args.wording, args.across)
+        for reranker, rows in results.items():
+            metrics = {key: mean(rows, key) for key, _ in SHOWN} | {
+                "first_seconds": mean(rows, "first_seconds"),
+                "rerank_seconds": mean(rows, "rerank_seconds"),
+                "cost_usd": costs[reranker],
+            }
+            print(
+                f"{name:22} {reranker:36} {len(rows):4d}"
+                + "".join(f"{metrics[key]:12.3f}" for key, _ in SHOWN)
+                + f"{against(rows, results['none']):>10}"
+                + f"{metrics['first_seconds']:9.2f}{metrics['rerank_seconds']:9.2f}"
+                + f"{costs[reranker]:9.4f}"
+            )
+            if not args.no_mlflow:
+                params = {
+                    "set": name,
+                    "set_status": bench.status,
+                    "wording": args.wording,
+                    "across": args.across,
+                    "reranker": reranker,
+                    "pool": rerank.SETTINGS.get("pool", rerank.POOL),
+                    "n_questions": len(rows),
+                }
+                log_to_mlflow(params, metrics, rows)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
