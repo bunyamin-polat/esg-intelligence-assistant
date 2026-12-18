@@ -4,7 +4,7 @@ Source-grounded analysis of corporate sustainability reports. Extract ESG metric
 
 [![CI](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bunyamin-polat/esg-intelligence-assistant/actions/workflows/ci.yml)
 
-> **Status:** the 25 reports of the corpus are built end to end (KPIs, entities, summaries, search index), the web app asks, compares and shows them, and reports from other companies can be uploaded. Next: deployment on Google Cloud Run; see the [roadmap](#roadmap).
+> **Status:** the 25 reports of the corpus are built end to end (KPIs, entities, summaries, search index), the web app asks, compares and shows them, and reports from other companies can be uploaded. Next: deeper retrieval and LangGraph work, then deployment on Google Cloud Run; see the [roadmap](#roadmap).
 
 ## Why
 
@@ -225,6 +225,8 @@ The reranker was chosen on a larger set: 68 questions over all 25 reports, draft
 
 "Questions gained / lost" counts, for the paraphrased questions, those whose evidence entered or left the answer's 1,500 words against the search alone.
 
+With the reranker in place, the chunk size no longer matters on this set: sections of 200, 380 and 600 words, and searching paragraphs but reading their sections, stay within one of the 68 questions of each other (E29), so the 380-word sections stay.
+
 Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash
@@ -393,7 +395,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/). CI 
 - [x] Web app (React + FastAPI): ask, compare, report view, upload, Docker image
 - [x] Scale-up to 25 reports: one series per company, tested on reports from outside the corpus
 - [x] Phase 9 evaluation suite (E19, E24–E27): held-out jury KPI test, semantic QA quality & model tier, 25-report retrieval ablation, workflow vs. bounded agent, NER stability & jury silver set
-- [ ] Deployment on Google Cloud Run
+- [ ] Deeper RAG: a jury-checked retrieval set over all 25 reports and a reranker (E28) are done; chunking, conversation memory and streaming in LangGraph, and a vector database comparison are next
+- [ ] Deployment on Google Cloud Run, technical report and demo
 
 ## License
 

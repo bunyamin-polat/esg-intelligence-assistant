@@ -2,7 +2,7 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
-## Experiment summary (E1–E28)
+## Experiment summary (E1–E29)
 
 | # | Area | Question | Baseline | Chosen / Result | Key Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -22,6 +22,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 | E26 | Workflow vs. agent | Fixed KPI graph vs. rich workflow vs. bounded 3-step agent | Fixed `Query Graph` (`0.854` `multi_hop`, `1.000` `esg5`) | Keep `Query Graph` default (`3.0 s`); expose `esg.qa.agent` for multi-hop | `bounded_agent` (pinned): `multi_hop` **`0.958`** (`+0.104`), `esg5` **`1.000`** (`$0.026`, `7.0 s`) |
 | E27 | NER stability & jury | Repeat variance (T108) & frontier models on 3 new companies | Unpinned `Qwen3.8` (Jaccard `0.663`), `dictionary` (`0.350`) | Keep `Qwen3.8 27B` (`low`): `0.923` (`$0.27/60p`) | `deepinfra_none` Jaccard **`0.877`** (`8.2×` faster) but `-0.041` silver F1; GPT (`0.892` no-self) & Gemini (`0.894` no-self, `$0.75`) fail E12 bar |
 | E28 | Reranking | A cross-encoder over the first 30 candidates, hosted or local, on 68 jury-checked questions over all 25 reports | Hybrid search alone (MRR `0.805`, paraphrased `0.648`) | Voyage `rerank-3` through OpenRouter (`retrieval_rerank`, `+0.5 s`, `$0.0003`/question) | MRR **`0.931`**, paraphrased **`0.846`**; evidence gained on every set, **no question lost**; local `bge-reranker-v2-m3` lost 12 paraphrases |
+| E29 | Chunking | Section size (200 / 380 / 600 words) and small-to-big (paragraphs searched, sections read), with and without the reranker | 380-word sections (E5) | Keep 380-word sections | With `rerank-3` the four variants stay within one of 68 questions on every set (MRR within 0.015); 200 words helps across reports only without the reranker; the rebuild exposed stale table rows in the app's index |
 
 ## KPI extraction
 
@@ -978,3 +979,39 @@ The rows left out of the pilot and the 25-report search are in MLflow (experimen
 **Decision (D118).** Voyage `rerank-3` reorders the first 30 candidates of every search, for one report and across reports (`configs/models.yaml` `retrieval_rerank`, read at question time, so the index stays valid). A failed rerank call leaves the first stage's order.
 
 With it, `make eval` passes every gate. Against its last run without the reranker (17.12): pilot answers stay correct as written (1.000) and paraphrased answers rise from 0.990 to 1.000; citation recall stays 1.000 and numeric faithfulness 0.992 / 0.963 (0.992 / 0.962 before); an answer takes 0.1–0.3 s longer (1.67 s and 1.59 s a question). The `esg5` graph stays at 1.000 with citation recall 1.000. Tests set the reranker to none (`tests/conftest.py`), so no test calls the rerank API.
+
+## Chunk size and small-to-big retrieval (E29)
+
+**Question.** E5 chose section chunks of up to 380 words on the pilot's 20 questions, before the reranker (E28) and before a set over every report existed. Is 380 still right, and does a parent document retriever (search small paragraphs, give the model their section) find more?
+
+**Method.** `esg.eval.chunking` builds each variant as the index stage builds the app's index (same chunking code, Voyage 4 large, ChromaDB), into its own folder under `data/index/experiments/`, and searches it with the app's `index.load_retriever`; only the chunks differ. Variants: sections cut at 380 words (the app's), 200 and 600 words; and `parent`, which searches the paragraph chunks of E5 (16,398 chunks) and gives each found paragraph's 380-word section, each once. Table rows are one chunk each in every variant. Embeddings are cached by text and the cache starts from the app's index, so only new texts were embedded (the whole experiment, with its reranker runs, cost about $0.55). Scores and sets as in E28; 68 `reports25` questions in their own report, paraphrased, and among all 25 reports; the pilot; `esg25_text`.
+
+| Set (questions) | Variant | R@budget, no reranker | MRR@10, no reranker | R@budget, `rerank-3` | MRR@10, `rerank-3` |
+| --- | --- | --- | --- | --- | --- |
+| `reports25`, own report (68) | **380 words (app)** | 0.971 | 0.805 | 1.000 | 0.923 |
+| | 200 words | 0.985 | 0.800 | 1.000 | 0.917 |
+| | 600 words | 0.971 | 0.787 | 1.000 | 0.909 |
+| | parent (paragraph → section) | 0.985 | 0.811 | 1.000 | 0.923 |
+| `reports25`, paraphrased (68) | **380 words (app)** | 0.956 | 0.629 | 0.985 | 0.835 |
+| | 200 words | 0.956 | 0.618 | 0.971 | 0.836 |
+| | 600 words | 0.926 | 0.622 | 0.985 | 0.841 |
+| | parent | 0.956 | 0.608 | 0.985 | 0.835 |
+| `reports25`, among all 25 (68) | **380 words (app)** | 0.926 | 0.797 | 0.956 | 0.879 |
+| | 200 words | 0.956 | 0.799 | 0.956 | 0.880 |
+| | 600 words | 0.912 | 0.777 | 0.956 | 0.872 |
+| | parent | 0.956 | 0.824 | 0.956 | 0.879 |
+| `esg25_text`, across reports (14) | **380 words (app)** | 0.673 | 0.625 | 0.726 | 0.726 |
+| | 200 words | 0.798 | 0.565 | 0.786 | 0.549 |
+| | 600 words | 0.673 | 0.601 | 0.732 | 0.798 |
+| | parent | 0.679 | 0.672 | 0.673 | 0.720 |
+
+On the pilot every variant keeps `R@budget` 1.000 with the reranker, as written and paraphrased; its MRR moves between 0.842 and 0.973. The full rows are in MLflow (experiment `chunking`).
+
+**Findings.**
+
+1. **With the reranker, the chunking does not matter here.** On 68 questions the four variants are within one question of each other on every set, and their MRR within 0.015, about as far as the reranker itself moves between two runs on the same candidates (0.931 in E28, 0.923 here for the same search). Before the reranker the differences are larger, but no variant wins on every set.
+2. **Smaller sections help where many reports compete, without the reranker.** Sections of 200 words bring `esg25_text` from 0.673 to 0.798 and `reports25` among all 25 from 0.926 to 0.956: more, shorter chunks fit the budget, so more reports get one in. With the reranker the gain on `esg25_text` shrinks (0.786 against 0.726, 2 questions lost against the first stage alone), on 14 questions.
+3. **Small-to-big costs time for nothing measurable.** Searching paragraphs ranks the first evidence slightly higher without the reranker (MRR 0.811 and 0.824), but with it the results equal the app's, and the first stage takes longer among 25 reports (0.97 s against 0.66 s), searching 16,398 chunks.
+4. **The rebuild found stale chunks in the app's index.** The 380-word variant, built with today's code, has 9,364 chunks against the app's 9,353: in five reports (AMD FY2022–FY2024, NVIDIA FY2021, Equinix FY2025) the app's table rows were written by the table reader before its Phase 9 rules, some without their years ("Total Terminations: 778; 1,472; 2,251"). The index stage's fingerprint covered the chunking code but not the table reader it calls, so those reports were not rebuilt. The scores of the two builds are the same here; the fix (the fingerprint and a rebuild) is its own change.
+
+**Decision (D120).** Keep section chunks of 380 words: with the reranker no variant does better on the 68 questions, and the smaller or paragraph chunks cost more chunks to store and search. Chunking is worth testing again if the reranker is dropped or the corpus grows well beyond 25 reports.

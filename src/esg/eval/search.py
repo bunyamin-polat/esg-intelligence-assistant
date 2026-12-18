@@ -96,11 +96,14 @@ def run(
     rerankers: Sequence[str],
     wording: str = "question",
     across: bool = False,
-    load: Any = index.load_retriever,
+    load: Any = None,
+    chunks_of: Any = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, float]]:
     """Per reranker, one row per question (its scores, seconds and top chunks), and the cost of
-    its calls (the first stage's query embeddings fall to the first reranker, `none`)."""
-    chunks = {c.chunk_id: c for c in index.load_chunks(bench.scope)}
+    its calls (the first stage's query embeddings fall to the first reranker, `none`). `load`
+    and `chunks_of` give the search of a scope and the chunks it names (E29 swaps them)."""
+    load = load or index.load_retriever
+    chunks = {c.chunk_id: c for c in (chunks_of or index.load_chunks)(bench.scope)}
     firsts: dict[tuple, Remembered] = {}
     out: dict[str, list[dict[str, Any]]] = {}
     costs: dict[str, float] = {}
@@ -147,17 +150,66 @@ def against(rows: Sequence[dict], base: Sequence[dict], key: str = "recall_at_bu
     return f"+{gained} −{lost}"
 
 
-def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> None:
+def log_to_mlflow(
+    params: dict[str, Any], metrics: dict[str, float], rows: list[dict], experiment: str
+) -> None:
     import mlflow  # slow to import; only needed when a run is logged
 
     default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
-    name = f"{params['set']} · {params['wording']} · {params['reranker']}"
+    mlflow.set_experiment(experiment)
+    name = " · ".join(
+        str(params[k]) for k in ("variant", "set", "wording", "reranker") if k in params
+    )
     with mlflow.start_run(run_name=name):
         mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
         mlflow.log_metrics(metrics)
         mlflow.log_dict({"questions": rows}, "questions.json")
+
+
+HEADER = (
+    f"{'set':22} {'variant':11} {'reranker':36} {'n':>4}"
+    + "".join(f"{label:>12}" for _, label in SHOWN)
+    + f"{'vs none':>10}{'first s':>9}{'rerank s':>9}{'cost $':>9}"
+)
+
+
+def report(
+    bench: cr.RetrievalBenchmark,
+    results: dict[str, list[dict[str, Any]]],
+    costs: dict[str, float],
+    variant: str,
+    args: argparse.Namespace,
+    experiment: str = EXPERIMENT,
+) -> None:
+    """One line per reranker, each logged to MLflow unless `--no-mlflow`."""
+    for reranker, rows in results.items():
+        metrics = {key: mean(rows, key) for key, _ in SHOWN} | {
+            "first_seconds": mean(rows, "first_seconds"),
+            "rerank_seconds": mean(rows, "rerank_seconds"),
+            "chunks_in_budget": mean(rows, "chunks_in_budget"),
+            "cost_usd": costs[reranker],
+        }
+        print(
+            f"{bench.name:22} {variant:11} {reranker:36} {len(rows):4d}"
+            + "".join(f"{metrics[key]:12.3f}" for key, _ in SHOWN)
+            + f"{against(rows, results['none']):>10}"
+            + f"{metrics['first_seconds']:9.2f}{metrics['rerank_seconds']:9.2f}"
+            + f"{costs[reranker]:9.4f}",
+            flush=True,
+        )
+        if not args.no_mlflow:
+            params = {
+                "variant": variant,
+                "set": bench.name,
+                "set_status": bench.status,
+                "wording": args.wording,
+                "across": args.across,
+                "reranker": reranker,
+                "pool": rerank.SETTINGS.get("pool", rerank.POOL),
+                "n_questions": len(rows),
+            }
+            log_to_mlflow(params, metrics, rows, experiment)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -169,35 +221,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-mlflow", action="store_true")
     args = parser.parse_args(argv)
     rerankers = list(dict.fromkeys(["none", *args.rerank]))
-    print(f"{'set':22} {'reranker':36} {'n':>4}" + "".join(f"{label:>12}" for _, label in SHOWN)
-          + f"{'vs none':>10}{'first s':>9}{'rerank s':>9}{'cost $':>9}")  # fmt: skip
+    print(HEADER)
     for name in args.sets:
         bench = load_set(name)
         results, costs = run(bench, rerankers, args.wording, args.across)
-        for reranker, rows in results.items():
-            metrics = {key: mean(rows, key) for key, _ in SHOWN} | {
-                "first_seconds": mean(rows, "first_seconds"),
-                "rerank_seconds": mean(rows, "rerank_seconds"),
-                "cost_usd": costs[reranker],
-            }
-            print(
-                f"{name:22} {reranker:36} {len(rows):4d}"
-                + "".join(f"{metrics[key]:12.3f}" for key, _ in SHOWN)
-                + f"{against(rows, results['none']):>10}"
-                + f"{metrics['first_seconds']:9.2f}{metrics['rerank_seconds']:9.2f}"
-                + f"{costs[reranker]:9.4f}"
-            )
-            if not args.no_mlflow:
-                params = {
-                    "set": name,
-                    "set_status": bench.status,
-                    "wording": args.wording,
-                    "across": args.across,
-                    "reranker": reranker,
-                    "pool": rerank.SETTINGS.get("pool", rerank.POOL),
-                    "n_questions": len(rows),
-                }
-                log_to_mlflow(params, metrics, rows)
+        report(bench, results, costs, "app", args)
     return 0
 
 
