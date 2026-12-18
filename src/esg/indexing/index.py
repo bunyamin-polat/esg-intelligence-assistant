@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from esg import paths
-from esg.extraction import llm
+from esg.extraction import llm, pdf_tables, tables, values
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.extraction.llm import pdf_of
 from esg.indexing import chunks as chunking
@@ -56,12 +56,14 @@ def sha256(path: Path) -> str:
 
 
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
-    """Fingerprints of everything the chunks and their embeddings depend on."""
+    """Fingerprints of everything the chunks and their embeddings depend on: the clean report,
+    the settings, and the code that writes chunks, including the table reader that writes each
+    table row (E29 found rows written before a change to it)."""
     settings = json.dumps(retrieval.SETTINGS, sort_keys=True).encode()
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(settings).hexdigest(),
-        "code": code_fingerprint(chunking),
+        "code": code_fingerprint(chunking, tables, pdf_tables, values),
     }
 
 
