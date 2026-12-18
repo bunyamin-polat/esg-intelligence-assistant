@@ -28,6 +28,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from esg import tracing
 from esg.extraction import llm
 from esg.indexing.chunks import Chunk
 
@@ -125,15 +126,18 @@ class Reranked:
         if len(head) < 2:
             return ids[:k]
         start = time.perf_counter()
-        try:
-            scores = self.reranker.scores(question, [self.text[i] for i in head])
-        except Exception as e:  # the first stage's order is still an answer
-            print(f"reranker {self.reranker.name} failed, first-stage order kept: {e}",
-                  file=sys.stderr)  # fmt: skip
-            return ids[:k]
-        finally:
-            self.seconds += time.perf_counter() - start
-        order = sorted(range(len(head)), key=lambda n: -scores[n])  # stable on ties
-        reranked = [head[n] for n in order]
+        with tracing.span("rerank", "RERANKER", model=self.reranker.name, candidates=head) as span:
+            try:
+                scores = self.reranker.scores(question, [self.text[i] for i in head])
+            except Exception as e:  # the first stage's order is still an answer
+                print(f"reranker {self.reranker.name} failed, first-stage order kept: {e}",
+                      file=sys.stderr)  # fmt: skip
+                tracing.outputs(span, {"failed": str(e)})
+                return ids[:k]
+            finally:
+                self.seconds += time.perf_counter() - start
+            order = sorted(range(len(head)), key=lambda n: -scores[n])  # stable on ties
+            reranked = [head[n] for n in order]
+            tracing.outputs(span, [{"id": head[n], "score": scores[n]} for n in order])
         rest = [i for i in ids if i not in set(head)]
         return (reranked + rest)[:k]

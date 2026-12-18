@@ -40,7 +40,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from esg import paths, viewer
+from esg import paths, tracing, viewer
 from esg.api.jobs import Busy, Jobs
 from esg.extraction.schema import load_schema
 from esg.ingestion import upload
@@ -140,6 +140,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   openapi_url="/api/openapi.json")  # fmt: skip
     app.state.settings = settings or Settings()
     app.state.jobs = Jobs(app.state.settings.run_document, app.state.settings.stage_names)
+    if tracing.wanted():  # ESG_TRACING=1: every question's steps go to MLflow (esg.tracing)
+        tracing.enable()
 
     def cfg(request: Request) -> Settings:
         return request.app.state.settings

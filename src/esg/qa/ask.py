@@ -55,12 +55,20 @@ def answer_in_conversation(
 ) -> tuple[Any, Any]:
     """The question as it was understood (esg.qa.understand.Understood) and its answer.
     `history` holds the conversation's earlier turns (esg.qa.understand.Turn), oldest first."""
+    from esg import tracing
     from esg.qa import understand
 
-    understood = understand.understand(question, list(history), list(doc_ids))
-    if understood.kind == "off_topic":
-        return understood, off_topic(question)
-    return understood, answer(understood.question, doc_ids, chunks, retriever)
+    with tracing.span("ask", question=question, doc_ids=list(doc_ids), turns=len(history)) as s:
+        understood = understand.understand(question, list(history), list(doc_ids))
+        if understood.kind == "off_topic":
+            out = off_topic(question)
+        else:
+            out = answer(understood.question, doc_ids, chunks, retriever)
+        tracing.outputs(s, {
+            "understood_as": understood.question, "kind": understood.kind,
+            "answer": out.answer, "found": out.found, "citations": list(out.citations),
+        })  # fmt: skip
+    return understood, out
 
 
 def off_topic(question: str) -> Any:

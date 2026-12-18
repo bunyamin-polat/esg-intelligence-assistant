@@ -30,6 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from esg import tracing
 from esg.extraction import llm
 
 TURNS = 3  # the conversation's last questions and answers given to the model
@@ -110,6 +111,19 @@ def understand(
 ) -> Understood:
     """`question` as the system answers it, or recognised as off topic; as asked when the model
     gives no usable answer."""
+    with tracing.span("understand", question=question, turns=len(history)) as span:
+        understood = read(question, history, doc_ids, config, ask)
+        tracing.outputs(span, {"question": understood.question, "kind": understood.kind})
+    return understood
+
+
+def read(
+    question: str,
+    history: Sequence[Turn],
+    doc_ids: Sequence[str],
+    config: dict[str, Any] | None,
+    ask: Ask | None,
+) -> Understood:
     config = config or llm.model_config("qa_understand")
     ask = ask or llm.ask
     text = (llm.PROMPTS / config["prompt"]).read_text(encoding="utf-8")
