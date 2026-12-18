@@ -31,7 +31,7 @@ def answer(text: str, found: bool = True, citations=("n", "a"), context=("n", "a
 
 def test_the_fy2025_set_loads_with_its_three_reports() -> None:
     gold = load_corpus("fy2025")
-    assert gold.scope == ("nvidia_fy2025_sr", "alphabet_fy2025_er", "amazon_fy2025_sr")
+    assert gold.scope == ("nvidia_fy2025_sr", "alphabet_fy2025_upload", "amazon_fy2025_sr")
     assert {q.type for q in gold.questions} == {"compare", "trend", "total", "unanswerable"}
 
 

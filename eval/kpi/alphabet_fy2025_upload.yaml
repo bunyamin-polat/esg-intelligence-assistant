@@ -1,4 +1,4 @@
-# Gold KPI observations for alphabet_fy2025_er: the GHG emissions table on page 90, as reported.
+# Gold KPI observations for alphabet_fy2025_upload: the GHG emissions table on page 90, as reported.
 # A second company for experiment E1, because the schema's typical labels were partly written
 # from the pilot's tables. This table differs from the pilot's: a Unit column, seven calendar
 # years (2019-2025), and rows named by the group row above them ("GHGP-aligned" under
@@ -13,7 +13,11 @@
 # - categories 2 and 11 are reported as one total (footnote 196): stored under scope3_cat2 with
 #   `combined_with: [scope3_cat11]`
 # - footnotes 194 (recalculated history) and 195 apply to the whole table
-doc_id: alphabet_fy2025_er
+# 18.12: renamed from alphabet_fy2025_er, the report's id when it was in the catalogue; it is
+# now an upload (alphabet_fy2025_upload), so the KPI evaluation, which scores only reports
+# the app knows, had left it out. Checked against the upload's parse: its stored KPIs score
+# 35 of 35.
+doc_id: alphabet_fy2025_upload
 status: verified
 verified_by: >-
   Checked by hand against the rendered PDF pages on 2026-12-02. The values were first drafted
