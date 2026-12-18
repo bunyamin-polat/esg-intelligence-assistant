@@ -37,6 +37,10 @@ retrieval_across_reports:  # how a question over several reports is searched (E2
   # question time only, apart from `retrieval`, whose settings are part of the index's fingerprint
   strategy: stratified_year  # E25: per company (and per year it names) · hybrid: one global search
   header_bm25_weight: 0.25  # E25: BM25 over chunks headed with company and year weighs more
+retrieval_rerank:  # reorders a search's first candidates (esg.indexing.rerank, E28); read at
+  # question time, so a change leaves the index valid
+  model: none  # openrouter:<id> (OpenRouter's rerank API), local:<Hugging Face id> or none
+  pool: 30  # candidates the reranker reads
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   model: openrouter:qwen/qwen3.8-27b  # the KPI model (E12)
   quantizations: [fp8]

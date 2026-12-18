@@ -1,6 +1,6 @@
 """Index settings: a collection per embedding model, and the configured retriever."""
 
-from esg.indexing import index, retrieval
+from esg.indexing import index, rerank, retrieval
 from esg.indexing.chunks import Chunk
 
 
@@ -46,3 +46,18 @@ def test_several_reports_are_searched_as_the_config_says(monkeypatch) -> None:
 
 def test_the_multi_report_choice_is_no_part_of_the_index_fingerprint() -> None:
     assert "strategy" not in retrieval.SETTINGS  # read at question time; the index stays valid
+
+
+def test_a_configured_reranker_reorders_the_search(monkeypatch) -> None:
+    chunk = Chunk("d:section:0", "d", "section", "text", (1,), ("#/texts/1",), ())
+    monkeypatch.setattr(index, "load_chunks", lambda doc_ids, chunk_dir: [chunk])
+    monkeypatch.setattr(index, "store", lambda index_dir: None)
+    monkeypatch.setattr(index, "StoredEmbeddingRetriever", lambda *args: None)
+    monkeypatch.setitem(retrieval.SETTINGS, "retriever", "hybrid")
+    monkeypatch.setitem(rerank.SETTINGS, "model", "none")
+    assert isinstance(index.load_retriever(["d"]), retrieval.HybridRetriever)
+    monkeypatch.setitem(rerank.SETTINGS, "model", "openrouter:mongodb/rerank-3")
+    searched = index.load_retriever(["d"])
+    assert isinstance(searched, rerank.Reranked) and searched.pool == rerank.SETTINGS["pool"]
+    assert isinstance(index.load_retriever(["d"], rerank_with="none"), retrieval.HybridRetriever)
+    assert "model" not in retrieval.SETTINGS  # read at question time; the index stays valid
