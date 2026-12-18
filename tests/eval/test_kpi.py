@@ -83,7 +83,7 @@ def test_loads_the_pilot_gold_in_standard_units() -> None:
     assert gold.facts[("water_withdrawal", 2025)] == 409814
     assert gold.labels[("scope1", 2025)] == (29, "Scope 1")
     assert gold.pages is None  # the pilot gold covers every data table
-    assert load_gold("alphabet_fy2025_er", load_schema()).pages == {90}
+    assert load_gold("alphabet_fy2025_upload", load_schema()).pages == {90}
 
 
 def test_values_on_a_company_specific_boundary_are_not_scored() -> None:
@@ -127,6 +127,6 @@ def test_an_llm_run_records_the_model_it_used() -> None:
 
 
 def test_only_gold_files_of_reports_in_the_corpus_are_scored_by_default(tmp_path) -> None:
-    for doc in ("nvidia_fy2025_sr", "alphabet_fy2025_er"):
+    for doc in ("nvidia_fy2025_sr", "alphabet_fy2025_upload"):
         (tmp_path / f"{doc}.yaml").write_text(f"doc_id: {doc}\n", encoding="utf-8")
     assert gold_docs("dev", tmp_path, corpus={"nvidia_fy2025_sr"}) == ["nvidia_fy2025_sr"]

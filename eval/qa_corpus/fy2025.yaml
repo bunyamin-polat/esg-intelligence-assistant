@@ -19,7 +19,7 @@
 name: fy2025
 scope:
 - nvidia_fy2025_sr
-- alphabet_fy2025_er
+- alphabet_fy2025_upload
 - amazon_fy2025_sr
 status: draft
 questions:
@@ -45,7 +45,7 @@ questions:
   - - 12952.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c02
   type: compare
@@ -64,7 +64,7 @@ questions:
     - 3740000.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c03
   type: compare
@@ -85,7 +85,7 @@ questions:
   - - 6912577.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c04
   type: compare
@@ -104,7 +104,7 @@ questions:
   - 19.6
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c05
   type: trend
@@ -122,7 +122,7 @@ questions:
   - - 65300.0
   - - 86100.0
   evidence:
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
 - id: c06
   type: trend
   origin: kpi_gold
@@ -176,7 +176,7 @@ questions:
   - - 5173000.0
   - - 15148700.0
   evidence:
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
 - id: c09
   type: compare
   origin: kpi_gold
@@ -196,7 +196,7 @@ questions:
   - - 4023000.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c10
   type: compare
@@ -217,7 +217,7 @@ questions:
   - - 36032.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c11
   type: compare
@@ -238,7 +238,7 @@ questions:
     - 3740000.0
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c12
   type: total
@@ -253,7 +253,7 @@ questions:
     - 15.47
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c13
   type: trend
@@ -279,7 +279,7 @@ questions:
   - - 61.74
     - 61740000.0
   evidence:
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c14
   type: compare
@@ -298,7 +298,7 @@ questions:
   - 1.6
   evidence:
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-  - - 'alphabet_fy2025_er 90 #/tables/4'
+  - - 'alphabet_fy2025_upload 90 #/tables/4'
   - - 'amazon_fy2025_sr 46 #/tables/11'
 - id: c15
   type: unanswerable
