@@ -230,6 +230,8 @@ The reranker was chosen on a larger set: 68 questions over all 25 reports, draft
 
 With the reranker in place, the chunk size no longer matters on this set: sections of 200, 380 and 600 words, and searching paragraphs but reading their sections, stay within one of the 68 questions of each other (E29), so the 380-word sections stay.
 
+The vector store was compared too (E30): on the app's 11,434 vectors, ChromaDB, LanceDB and Qdrant give the same search results as an exact search, in about 15–20 ms, while embedding the question and reranking take most of a search's second. A compressed index (LanceDB IVF-PQ) loses evidence unless its candidates are ranked again by the full vectors. ChromaDB stays.
+
 Chunking, retrievers, table forms, embedding models and the metrics (recall@k, MRR, context precision and recall) are described in [`docs/evaluation.md`](docs/evaluation.md).
 
 ```bash

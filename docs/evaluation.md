@@ -2,7 +2,7 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
-## Experiment summary (E1–E29)
+## Experiment summary (E1–E30)
 
 | # | Area | Question | Baseline | Chosen / Result | Key Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -23,6 +23,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 | E27 | NER stability & jury | Repeat variance (T108) & frontier models on 3 new companies | Unpinned `Qwen3.8` (Jaccard `0.663`), `dictionary` (`0.350`) | Keep `Qwen3.8 27B` (`low`): `0.923` (`$0.27/60p`) | `deepinfra_none` Jaccard **`0.877`** (`8.2×` faster) but `-0.041` silver F1; GPT (`0.892` no-self) & Gemini (`0.894` no-self, `$0.75`) fail E12 bar |
 | E28 | Reranking | A cross-encoder over the first 30 candidates, hosted or local, on 68 jury-checked questions over all 25 reports | Hybrid search alone (MRR `0.805`, paraphrased `0.648`) | Voyage `rerank-3` through OpenRouter (`retrieval_rerank`, `+0.5 s`, `$0.0003`/question) | MRR **`0.931`**, paraphrased **`0.846`**; evidence gained on every set, **no question lost**; local `bge-reranker-v2-m3` lost 12 paraphrases |
 | E29 | Chunking | Section size (200 / 380 / 600 words) and small-to-big (paragraphs searched, sections read), with and without the reranker | 380-word sections (E5) | Keep 380-word sections | With `rerank-3` the four variants stay within one of 68 questions on every set (MRR within 0.015); 200 words helps across reports only without the reranker; the rebuild exposed stale table rows in the app's index |
+| E30 | Vector store | ChromaDB vs LanceDB (scan, IVF-PQ, refined) vs Qdrant (local mode) on the app's 11,434 vectors, against an exact search | ChromaDB, HNSW (the app's) | Keep ChromaDB; LanceDB noted for the deployment (tables on object storage) | Chroma finds 99.3–99.8 % of the exact neighbours and the app's search scores equal the exact search's; IVF-PQ without refining drops MRR 0.806 → 0.715 |
 
 ## KPI extraction
 
@@ -1015,3 +1016,33 @@ On the pilot every variant keeps `R@budget` 1.000 with the reranker, as written 
 4. **The rebuild found stale chunks in the app's index.** The 380-word variant, built with today's code, has 9,364 chunks against the app's 9,353: in five reports (AMD FY2022–FY2024, NVIDIA FY2021, Equinix FY2025) the app's table rows were written by the table reader before its Phase 9 rules, some without their years ("Total Terminations: 778; 1,472; 2,251"). The index stage's fingerprint covered the chunking code but not the table reader it calls, so those reports were not rebuilt. The scores of the two builds are the same here; the fix (the fingerprint and a rebuild) is its own change.
 
 **Decision (D120).** Keep section chunks of 380 words: with the reranker no variant does better on the 68 questions, and the smaller or paragraph chunks cost more chunks to store and search. Chunking is worth testing again if the reranker is dropped or the corpus grows well beyond 25 reports.
+
+## The vector store (E30)
+
+**Question.** The app keeps its chunk embeddings in ChromaDB, embedded in the process (an HNSW graph, cosine). Would another store find other chunks, answer faster, or make the app easier to run? The usual alternatives are an embedded columnar store (LanceDB), a vector database server (Qdrant), and vectors in Postgres (pgvector).
+
+**Method.** `esg.eval.vectordb` takes the 11,434 vectors of the app's index as they are (Voyage 4 large, 1,024 dimensions; the 25 reports and three uploads), so nothing is embedded again, and builds each store from them under `data/index/experiments/vectordb/`. An exact search (NumPy, every vector compared) is the reference. The 82 questions of `reports25` and `esg25_text` are asked of each store for their 50 nearest chunks, filtered to the question's own reports as the app filters them, and again over all reports of a set. Then the app's search (BM25 + embeddings, no reranker; `index.load_retriever`'s retrievers with the store in place of Chroma) runs on the 68 `reports25` questions.
+
+| Store | Built in | On disk | Share of the exact 50, own reports / all | Milliseconds, median (own / all) | App search R@budget / MRR, own reports | Same, among all 25 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Exact (NumPy) | – | – | 1.000 / 1.000 | – | 0.971 / 0.806 | 0.926 / 0.798 |
+| **ChromaDB, HNSW (the app's)** | 3.5 s | 55 MB | 0.998 / 0.993 | 21 / 14 | **0.971 / 0.806** | **0.926 / 0.798** |
+| LanceDB, full scan | 0.6 s | 47 MB | 1.000 / 1.000 | 16 / 18 | 0.971 / 0.806 | 0.926 / 0.798 |
+| LanceDB, IVF-PQ index | 2.4 s | 49 MB | 0.759 / 0.720 | 2–5 / 2 | 0.956 / 0.715 | 0.912 / 0.721 |
+| LanceDB, IVF-PQ, refined ×10 | 2.1 s | 49 MB | 0.942 / 0.993 | 3 / 7 | 0.971 / 0.806 | 0.926 / 0.798 |
+| Qdrant client, local mode | 8.5 s | 110 MB | 1.000 / 1.000 | 83 / 109 (a Python scan) | 0.971 / 0.806 | 0.926 / 0.798 |
+
+Milliseconds vary between runs by a few (the IVF-PQ index answered in 1.6 ms in one run and 5.4 ms in another).
+
+**Findings.**
+
+1. **At this size the store does not change what the app finds.** Chroma's HNSW graph misses 0.2–0.7 % of the exact neighbours, but none of them reaches the evidence: Chroma, the LanceDB scan and Qdrant give the exact search's scores on every question.
+2. **Speed is not where the time goes.** A store answers in about 15–20 ms, within a first stage of 0.3–0.8 s that also embeds the question through the API and runs BM25, before a rerank of 0.5 s (E28).
+3. **Compression costs accuracy unless it is refined.** LanceDB's IVF-PQ index compresses each vector to 64 bytes and misses a quarter of the neighbours; the evidence drops (MRR 0.806 → 0.715). Reading ten times the candidates from the index and ranking them by the full vectors (`refine_factor`) brings back the exact scores in 3–7 ms. An index pays off at millions of vectors, not at 11,000, where a full scan is exact and as fast.
+4. **Not measured here.** Qdrant's client in local mode answers exactly but is a plain Python scan meant for tests, so its speed says nothing about a Qdrant server. A Qdrant server and pgvector each need a running server (Docker was not running) and were left out.
+
+**Decision (D121).** Keep ChromaDB: it finds what an exact search finds, and nothing else in the app waits on it. The choice of store is one of running it rather than of results: for the deployment (Phase 11), LanceDB stands out, because it opens its tables straight from object storage (`gs://…`, per its documentation, not measured here), so the index can live in a bucket without a server.
+
+```bash
+uv run --group vectordb python -m esg.eval.vectordb   # the stores need the `vectordb` group
+```
