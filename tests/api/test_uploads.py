@@ -124,3 +124,47 @@ def test_building_a_report_empties_the_cached_indexes(monkeypatch) -> None:
     monkeypatch.setattr(api.index_of, "cache_clear", lambda: cleared.append(True))
     api.Settings().run_document("nvidia_fy2022_upload", lambda name, state: None)
     assert cleared == [True]  # the next question builds the index again, with the new report
+
+
+def test_an_upload_can_be_taken_out_of_the_library_again(client, settings, make_pdf,
+                                                          monkeypatch) -> None:  # fmt: skip
+    from esg.indexing import index
+    from esg.ingestion import remove
+    from esg.storage import build_db
+
+    pdf = make_pdf("acme.pdf", ["Acme AG Sustainability Report 2024", "Scope 1"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    client.post(f"/api/uploads/{upload_id}", json=DETAILS)
+    finished(client, "acme_fy2024_upload")
+    built = settings.uploads.parent / "kpi"
+    built.mkdir()
+    (built / "acme_fy2024_upload.jsonl").write_text("{}\n")
+
+    class Store:
+        def get(self, where, include):
+            return {"ids": ["acme_fy2024_upload:section:0"]}
+
+        def delete(self, ids):
+            pass
+
+    rebuilt = []
+    monkeypatch.setattr(remove, "stage_folders", lambda: [built])
+    monkeypatch.setattr(index, "store", lambda: Store())
+    monkeypatch.setattr(build_db, "build", lambda db_path: rebuilt.append(db_path))
+    out = client.delete("/api/reports/acme_fy2024_upload").json()
+    assert out == {"doc_id": "acme_fy2024_upload", "whole": True, "files": 1, "vectors": 1}
+    assert rebuilt == [settings.db_path]
+    assert "acme_fy2024_upload" not in {r["doc_id"] for r in client.get("/api/reports").json()}
+    assert not list(settings.raw_root.rglob("acme_fy2024_upload.pdf"))
+    assert client.delete("/api/reports/acme_fy2024_upload").status_code == 404
+
+
+def test_nothing_is_taken_out_while_a_report_is_being_built(client, settings, make_pdf) -> None:
+    pdf = make_pdf("acme.pdf", ["Acme AG Sustainability Report 2024", "Scope 1"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    settings.release.clear()  # the build waits
+    client.post(f"/api/uploads/{upload_id}", json=DETAILS)
+    refused = client.delete("/api/reports/nvidia_fy2025_sr")
+    assert refused.status_code == 409 and "acme_fy2024_upload" in refused.json()["detail"]
+    settings.release.set()
+    finished(client, "acme_fy2024_upload")
