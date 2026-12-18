@@ -61,6 +61,8 @@ def test_rerankers_read_the_same_candidates_and_are_counted_against_none(monkeyp
     assert rows["none"][0]["mrr_at_10"] == 0.5 and rows["facts"][0]["mrr_at_10"] == 1.0
     assert search.against(rows["facts"], rows["none"], "mrr_at_10") == "+1 −0"
     assert set(costs) == {"none", "facts"}
+    assert rows["none"][0]["rerank_seconds"] == 0.0 and rows["facts"][0]["rerank_seconds"] >= 0
+    assert isinstance(rows["none"][0]["first_seconds"], float)
     rows, _ = search.run(BENCH, ["none"], wording="paraphrase", load=lambda s, rerank_with: first)
     assert rows["none"][0]["id"] == "s01"
 

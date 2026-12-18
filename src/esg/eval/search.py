@@ -77,13 +77,13 @@ class Remembered:
     def __init__(self, base: Any) -> None:
         self.base = base
         self.found: dict[str, list[str]] = {}
-        self.seconds: dict[str, float] = {}
+        self.took: dict[str, float] = {}  # seconds per question
 
     def search(self, question: str, k: int) -> list[str]:
         if question not in self.found:
             start = time.perf_counter()
             self.found[question] = self.base.search(question, POOL)
-            self.seconds[question] = time.perf_counter() - start
+            self.took[question] = time.perf_counter() - start
         return self.found[question][:k]
 
 
@@ -125,8 +125,8 @@ def run(
                 {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranked[:10]]}
                 | cr.score_ranking(ranked, q)
                 | {
-                    "first_seconds": first.seconds[text],
-                    "rerank_seconds": getattr(searched, "seconds", 0.0),
+                    "first_seconds": first.took[text],
+                    "rerank_seconds": searched.seconds if reranker is not None else 0.0,
                 }
             )
         out[name] = rows
