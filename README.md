@@ -265,6 +265,8 @@ On one report the chain is as accurate and two to three times faster, so it keep
 
 Both ways are one LangGraph graph (`esg.qa.flow`, [diagram](docs/langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered over one report by searching and answering, or over several by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, searching, writing the answer, checking every number.
 
+A conversation is kept by the server: LangGraph's checkpointer stores the graph's state under the conversation's id (SQLite, `data/app/conversations.sqlite`), and the last step adds the turn to it, so a follow-up such as "and its target for that share?" is understood from the turns the server holds (`GET /api/conversations/{id}` lists them). The browser still sends its own turns with each question; they stand in when the server holds none, after a restart or on another instance of the app.
+
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
 uv run python -m esg.eval.corpus --runs 3            # chain and graph on questions across reports
