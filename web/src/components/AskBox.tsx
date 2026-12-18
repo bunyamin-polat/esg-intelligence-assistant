@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api, type Answer, type Citation } from '../api'
 import { turns } from '../lib/conversation'
+import { doing } from '../lib/progress'
 import { PageDrawer, type PageRef } from './PageDrawer'
 
 export interface Asked {
@@ -50,6 +51,7 @@ export function AskBox({
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState<Asked[]>(() => stored(storageKey)) // oldest first
   const [pending, setPending] = useState<string | null>(null)
+  const [steps, setSteps] = useState<string[]>([]) // the steps of the pending question that ended
   const [page, setPage] = useState<PageRef | null>(null)
   const end = useRef<HTMLDivElement>(null)
   const busy = pending !== null
@@ -71,9 +73,10 @@ export function AskBox({
     const q = text.trim()
     if (q.length < 3 || busy || docIds.length === 0) return
     setPending(q)
+    setSteps([])
     setQuestion('')
     try {
-      const answer = await api.ask(q, docIds, turns(asked))
+      const answer = await api.askStream(q, docIds, turns(asked), (step) => setSteps((list) => [...list, step]))
       setAsked((list) => [...list, { question: q, docIds, answer }])
       onAnswer?.(answer)
     } catch (e) {
@@ -128,7 +131,9 @@ export function AskBox({
   const waiting = pending && (
     <article className="answer">
       <h2 className="asked">{pending}</h2>
-      <p className="muted">Reading the reports… usually a few seconds.</p>
+      <p className="muted" aria-live="polite">
+        {doing(steps, docIds.length > 1)}
+      </p>
     </article>
   )
   const cards = asked.map((a, i) => <AnswerCard key={`${i}-${a.question}`} asked={a} names={names} open={open} />)
