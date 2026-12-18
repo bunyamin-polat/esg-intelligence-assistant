@@ -261,7 +261,9 @@ On 17 questions across the five companies' latest reports (compare, trend, total
 
 Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
 
-On one report the chain is as accurate and two to three times faster, so it keeps those questions (`esg.qa.ask`).
+On one report the chain is as accurate and two to three times faster, so it keeps those questions.
+
+Both ways are one LangGraph graph (`esg.qa.flow`, [diagram](docs/langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered over one report by searching and answering, or over several by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, searching, writing the answer, checking every number.
 
 ```bash
 make eval-qa  # answer the gold questions and score the answers, logged to MLflow
