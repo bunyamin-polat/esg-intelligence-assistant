@@ -57,6 +57,14 @@ def test_paragraphs_and_rows_stand_for_their_section_chunks() -> None:
     }
 
 
+def test_a_paragraph_stands_for_a_section_of_its_own_report() -> None:
+    other = Chunk("micron_fy2025_sr:section:0", "micron_fy2025_sr", "section", "t", (1,),
+                  ("#/texts/2",), ())  # fmt: skip
+    parents = [other, chunk("section", 0, ("#/texts/2",))]  # the same element id, two reports
+    child = chunk("element", 0, ("#/texts/2",))
+    assert chunking.parent_map([child], parents) == {child.chunk_id: f"{DOC}:section:0"}
+
+
 def test_a_section_found_through_several_paragraphs_comes_once() -> None:
     class Children:
         def search(self, question, k):

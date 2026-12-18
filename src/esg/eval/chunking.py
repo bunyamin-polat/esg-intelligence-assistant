@@ -138,22 +138,23 @@ def build(variant: str, docs: Sequence[str], cache: EmbeddingCache, embed: Embed
 
 
 def parent_map(children: Sequence[Chunk], parents: Sequence[Chunk]) -> dict[str, str]:
-    """Each paragraph's or table row's section chunk: the one holding its first element (a row
-    stands for the same row)."""
-    by_element: dict[str, str] = {}
-    by_row: dict[tuple[str, int], str] = {}
+    """Each paragraph's or table row's section chunk in its own report: the one holding its first
+    element (a row stands for the same row). Element ids repeat across reports."""
+    by_element: dict[tuple[str, str], str] = {}
+    by_row: dict[tuple[str, str, int], str] = {}
     for p in parents:
         if p.row is not None:
-            by_row[(p.element_ids[0], p.row)] = p.chunk_id
+            by_row[(p.doc_id, p.element_ids[0], p.row)] = p.chunk_id
         else:
             for element_id in p.element_ids:
-                by_element.setdefault(element_id, p.chunk_id)
+                by_element.setdefault((p.doc_id, element_id), p.chunk_id)
     out = {}
     for c in children:
         if c.row is not None:
-            found = by_row.get((c.element_ids[0], c.row))
+            found = by_row.get((c.doc_id, c.element_ids[0], c.row))
         else:
-            found = next((by_element[e] for e in c.element_ids if e in by_element), None)
+            keys = [(c.doc_id, e) for e in c.element_ids]
+            found = next((by_element[k] for k in keys if k in by_element), None)
         if found:
             out[c.chunk_id] = found
     return out
