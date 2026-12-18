@@ -179,6 +179,19 @@ def answer_question(
     mode = mode or config["context"]
     docs = [doc_id] if isinstance(doc_id, str) else list(doc_id)
     context = build_context(question, chunks, retriever, mode, config["budget_words"])
+    return answer_from_context(question, docs, context, config, mode)
+
+
+def answer_from_context(
+    question: str,
+    docs: Sequence[str],
+    context: Sequence[Chunk],
+    config: dict[str, Any] | None = None,
+    mode: str | None = None,
+) -> Answer:
+    """The model's answer to `question` from the passages it is given."""
+    config = config or llm.model_config("qa_answer")
+    mode = mode or config["context"]
     names = {d: report_name(d) for d in docs} if len(docs) > 1 else None
     context_text, labels = passages(context, names)
     prompt_file = config["corpus_prompt"] if len(docs) > 1 else config["prompt"]

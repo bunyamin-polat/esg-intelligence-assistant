@@ -227,6 +227,46 @@ async function send<T>(url: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
+/** Reads server-sent events: {"type": "step"} for each step, then "answer" or "error". */
+async function streamAnswer(url: string, body: unknown, onStep: (step: string) => void): Promise<Answer> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok || !response.body) {
+    const detail = await response.json().catch(() => ({}))
+    throw new Error(typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`)
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (value) buffer += decoder.decode(value, { stream: true })
+    let cut = buffer.indexOf('\n\n')
+    while (cut >= 0) {
+      const data = buffer
+        .slice(0, cut)
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => line.slice(6))
+        .join('\n')
+      buffer = buffer.slice(cut + 2)
+      cut = buffer.indexOf('\n\n')
+      if (!data) continue
+      const event = JSON.parse(data) as { type: string; step?: string; message?: string } & Answer
+      if (event.type === 'step' && event.step) onStep(event.step)
+      else if (event.type === 'error') throw new Error(event.message ?? 'The answer failed')
+      else if (event.type === 'answer') {
+        const { type: _type, ...answer } = event
+        return answer as Answer
+      }
+    }
+    if (done) throw new Error('The answer ended before it was complete')
+  }
+}
+
 const get = <T,>(url: string) => send<T>(url)
 const post = <T,>(url: string, body?: unknown) =>
   send<T>(url, {
@@ -247,6 +287,9 @@ export const api = {
   },
   ask: (question: string, docIds: string[], history: Turn[] = []) =>
     post<Answer>('/api/ask', { question, doc_ids: docIds, history }),
+  /** The same answer as `ask`, with each step's name sent to `onStep` as it ends. */
+  askStream: (question: string, docIds: string[], history: Turn[], onStep: (step: string) => void) =>
+    streamAnswer('/api/ask/stream', { question, doc_ids: docIds, history }, onStep),
   upload: (file: Blob) =>
     send<Inspection>('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: file }),
   addUpload: (uploadId: string, details: UploadDetails) => post<Job>(`/api/uploads/${uploadId}`, details),

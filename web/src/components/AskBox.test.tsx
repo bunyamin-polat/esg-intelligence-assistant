@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Answer } from '../api'
+import { doing } from '../lib/progress'
 import { AskBox } from './AskBox'
 
 const ANSWER: Answer = {
@@ -20,6 +21,13 @@ const ANSWER: Answer = {
   valid: true,
 }
 
+/** The answer as the API streams it: each step, then the answer, as server-sent events. */
+function streamed(answer: Answer, steps = ['understand', 'retrieve', 'answer']) {
+  const events = [...steps.map((step) => ({ type: 'step', step })), { type: 'answer', ...answer }]
+  const body = events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+}
+
 const inRouter = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
 const NAMES = { amazon_fy2025_sr: 'Amazon · 2025', nvidia_fy2025_sr: 'NVIDIA · FY25' }
@@ -28,11 +36,11 @@ describe('AskBox', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('sends the question with the reports in scope and shows the answer with its sources', async () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ANSWER })
+    const fetch = vi.fn().mockImplementation(async () => streamed(ANSWER))
     vi.stubGlobal('fetch', fetch)
     inRouter(<AskBox chat docIds={['nvidia_fy2025_sr', 'amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
-    expect(fetch).toHaveBeenCalledWith('/api/ask', expect.objectContaining({ method: 'POST',
+    expect(fetch).toHaveBeenCalledWith('/api/ask/stream', expect.objectContaining({ method: 'POST',
       body: JSON.stringify({ question: 'Who emits most?', doc_ids: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'],
         history: [] }) }))
     expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument()
@@ -63,7 +71,7 @@ describe('AskBox conversation', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('keeps the conversation for the tab, back from another screen, until a new one is started', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ANSWER }))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => streamed(ANSWER)))
     const box = <AskBox chat storageKey="chat:test" docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />
     const first = inRouter(box)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
@@ -82,7 +90,7 @@ describe('AskBox sources', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('opens a source over the answer and goes back to it, zooming in between', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ANSWER }))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => streamed(ANSWER)))
     inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
     await userEvent.click(await screen.findByRole('button', { name: /View source: Amazon · 2025, p. 46/ }))
@@ -104,8 +112,8 @@ describe('AskBox follow-ups', () => {
 
   it('sends the conversation along and shows how a follow-up was understood', async () => {
     const followUp = { ...ANSWER, answer: 'Amazon: 14.22 MMT CO2e in 2023.', understood_as: 'Which company emitted most Scope 1 in 2023?' }
-    const fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ANSWER })
-      .mockResolvedValueOnce({ ok: true, json: async () => followUp })
+    const fetch = vi.fn().mockImplementationOnce(async () => streamed(ANSWER))
+      .mockImplementationOnce(async () => streamed(followUp))
     vi.stubGlobal('fetch', fetch)
     inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     const box = screen.getByRole('textbox', { name: 'Question' })
@@ -125,11 +133,34 @@ describe('AskBox off-topic questions', () => {
   it('says a question is outside the reports, without sources', async () => {
     const reply = { ...ANSWER, answer: 'This assistant answers questions about the sustainability reports…', found: false,
                     citations: [], off_topic: true, understood_as: null }
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => reply }))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => streamed(reply)))
     inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
     await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Tell me a joke{Enter}')
     expect(await screen.findByText('Outside the reports')).toBeInTheDocument()
     expect(screen.queryByText('The reports do not answer this')).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Sources' })).not.toBeInTheDocument()
+  })
+})
+
+describe('AskBox progress', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says what is being done from the steps that ended', () => {
+    expect(doing([], false)).toBe('Understanding the question…')
+    expect(doing(['understand'], false)).toBe('Searching the report…')
+    expect(doing(['understand', 'retrieve'], false)).toBe('Writing the answer…')
+    expect(doing(['understand', 'route'], true)).toBe('Looking up values and passages in the reports…')
+    expect(doing(['understand', 'route', 'retrieve', 'facts'], true)).toBe('Writing the answer…')
+    const written = ['understand', 'route', 'retrieve', 'facts', 'answer']
+    expect(doing(written, true)).toBe('Checking every number against its source…')
+    expect(doing([...written, 'verify'], true)).toBe('Writing the answer again…')
+  })
+
+  it('shows an error the stream sends instead of an answer', async () => {
+    const body = 'data: {"type": "step", "step": "understand"}\n\ndata: {"type": "error", "message": "the model is down"}\n\n'
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(body)))
+    inRouter(<AskBox docIds={['nvidia_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Scope 1?{Enter}')
+    expect(await screen.findByText('the model is down')).toBeInTheDocument()
   })
 })

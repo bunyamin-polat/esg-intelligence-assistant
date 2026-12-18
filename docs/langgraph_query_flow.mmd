@@ -9,37 +9,45 @@ config:
 flowchart TD
     subgraph LEG["Legend"]
         L1["Code"]
-        L2["ML model"]
-        L3["LLM node"]
-        L4["Agent"]
+        L2["Search · ML models"]
+        L3["LLM node · fixed prompt + schema"]
     end
 
-    S(["START"]) --> CLS["classify_intent + extract_filters<br/>small LLM · structured output"]
-    CLS -->|out of scope| REF["polite_refusal"]
-    CLS -->|"simple metric<br/>one company · one year"| QM["query_metrics<br/>get_metric → SQLite"]
-    CLS -->|narrative| RET["retrieve<br/>BM25 + Chroma → rerank"]
-    CLS -->|"compare / trend / mixed"| AG["qa_agent<br/>ReAct · max 8 tool calls"]
-    AG -.->|tool call| TL["tools<br/>get_metric · search_reports · make_chart"]
-    TL -.->|result| AG
-    QM --> GEN["generate_answer<br/>medium LLM + citations"]
-    RET --> GEN
-    GEN --> VER{"verify_citations"}
-    AG --> VER
-    VER -->|"fail · workflow path"| RW["rewrite_query"] --> RET
-    VER -.->|"fail · agent path<br/>with feedback"| AG
-    VER -->|"fail · no retry left"| ABS["abstain<br/>not found in reports"]
-    VER -->|pass| E(["END"])
-    ABS --> E
-    REF --> E
+    S(["START<br/>question · reports in scope · earlier turns"]) --> UND["understand<br/>follow-up written out · off-topic guard"]
+    UND -->|off topic| OFF["off_topic<br/>fixed reply, no sources"]
+    UND -->|one report| RET1["retrieve<br/>BM25 + Voyage → rerank-3<br/>passages within 1,500 words"]
+    RET1 --> ANS1["answer<br/>from the passages, with citations"]
+
+    UND -->|several reports| QG
+    subgraph QG["query graph · esg.qa.graph, run as a subgraph"]
+        ROUTE["route<br/>intent · metrics · companies · years"]
+        RET2["retrieve<br/>per company and year → rerank-3"]
+        FACTS["facts<br/>SQLite: values, changes,<br/>rankings, sums by code"]
+        ANS2["answer<br/>from facts + passages, with citations"]
+        VER{"verify<br/>every number in a source,<br/>citations known"}
+        ROUTE --> FACTS
+        FACTS --> ANS2
+        RET2 --> ANS2
+        ANS2 --> VER
+        VER -->|"fails · once more, with the problems"| ANS2
+    end
+    VER -->|passes or no retry left| PKG["package<br/>answer · sources · numbers not found"]
+
+    OFF --> E(["END"])
+    ANS1 --> E
+    PKG --> E
+
+    NOTE["Each step's end is streamed to the browser<br/>(POST /api/ask/stream); ESG_TRACING=1 traces it in MLflow"]
 
     classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
     classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
     classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
-    classDef cAgent fill:#FFE2BF,stroke:#D9822B,color:#4A2600,stroke-width:2.5px
+    classDef cNote fill:#FAFAFA,stroke:#BDBDBD,color:#333333,stroke-dasharray: 4 3
 
-    class L1,S,E,REF,QM,VER,ABS,TL cCode
-    class L2,RET cModel
-    class L3,CLS,GEN,RW cLLM
-    class L4,AG cAgent
+    class L1,S,E,OFF,FACTS,VER,PKG cCode
+    class L2,RET1,RET2 cModel
+    class L3,UND,ANS1,ROUTE,ANS2 cLLM
+    class NOTE cNote
 
     style LEG fill:#FAFAFA,stroke:#BDBDBD
+    style QG fill:#F7F9FC,stroke:#9DB3D1
