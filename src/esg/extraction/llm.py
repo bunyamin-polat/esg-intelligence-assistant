@@ -278,6 +278,8 @@ def _record_usage(message: Any) -> None:
     if message is not None and hasattr(message, "prompt_tokens"):  # an API usage record
         details = getattr(message, "completion_tokens_details", None)
         USAGE["input_tokens"] += message.prompt_tokens or 0
+        cached = getattr(message, "prompt_tokens_details", None)
+        USAGE["cached_input_tokens"] += getattr(cached, "cached_tokens", 0) or 0
         USAGE["output_tokens"] += message.completion_tokens or 0
         longest = max(USAGE["max_output_tokens"], message.completion_tokens or 0)
         USAGE["max_output_tokens"] = longest  # what a role's `num_predict` must stay above
@@ -286,6 +288,8 @@ def _record_usage(message: Any) -> None:
         return
     usage = getattr(message, "usage_metadata", None) or {}
     USAGE["input_tokens"] += usage.get("input_tokens", 0)
+    # read from the provider's prompt cache (a prefix sent before), billed at a lower price
+    USAGE["cached_input_tokens"] += (usage.get("input_token_details") or {}).get("cache_read") or 0
     USAGE["output_tokens"] += usage.get("output_tokens", 0)
     USAGE["max_output_tokens"] = max(USAGE["max_output_tokens"], usage.get("output_tokens", 0))
     USAGE["reasoning_tokens"] += (usage.get("output_token_details") or {}).get("reasoning", 0)
