@@ -8,6 +8,9 @@ D59), checks the values (`esg.extraction.checks`) and writes two files:
   boundary, source page, table, row, column and cell box, and the checks' flags
 - `<doc_id>.meta.json`: fingerprints of the inputs, the model settings, counts and duration
 
+A report whose tables write decimals with a comma ("1.234,5") gets no values and a `note` in its
+meta that says why (`values.number_format`): the cells are read as US reports write numbers.
+
 A report is skipped when its meta records the same clean output, schema, prompt, mapper
 settings and extraction code. The model runs through OpenRouter by default (configs/models.yaml);
 with a local model, Ollama has to be running. Up to `llm_calls.kpi.parallel` tables (params.yaml)
@@ -79,13 +82,27 @@ def read_elements(doc_id: str, clean_dir: Path = CLEAN_DIR) -> list[dict[str, An
         return [json.loads(line) for line in f if line.strip()]
 
 
+def table_cells(elements: list[dict[str, Any]]) -> list[str]:
+    return [c["text"] for e in elements if e.get("type") == "table" for c in e.get("cells", [])]
+
+
+def format_note(found: values.NumberFormat) -> str:
+    shown = ", ".join(f'"{text}"' for text in dict.fromkeys(found.decimal_comma[:5]))
+    return (
+        f"No KPIs read: {len(found.decimal_comma)} table cells write decimals with a comma"
+        f" ({shown}), and the app reads numbers as US reports write them (1,234.5)"
+    )
+
+
 def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict], dict]:
     """The checked observations of one report as records, and the run's metadata."""
     schema = load_schema()
     stats: Counter[str] = Counter()
     start = time.perf_counter()
     llm.USAGE.clear()
-    found = llm.extract(llm.MAPPER, doc_id, read_elements(doc_id, clean_dir), schema, stats)
+    elements = read_elements(doc_id, clean_dir)
+    written = values.number_format(table_cells(elements))
+    found = llm.extract(llm.MAPPER, doc_id, elements, schema, stats) if written.readable else []
     checked = checks.check(found, schema)
     config = llm.model_config()
     meta = {
@@ -99,7 +116,14 @@ def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict]
         "stats": dict(stats),
         "seconds": round(time.perf_counter() - start, 1),
         "usage": llm.usage_metrics(),
+        "number_format": {
+            "comma_grouped": written.comma_grouped,
+            "decimal_comma": len(written.decimal_comma),
+            "readable": written.readable,
+        },
     }
+    if not written.readable:
+        meta["note"] = format_note(written)
     return [asdict(obs) for obs in checked], meta
 
 
@@ -128,6 +152,8 @@ def main(
             f"{doc_id}: {meta['n_observations']} observations in {meta['seconds']} s,"
             f" flags {meta['flags'] or 'none'} -> {out_dir}"
         )
+        if meta.get("note"):
+            print(f"{doc_id}: {meta['note']}")
         if meta["stats"].get("cells_not_read"):
             print(
                 f"{doc_id}: {meta['stats']['cells_not_read']} cells of mapped rows hold digits"

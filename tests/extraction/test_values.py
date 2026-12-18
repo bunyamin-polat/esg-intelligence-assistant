@@ -1,6 +1,6 @@
 import pytest
 
-from esg.extraction.values import CellValue, parse_value
+from esg.extraction.values import CellValue, number_format, parse_value
 
 
 @pytest.mark.parametrize(
@@ -51,3 +51,32 @@ def test_reads_one_value_with_its_marks(text: str, expected: CellValue) -> None:
 )
 def test_rejects_cells_that_are_not_one_value(text: str) -> None:
     assert parse_value(text) is None
+
+
+US = ["12,952", "1,234.5", "45%", "0.8", "2025"] * 20  # 40 cells grouped by commas
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        ["1.234,5", "0,8", "45,2 %", "82.779.476"],  # decimals with a comma (German style)
+        ["0,85", "0,12", "1.204,0"] + ["12,952"] * 20,  # few, but a tenth of the grouped cells
+    ],
+)
+def test_a_report_with_decimal_commas_is_not_read(cells: list[str]) -> None:
+    found = number_format(cells)
+    assert not found.readable and found.decimal_comma
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        US,
+        US + ["0,8", "1.234,5", "4,5 %"],  # three stray cells among many grouped by commas
+        ["12", "4,5", "1,2", "3,14"],  # "4,5" may list notes: not counted
+        ["82 779 476", "33 061", "12'345"],  # other groupings are not read cell by cell
+        [],
+    ],
+)
+def test_a_report_without_them_is_read(cells: list[str]) -> None:
+    assert number_format(cells).readable
