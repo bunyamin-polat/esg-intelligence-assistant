@@ -15,6 +15,7 @@ def test_the_configured_retriever_is_built(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(index, "load_chunks", lambda doc_ids, chunk_dir: [chunk])
     monkeypatch.setattr(index, "store", lambda index_dir: None)
     monkeypatch.setattr(index, "StoredEmbeddingRetriever", lambda *args: "stored embeddings")
+    monkeypatch.setitem(rerank.SETTINGS, "model", "none")  # the first stage alone
     monkeypatch.setitem(retrieval.SETTINGS, "retriever", "embedding")
     assert index.load_retriever(["d"]) == "stored embeddings"
     monkeypatch.setitem(retrieval.SETTINGS, "retriever", "hybrid")
@@ -35,6 +36,7 @@ def test_several_reports_are_searched_as_the_config_says(monkeypatch) -> None:
     monkeypatch.setattr(index, "store", lambda index_dir: None)
     monkeypatch.setattr(index, "StoredEmbeddingRetriever", lambda *args: None)
     monkeypatch.setitem(retrieval.SETTINGS, "retriever", "hybrid")
+    monkeypatch.setitem(rerank.SETTINGS, "model", "none")  # the first stage alone
     docs = ["nvidia_fy2025_sr", "amazon_fy2025_sr"]
     monkeypatch.setitem(retrieval.ACROSS, "strategy", "stratified_year")
     assert isinstance(index.load_retriever(docs), retrieval.StratifiedHybridRetriever)

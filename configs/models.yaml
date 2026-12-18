@@ -39,7 +39,8 @@ retrieval_across_reports:  # how a question over several reports is searched (E2
   header_bm25_weight: 0.25  # E25: BM25 over chunks headed with company and year weighs more
 retrieval_rerank:  # reorders a search's first candidates (esg.indexing.rerank, E28); read at
   # question time, so a change leaves the index valid
-  model: none  # openrouter:<id> (OpenRouter's rerank API), local:<Hugging Face id> or none
+  # E28: Voyage's rerank-3 gained evidence on every set and lost none (+0.5 s, $0.0003 a question)
+  model: openrouter:mongodb/rerank-3  # openrouter:<id>, local:<Hugging Face id> or none
   pool: 30  # candidates the reranker reads
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   model: openrouter:qwen/qwen3.8-27b  # the KPI model (E12)
