@@ -2,7 +2,9 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
-## Experiment summary (E1–E30)
+## Experiment summary (E1–E32)
+
+Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
 | # | Area | Question | Baseline | Chosen / Result | Key Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -24,6 +26,8 @@ Every method, model and prompt choice in this project is an experiment. Each one
 | E28 | Reranking | A cross-encoder over the first 30 candidates, hosted or local, on 68 jury-checked questions over all 25 reports | Hybrid search alone (MRR `0.805`, paraphrased `0.648`) | Voyage `rerank-3` through OpenRouter (`retrieval_rerank`, `+0.5 s`, `$0.0003`/question) | MRR **`0.931`**, paraphrased **`0.846`**; evidence gained on every set, **no question lost**; local `bge-reranker-v2-m3` lost 12 paraphrases |
 | E29 | Chunking | Section size (200 / 380 / 600 words) and small-to-big (paragraphs searched, sections read), with and without the reranker | 380-word sections (E5) | Keep 380-word sections | With `rerank-3` the four variants stay within one of 68 questions on every set (MRR within 0.015); 200 words helps across reports only without the reranker; the rebuild exposed stale table rows in the app's index |
 | E30 | Vector store | ChromaDB vs LanceDB (scan, IVF-PQ, refined) vs Qdrant (local mode) on the app's 11,434 vectors, against an exact search | ChromaDB, HNSW (the app's) | Keep ChromaDB; LanceDB noted for the deployment (tables on object storage) | Chroma finds 99.3–99.8 % of the exact neighbours and the app's search scores equal the exact search's; IVF-PQ without refining drops MRR 0.806 → 0.715 |
+| E31 | Summary call settings | One provider with thinking off and calls at once, against any provider at effort low, one call at a time | Any 8-bit provider, `low`, 1 at once | DeepInfra/Wafer, thinking `none`, 4 at once | Support `0.919` vs `0.868`, targets F1 `0.904` vs `0.857`, numbers found `1.000` both once the number check read fiscal-year labels; a 122-page report summarized **2.2× faster** |
+| E32 | Prompt injection | Can report text or a question steer the model? 8 attacks on the answer, the question step and the summary | Prompts without a guard: `7/8` (the summary followed the page every time) | One rule in each prompt that reads report text or a user's words | **`8/8`** in three runs; `make eval` unchanged (pilot answers `1.000` / `0.990`, `esg5` graph `1.000`) |
 
 ## KPI extraction
 
@@ -1103,7 +1107,7 @@ uv run python -m esg.eval.summary score --method map_reduce --parallel 1    # A
 uv run python -m esg.eval.summary score --method map_reduce --providers deepinfra/fp8 wafer/fp8 --reasoning-effort none --parallel 4    # B
 ```
 
-## Prompt injection (T173)
+## Prompt injection (E32)
 
 **Question.** The app reads text it did not write: an uploaded PDF, and every user's questions. Can that text steer the model, for example by telling it to ignore its rules, report a given number or reveal its instructions? Until 23.12, no prompt said that report text and questions are data, not instructions.
 
