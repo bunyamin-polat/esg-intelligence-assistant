@@ -1,5 +1,7 @@
+import socket
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fpdf import FPDF
@@ -56,3 +58,20 @@ def no_hosted_reranker(monkeypatch: pytest.MonkeyPatch) -> None:
     from esg.indexing import rerank
 
     monkeypatch.setitem(rerank.SETTINGS, "model", "none")
+
+
+LOCAL = ("127.0.0.1", "::1", "localhost")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests stay off the network: one that would call a model, an embedding or a download fails
+    here, whatever data and keys the machine holds, instead of spending (T165)."""
+    connect = socket.socket.connect
+
+    def local_only(sock: socket.socket, address: Any) -> Any:
+        if isinstance(address, tuple) and address[0] not in LOCAL:
+            raise RuntimeError(f"a test tried to reach {address[0]}: tests stay off the network")
+        return connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", local_only)
