@@ -51,7 +51,7 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make`, `git` and [Node.js](https://nodejs.org) 22 for the web app.
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make`, `git` and [Node.js](https://nodejs.org) 22 for the web app. Plan on 16 GB of memory: reading a long report's layout and tables (Docling) peaks at 9–13 GB, set by its heaviest pages, not its length; Docling's queue settings and reading page ranges did not lower it (T174). The app builds one report at a time.
 
 The LLM stages (KPIs, entities, summaries, answers) and the embeddings run through [OpenRouter](https://openrouter.ai). Use a key with a credit limit. A report takes about 3–8 seconds and $0.002–0.006 a page to build, about 5 minutes and $0.30 for a typical 84-page report.
 
@@ -59,7 +59,7 @@ The LLM stages (KPIs, entities, summaries, answers) and the embeddings run throu
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
-make setup               # the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
+make setup               # the Python 3.12 environment (with Docling, ~1.5 GB)
 cp .env.example .env     # then set OPENROUTER_API_KEY in .env
 make app                 # the app on http://localhost:8000
 ```
@@ -98,7 +98,7 @@ uv run python -m esg.parsing.clean --docs amd_fy2025_crr amazon_fy2025_sr
 
 ## Pipeline UI (Airflow)
 
-The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. `make setup` installs Airflow into its own environment under `.airflow/`, so it never mixes with the project's dependencies.
+The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. The first `make airflow` installs Airflow into its own environment under `.airflow/` (`make setup-airflow`), so it never mixes with the project's dependencies, and an app user who never runs it does not install it.
 
 ```bash
 make airflow       # start Airflow in the background (if needed) and trigger esg_pipeline
