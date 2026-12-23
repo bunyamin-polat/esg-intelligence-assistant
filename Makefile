@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval api web docker-build docker-run airflow airflow-stop mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval app api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -50,6 +50,11 @@ eval:  ## Quality gate: retrieval and answers on the pilot, the graph across the
 	uv run python -m esg.eval.corpus --set esg5 --system graph --wording question --check
 
 # --- App --------------------------------------------------------------------
+app:  ## Start the app on http://localhost:8000: builds the web app, then the API serves it
+	@test -d web/node_modules || npm ci --prefix web
+	npm --prefix web run build
+	ESG_WEB_DIST=web/dist uv run uvicorn esg.api.app:app --port 8000
+
 api:  ## Start the web UI's backend (FastAPI) on http://localhost:8000 (docs at /api/docs)
 	uv run uvicorn esg.api.app:app --reload --port 8000
 
