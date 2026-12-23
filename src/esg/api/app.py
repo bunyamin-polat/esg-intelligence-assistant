@@ -19,6 +19,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     POST /api/ask/stream                  the same, each step sent as it ends (server-sent
                                           events), then the answer
     GET  /api/conversations/{id}          the turns the server keeps for a conversation
+    POST /api/feedback                    a reader's mark on an answer: right or wrong, with a
+                                          note (esg.qa.feedback)
     DELETE /api/reports/{doc_id}          take a report out: an upload as a whole, a catalogue
                                           report's build (it can be processed again)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
@@ -90,6 +92,7 @@ class Settings:
         raw_root: Path = paths.RAW,
         registry: Path = paths.REGISTRY,
         web_dist: Path | None = None,
+        feedback: Path | None = None,
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
@@ -98,6 +101,7 @@ class Settings:
         self.registry = registry
         dist = web_dist or os.environ.get("ESG_WEB_DIST")
         self.web_dist = Path(dist) if dist else None  # the built web app, if the API serves it
+        self.feedback = feedback  # where the readers' marks go; None: data/app/feedback.sqlite
 
     def reports(self) -> list[Report]:
         return load_reports(uploads=self.uploads / "manifest.csv")
@@ -142,6 +146,23 @@ class AskRequest(BaseModel):
     # the conversation's id (a UUID the browser makes): the server keeps its turns; `history`
     # stands in when the server holds none (a restart, another instance)
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
+
+
+class Source(BaseModel):
+    doc_id: str = Field(pattern=r"^[a-z0-9_]{3,80}$")
+    page: int = Field(ge=1, le=5000)
+
+
+class FeedbackRequest(BaseModel):
+    verdict: Literal["right", "wrong"]
+    question: str = Field(min_length=1, max_length=1000)
+    understood_as: str | None = Field(default=None, max_length=1000)
+    answer: str = Field(max_length=4000)
+    found: bool | None = None
+    doc_ids: list[str] = Field(min_length=1, max_length=25)
+    sources: list[Source] = Field(default=[], max_length=40)
+    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
+    note: str = Field(default="", max_length=1000)
 
 
 class UploadDetails(BaseModel):
@@ -342,6 +363,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         turns = memory.turns(conversation_id)
         return {"conversation_id": conversation_id,
                 "turns": [{"question": t.question, "answer": t.answer} for t in turns]}  # fmt: skip
+
+    @app.post("/api/feedback", status_code=201)
+    def feedback(request: Request, body: FeedbackRequest) -> dict[str, int]:
+        """Keep a reader's mark on an answer (esg.qa.feedback)."""
+        from esg.qa import feedback as marks
+
+        mark = marks.Mark(
+            verdict=body.verdict, question=body.question, answer=body.answer,
+            doc_ids=body.doc_ids, sources=[s.model_dump() for s in body.sources],
+            understood_as=body.understood_as, found=body.found,
+            conversation_id=body.conversation_id, note=body.note.strip(),
+        )  # fmt: skip
+        path = cfg(request).feedback
+        return {"id": marks.record(mark) if path is None else marks.record(mark, path)}
 
     @app.delete("/api/reports/{doc_id}")
     def remove_report(request: Request, doc_id: str) -> dict[str, Any]:
