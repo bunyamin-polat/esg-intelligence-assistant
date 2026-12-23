@@ -31,3 +31,39 @@ qa_corpus:  # questions across the five companies' latest reports (eval/qa_corpu
   paraphrase:
     correctness: {min: 0.93}
     false_abstention: {max: 0.07}
+# The checks added after the review (T171, T172). Each limit sits about one item below the value
+# measured on 23.12, or below the spread of earlier runs where the model's answers vary.
+kpi:  # llm_mapper on every gold file (dev + held-out test): measured P 0.977 · R 1.000 · F1 0.988;
+  # Micron's four "reuse/recycle/recovery rate" values (E24: the jury split on its footnote) are extra
+  all:
+    precision: {min: 0.95}
+    recall: {min: 0.97}
+    f1: {min: 0.96}
+    ungrounded: {max: 0}  # every value read from its cell
+search:  # the app's search on reports25 (E28): Voyage rerank-3; measured R@budget 1.000, MRR 0.923
+  reports25_own:
+    recall_at_budget: {min: 0.97}
+    mrr_at_10: {min: 0.88}
+  reports25_across:  # among all 25 reports: measured 0.956, MRR 0.879
+    recall_at_budget: {min: 0.92}
+    mrr_at_10: {min: 0.83}
+summary:  # the pilot, map_reduce, E31 settings, no jury: numbers 1.000; targets F1 0.71-0.93 over four
+  # runs, one target of the silver set's eight moving it by about 0.1, so two targets of room
+  nvidia_fy2025_sr:
+    numbers_found: {min: 0.98}
+    targets_f1: {min: 0.60}
+ner:  # the LLM extractor on the pilot's gold pages: exact F1 0.825-0.881, overlap 0.900-0.955; runs vary (E27)
+  llm:
+    exact_f1: {min: 0.75}
+    overlap_f1: {min: 0.85}
+understand:  # eval/qa_understand.yaml (E23, qa_understand_v4)
+  code:  # the cases code checks: measured 9/9 and 4/4
+    standalone_right: {min: 0.88}
+    off_topic_right: {min: 0.75}
+  all:  # with the jury (make eval-full): E23 measured 10/11, 9/9, 3/3, 4/5, 2/2, 4/4
+    follow_up_right: {min: 0.81}
+    standalone_right: {min: 0.88}
+    vague_right: {min: 0.66}
+    everyday_right: {min: 0.6}
+    long_right: {min: 0.5}
+    off_topic_right: {min: 0.75}
