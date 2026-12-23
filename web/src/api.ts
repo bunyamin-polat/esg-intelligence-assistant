@@ -140,7 +140,14 @@ export interface Answer {
   off_topic?: boolean // not about the reports: answered without looking anything up
 }
 
-/** An earlier question of the conversation and its answer, so a follow-up can be understood. */
+/** What building a report takes, measured on the reports built: a page's 10th to 90th
+ * percentile, and the median page count for a report not on disk yet. */
+export interface Rates {
+  seconds_per_page: [number, number]
+  usd_per_page: [number, number]
+  typical_pages: number
+}
+
 /** A reader's mark on an answer, kept with the answer and its sources (T175). */
 export interface Mark {
   verdict: 'right' | 'wrong'
@@ -154,6 +161,7 @@ export interface Mark {
   note: string
 }
 
+/** An earlier question of the conversation and its answer, so a follow-up can be understood. */
 export interface Turn {
   question: string
   answer: string
@@ -335,6 +343,8 @@ export const api = {
   cancel: (docId: string) => send<Job>(`/api/jobs/${docId}`, { method: 'DELETE' }),
   /** Whether the OpenRouter key is set; building a report needs it. */
   status: () => get<{ key: boolean }>('/api/status'),
+  /** Measured on the reports built; null while too few are. */
+  estimates: () => get<Rates | null>('/api/estimates'),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))

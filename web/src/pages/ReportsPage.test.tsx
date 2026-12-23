@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, ReportListItem } from '../api'
 import { Layout } from '../components/Layout'
+import { forgetRates } from '../lib/rates'
 import { AskPage } from './AskPage'
 import { ReportsPage } from './ReportsPage'
 
@@ -27,11 +28,12 @@ function job(docId: string, state: Job['state'], running = 'parse', error = ''):
 }
 
 /** A server: the catalogue, the key, and the jobs; `process` and cancel change the jobs. */
-function stubApi(reports: ReportListItem[], key = true, jobs: Job[] = []) {
+function stubApi(reports: ReportListItem[], key = true, jobs: Job[] = [], rates: unknown = null) {
   const server = { reports, jobs }
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     let body: unknown = server.reports
     if (url === '/api/status') body = { key }
+    else if (url === '/api/estimates') body = rates
     else if (url === '/api/jobs') body = server.jobs
     else if (url.endsWith('/process')) {
       const queued = job(url.split('/')[3], 'queued')
@@ -64,7 +66,10 @@ const table = () => within(screen.getByRole('table'))
 const row = (title: string) => table().getByText(title).closest('tr') as HTMLElement
 
 describe('ReportsPage', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    forgetRates()
+  })
 
   it('lists the catalogue by company and puts a report or a company’s reports in line', async () => {
     const note = 'No KPIs read: 40 table cells write decimals with a comma ("0,8")'
@@ -122,6 +127,15 @@ describe('ReportsPage', () => {
     await userEvent.click(within(row('Acme 2024')).getByRole('button', { name: 'Cancel' }))
     expect(fetch).toHaveBeenCalledWith('/api/jobs/acme_fy2024_sr', expect.objectContaining({ method: 'DELETE' }))
     expect(await within(row('Acme 2024')).findByRole('button', { name: 'Add' })).toBeInTheDocument()
+  })
+
+  it('estimates from the rates measured on the reports built', async () => {
+    const rates = { seconds_per_page: [1.5, 3], usd_per_page: [0.001, 0.002], typical_pages: 50 }
+    stubApi([report('acme_fy2024_sr', 'Acme', 'Acme 2024'), report('beta_fy2024_sr', 'Beta', 'Beta 2024', false,
+      { pages: null })], true, [], rates)
+    renderAt('/reports')
+    expect(await within(await screen.findByRole('table')).findAllByText('about 2–4 min · $0.08–0.16')).toHaveLength(2)
+    expect(table().getAllByText('about 1–3 min · $0.05–0.10')).toHaveLength(2) // not on disk: 50 pages
   })
 
   it('opens on the Reports page while no report is ready', async () => {

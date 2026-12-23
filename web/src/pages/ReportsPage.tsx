@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { api, type Job, type ReportListItem } from '../api'
+import { api, type Job, type Rates, type ReportListItem } from '../api'
 import { day, estimate, yearLabel } from '../lib/format'
+import { forgetRates, useRates } from '../lib/rates'
 import { useScope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
@@ -13,6 +14,7 @@ const WAITING: Job['state'][] = ['queued', 'running']
 export function ReportsPage({ pollMs = 3000 }: { pollMs?: number }) {
   const scope = useScope()
   const status = useApi(api.status, 'status')
+  const rates = useRates()
   const { jobs, refresh } = useJobs(pollMs, scope.reload)
   const [error, setError] = useState('')
   if (scope.state === 'loading') return <p className="loading">Loading the catalogue…</p>
@@ -82,7 +84,7 @@ export function ReportsPage({ pollMs = 3000 }: { pollMs?: number }) {
                         <button className="btn small" disabled={!canAdd} onClick={() => add(toAdd.map((r) => r.doc_id))}>
                           Add all ({toAdd.length})
                         </button>
-                        <span className="muted">{estimate(toAdd.map((r) => r.pages))}</span>
+                        <span className="muted">{estimate(toAdd.map((r) => r.pages), rates)}</span>
                       </span>
                     )}
                   </td>
@@ -107,6 +109,7 @@ export function ReportsPage({ pollMs = 3000 }: { pollMs?: number }) {
                         report={r}
                         job={jobOf.get(r.doc_id)}
                         canAdd={canAdd}
+                        rates={rates}
                         add={() => add([r.doc_id])}
                         cancel={() => cancel(r.doc_id)}
                       />
@@ -123,7 +126,14 @@ export function ReportsPage({ pollMs = 3000 }: { pollMs?: number }) {
 }
 
 /** A report's state: ready with what was built, being built, waiting in line, or to add. */
-function ReportStatus(props: { report: ReportListItem; job?: Job; canAdd: boolean; add: () => void; cancel: () => void }) {
+function ReportStatus(props: {
+  report: ReportListItem
+  job?: Job
+  canAdd: boolean
+  rates: Rates
+  add: () => void
+  cancel: () => void
+}) {
   const { report: r, job, canAdd } = props
   if (job?.state === 'running') {
     const running = job.stages.filter((s) => s.state === 'running').map((s) => s.name)
@@ -152,7 +162,7 @@ function ReportStatus(props: { report: ReportListItem; job?: Job; canAdd: boolea
       <button className="btn small" disabled={!canAdd} onClick={props.add}>
         Add
       </button>
-      <span className="muted">{estimate([r.pages])}</span>
+      <span className="muted">{estimate([r.pages], props.rates)}</span>
     </span>
   )
 }
@@ -170,7 +180,10 @@ function useJobs(pollMs: number, reload: () => void) {
       .then((next) => {
         if (!live) return
         const count = next.filter((j) => !WAITING.includes(j.state)).length
-        if (ended.current !== null && count > ended.current) reload()
+        if (ended.current !== null && count > ended.current) {
+          forgetRates() // a build ended: the next estimate counts it
+          reload()
+        }
         ended.current = count
         setJobs(next)
       })
