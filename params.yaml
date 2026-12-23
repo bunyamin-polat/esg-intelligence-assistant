@@ -31,9 +31,10 @@ active_docs:
 # tried again. Speed only: changing these rebuilds no report. E20: 4 at once keeps the entity
 # results and runs them 2-5x faster (pilot); the KPI stage, measured again once its calls really
 # ran at once (NVIDIA FY25, Amazon FY24), keeps its results and runs 3-5x faster; the summary missed
-# the agreement rule by 0.009, so it stays 1 at once. Timeouts: well above the slowest call seen (KPI 6 s, entities 44 s,
+# E20's agreement rule by 0.009 while its calls went to any provider, and runs 4 at once since its
+# provider is pinned (E31). Timeouts: well above the slowest call seen (KPI 6 s, entities 44 s,
 # summary 20 s) and below the 300 s a stuck call used to wait (T105).
 llm_calls:
   kpi: {parallel: 4, timeout_s: 120}
   entities: {parallel: 4, timeout_s: 180}
-  summarize: {parallel: 1, timeout_s: 180}
+  summarize: {parallel: 4, timeout_s: 180}

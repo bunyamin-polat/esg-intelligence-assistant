@@ -183,12 +183,14 @@ def test_batches_and_topics_written_in_parallel_give_the_same_summary(monkeypatc
 
 
 def test_the_call_pins_providers_and_thinking_only_when_the_config_names_them() -> None:
-    plain = stage.run_config(settings("map_reduce"))
+    pins = ("providers", "reasoning_effort")
+    model = {k: v for k, v in stage.config()["model"].items() if k not in pins}
+    plain = stage.run_config(settings("map_reduce") | {"model": model})
     assert "providers" not in plain and "reasoning_effort" not in plain  # the API default
 
-    model = stage.config()["model"] | {"providers": ["deepinfra/fp8"], "reasoning_effort": "none"}
-    pinned = stage.run_config(settings("map_reduce") | {"model": model})
-    assert pinned["providers"] == ["deepinfra/fp8"] and pinned["reasoning_effort"] == "none"
+    pinned = stage.run_config(settings("map_reduce"))  # configs/summary.yaml names them (E31)
+    assert pinned["providers"] == ["deepinfra/fp8", "wafer/fp8"]
+    assert pinned["reasoning_effort"] == "none"
 
 
 def test_a_source_that_groups_thousands_with_spaces_writes_the_number() -> None:

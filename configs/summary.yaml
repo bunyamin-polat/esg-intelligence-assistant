@@ -39,6 +39,9 @@ max_targets: 3  # bullets on the targets per topic
 
 # name: `openrouter:<id>` runs through the API (E12); a local model reads map_reduce batches only,
 # since a whole report (17k-65k words) does not fit its context
+# providers, reasoning_effort: E31 (as the KPI mapper, E21): one provider and no thinking keep
+# the scores and write the summary 2.2x faster on a 122-page report
 model: {name: "openrouter:qwen/qwen3.8-27b", quantizations: [fp8], num_ctx: 16384,
-        whole_num_ctx: 131072, num_predict: 8192}
+        whole_num_ctx: 131072, num_predict: 8192,
+        providers: [deepinfra/fp8, wafer/fp8], reasoning_effort: none}
 prompts: {map: summary_map_v1.md, reduce: summary_reduce_v1.md, whole: summary_whole_v1.md}
