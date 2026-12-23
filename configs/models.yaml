@@ -77,3 +77,6 @@ qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL fa
   budget_words: 1500  # the passages, as for the chain
   retries: 1  # answers again once when the check by code finds a problem
   use_for: several_reports  # E17b: one report -> the chain (as accurate, 2-3x faster) · every_question
+answer_cache:  # an answer kept for the same question asked again (esg.qa.cache, T176); its key
+  # follows these models, the prompts, the code, the index and the database, so none is stale
+  use: true

@@ -287,6 +287,14 @@ On one report the chain is as accurate and two to three times faster, so it keep
 
 Both ways are one LangGraph graph (`esg.qa.flow`, [diagram](docs/langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered over one report by searching and answering, or over several by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, searching, writing the answer, checking every number.
 
+**Answers asked again come from a cache** (`esg.qa.cache`, `data/app/answers.sqlite`). The key is the question as the question step wrote it, so a follow-up keys as the question it stands for, plus the reports in scope and a fingerprint of everything else an answer depends on:
+- the models and the search settings (`configs/models.yaml`);
+- the answering prompts and code;
+- each report's index;
+- the database.
+
+A report built again, a changed setting, prompt or code makes a new key, so no answer from before a change is served. A question over two reports took 10.3 s the first time and 0.9 s the second time, most of it the question step; the answer was the same. `answer_cache.use: false` in `configs/models.yaml` switches the cache off; deleting the file empties it.
+
 A conversation is kept by the server: LangGraph's checkpointer stores the graph's state under the conversation's id (SQLite, `data/app/conversations.sqlite`), and the last step adds the turn to it, so a follow-up such as "and its target for that share?" is understood from the turns the server holds (`GET /api/conversations/{id}` lists them). The browser still sends its own turns with each question; they stand in when the server holds none, after a restart or on another instance of the app.
 
 ```bash
