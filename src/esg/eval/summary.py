@@ -312,6 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--runs", type=int, default=1, help="repeats per method (API runs vary)")
     run.add_argument("--no-judge", action="store_true", help="score numbers and targets only")
     run.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    # E31: the summarizer's call settings, overriding configs/summary.yaml and params.yaml
+    run.add_argument("--providers", nargs="+", help="pin OpenRouter providers, e.g. deepinfra/fp8")
+    run.add_argument("--reasoning-effort", choices=("none", "low", "medium", "high"))
+    run.add_argument("--parallel", type=int, help="model calls at once")
     for p in (silver, run):
         p.add_argument("--jury", nargs="+", default=list(JURY))
     args = parser.parse_args(argv)
@@ -328,11 +332,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"-> {path}; {llm.usage_metrics()}")
         return 0
 
+    if args.parallel:
+        os.environ["ESG_LLM_PARALLEL_CALLS"] = str(args.parallel)
+    pinned = {"providers": args.providers, "reasoning_effort": args.reasoning_effort}
+    pinned = {key: value for key, value in pinned.items() if value}
     for doc_id in args.docs:
         pages = stage.page_texts(read_elements(doc_id))
         reference = load_silver(doc_id)
         for method in args.method:
             settings = stage.config() | {"method": method}
+            settings["model"] = settings["model"] | pinned
             for i in range(args.runs):
                 summary, meta = stage.summarize_report(doc_id, settings=settings)
                 llm.USAGE.clear()
@@ -354,6 +363,10 @@ def main(argv: list[str] | None = None) -> int:
                         "run": i + 1,
                         "jury": ",".join(short(m) for m in args.jury),
                         "silver": reference is not None,
+                        "providers": ",".join(pinned.get("providers", [])) or "any",
+                        "reasoning_effort": pinned.get("reasoning_effort", "low"),
+                        "parallel": llm.parallel_calls("summarize"),
+                        "judged": judged is not None,
                     }
                     log_to_mlflow(params, metrics, summary, judged)
     return 0

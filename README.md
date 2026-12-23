@@ -316,6 +316,7 @@ Scored on the pilot report, three runs (E11, [`docs/evaluation.md`](docs/evaluat
 
 - **Support** is judged by three models from other families (GPT, Gemini, Claude); a bullet counts when two of the three say its pages support it.
 - **Targets** are scored against the targets two of the three models list when each reads the whole report.
+- **Calls:** one provider with thinking off, four calls at once (E31). This keeps the scores and summarizes a 122-page report 2.2× faster than any provider at effort low, one call at a time.
 - **The jury catches what the number check cannot.** One bullet gave FY24's water consumption as its withdrawal: both numbers were on the page, so only the jury caught it.
 
 ```bash

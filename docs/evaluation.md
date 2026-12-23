@@ -1046,3 +1046,39 @@ Milliseconds vary between runs by a few (the IVF-PQ index answered in 1.6 ms in 
 ```bash
 uv run --group vectordb python -m esg.eval.vectordb   # the stores need the `vectordb` group
 ```
+
+## Summary call settings (E31)
+
+**Question.** Over the 28 built reports, the summary takes about half of a report's build time, and entities about a third (Docling, which parses the PDF, takes a tenth). The summary's calls went to any provider at effort `low`, so the model thinks before it answers: three quarters of the tokens the summary and entity stages write are its thinking. They also ran one at a time, because with calls going to different providers, running them at once missed E20's agreement rule. The KPI mapper had already been pinned to one provider with thinking off, and its results became steadier and faster (E21). Does the same keep the summary's quality?
+
+**Method.** `esg.eval.summary score` (E11's scoring) with call settings that override `configs/summary.yaml` and `params.yaml`:
+
+- **A** is today's setting: any 8-bit provider, effort `low`, one call at a time.
+- **B** is the candidate: DeepInfra (Wafer when it is down), effort `none`, four calls at once.
+
+The pilot report was summarized twice per setting. The jury judged the first run of each, and the targets were scored against the pilot's silver set in both runs. AMD FY2025 (122 pages) was summarized once per setting for the time.
+
+Rule, fixed before the runs: B is chosen when its support is at most 0.05 below A's, its targets F1 at most 0.05 below, its share of numbers found on the cited pages at most 0.01 below, and it summarizes AMD FY2025 at least twice as fast.
+
+| Setting | Support (jury) | Targets P / R / F1 (two runs) | Numbers found, as run → with the fixed check | Pilot: seconds · cost | AMD FY2025: seconds · cost · targets |
+| --- | --- | --- | --- | --- | --- |
+| A: any provider, `low`, 1 at once | 0.868 | 0.80 / 1.00 / 0.89 · 0.78 / 0.88 / 0.82 | 1.000 · 0.993 → 1.000 · 1.000 | 78 · 86 s, $0.06 · $0.06 | 226 s · $0.14 · 23 |
+| **B: DeepInfra, `none`, 4 at once** | **0.919** | **1.00 / 0.88 / 0.93 · 0.88 / 0.88 / 0.88** | 0.985 · 0.985 → **1.000 · 1.000** | **62 · 47 s, $0.06 · $0.02** | **102 s · $0.11 · 14** |
+
+**Findings.**
+
+1. **As run, B missed one condition by 0.0015.** Its numbers found were 0.985 against A's mean of 0.9965, and the rule allowed 0.01. None of B's unverified numbers was wrong. Each was a flaw of the number check:
+   - "25" came from "FY25", where the cited page writes "fiscal year 2025"; A's second run had the same false alarm.
+   - On AMD, "99" is written on page 67, but it came from a wording of a target that merging did not keep.
+2. **With the check fixed, B meets every condition.** The check now reads fiscal-year labels as years and checks a merged target against all its pages. Both settings' six summaries were scored again without the model: every one finds 1.000 of its numbers. The rule stays as it was fixed.
+3. **B lists fewer targets on the long report, and they are cleaner.** A's 23 targets on AMD FY2025 include about five repeats of the same goal (the 50 % Scope 1 and 2 cut three times) and four of TSMC's own targets. B's 14 have none of these. It may miss one goal A lists (100 % RMAP conformance, p. 73) and writes one target's progress (88 %) as its level (80 %). AMD has no silver set, so these are read by hand, not scored.
+4. **B is 2.2× faster on the long report**, and cheaper: on the pilot, $0.02 in one run and $0.06 in the other, against $0.06 for both of A's.
+
+**Decision.** B becomes the summary's setting: `configs/summary.yaml` pins the providers with thinking off, and `params.yaml` runs the summary's calls four at once. The change of settings writes every summary again on the next `make pipeline`, estimated at $1.5–1.8 for the 28 reports, against $2.31 they cost with A.
+
+**Limitations.** One report has a silver set of targets, each setting ran twice on it, and the jury judged one run of each. A difference of 0.05 in support is within what A's runs vary in E11 (0.87–1.00).
+
+```bash
+uv run python -m esg.eval.summary score --method map_reduce --parallel 1    # A
+uv run python -m esg.eval.summary score --method map_reduce --providers deepinfra/fp8 wafer/fp8 --reasoning-effort none --parallel 4    # B
+```
