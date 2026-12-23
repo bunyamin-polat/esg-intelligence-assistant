@@ -492,3 +492,17 @@ def test_several_answers_to_one_table_keep_the_rows_most_give() -> None:
     assert llm.majority([one, None, None], ROWS).rows == []  # one answer of three is no majority
     assert llm.majority([None, None, None], ROWS) is None
     assert llm.majority([two], ROWS) is two
+
+
+def test_a_catalogued_report_without_its_pdf_fails_rather_than_losing_rebuilt_tables(
+    tmp_path, monkeypatch
+) -> None:
+    from esg import paths
+
+    monkeypatch.setattr(paths, "RAW", tmp_path)  # no PDF on disk
+    with pytest.raises(FileNotFoundError, match="nvidia_fy2025_sr: its PDF is not on disk"):
+        llm.pdf_of("nvidia_fy2025_sr")
+    assert llm.pdf_of("acme_fy2024_x") is None  # not in the catalogue: nothing to rebuild from
+    (tmp_path / "official").mkdir()
+    (tmp_path / "official" / "nvidia_fy2025_sr.pdf").write_bytes(b"%PDF-")
+    assert llm.pdf_of("nvidia_fy2025_sr") == tmp_path / "official" / "nvidia_fy2025_sr.pdf"

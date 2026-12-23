@@ -33,6 +33,7 @@ from typing import Any
 
 from esg import paths
 from esg.eval import corpus_retrieval as cr
+from esg.eval import gate
 from esg.eval.corpus import Place
 from esg.eval.qa import load_gold
 from esg.extraction import llm
@@ -137,6 +138,25 @@ def run(
     return out, costs
 
 
+def app_reranker() -> str:
+    """The reranker the app uses (configs/models.yaml `retrieval_rerank`)."""
+    from esg.indexing.rerank import SETTINGS
+
+    return str(SETTINGS.get("model") or "none")
+
+
+def slices(rows: Sequence[dict[str, Any]], key: str = "type") -> dict[str, str]:
+    """The search by question type: "n 12 · R@budget 1.000 · MRR@10 0.917"."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        groups.setdefault(str(row.get(key, "?")), []).append(row)
+    return {
+        kind: f"n {len(g)} · R@budget {mean(g, 'recall_at_budget'):.3f}"
+        f" · MRR@10 {mean(g, 'mrr_at_10'):.3f}"
+        for kind, g in sorted(groups.items())
+    }
+
+
 def mean(rows: Sequence[dict[str, Any]], key: str) -> float:
     values = [float(r[key]) for r in rows if key in r]
     return sum(values) / len(values) if values else 0.0
@@ -182,7 +202,8 @@ def report(
     args: argparse.Namespace,
     experiment: str = EXPERIMENT,
 ) -> None:
-    """One line per reranker, each logged to MLflow unless `--no-mlflow`."""
+    """One line per reranker, each logged to MLflow unless `--no-mlflow`; their metrics."""
+    out: dict[str, dict[str, float]] = {}
     for reranker, rows in results.items():
         metrics = {key: mean(rows, key) for key, _ in SHOWN} | {
             "first_seconds": mean(rows, "first_seconds"),
@@ -210,23 +231,40 @@ def report(
                 "n_questions": len(rows),
             }
             log_to_mlflow(params, metrics, rows, experiment)
+        out[reranker] = metrics
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score the app's search, with rerankers (E28).")
     parser.add_argument("--set", nargs="+", default=list(SETS), dest="sets")
-    parser.add_argument("--rerank", nargs="+", default=["none"], help="none, openrouter:<id>, ...")
+    parser.add_argument(
+        "--rerank", nargs="+", default=["none"],
+        help="none, app (the one configs/models.yaml names), openrouter:<id>, ...",
+    )  # fmt: skip
     parser.add_argument("--wording", choices=["question", "paraphrase"], default="question")
     parser.add_argument("--across", action="store_true", help="search every report of the set")
     parser.add_argument("--no-mlflow", action="store_true")
+    parser.add_argument(
+        "--check", action="store_true",
+        help="fail below configs/eval_thresholds.yaml (search) for the last reranker",
+    )  # fmt: skip
     args = parser.parse_args(argv)
-    rerankers = list(dict.fromkeys(["none", *args.rerank]))
+    named = [app_reranker() if r == "app" else r for r in args.rerank]
+    rerankers = list(dict.fromkeys(["none", *named]))
     print(HEADER)
+    code = 0
     for name in args.sets:
         bench = load_set(name)
         results, costs = run(bench, rerankers, args.wording, args.across)
-        report(bench, results, costs, "app", args)
-    return 0
+        metrics = report(bench, results, costs, "app", args)
+        if args.check:
+            checked = rerankers[-1]
+            for kind, shown in slices(results[checked]).items():
+                print(f"  {kind:24} {shown}")
+            key = f"{bench.name}_{'across' if args.across else 'own'}"
+            code |= gate.verdict("search", key, metrics[checked])
+    return code
 
 
 if __name__ == "__main__":

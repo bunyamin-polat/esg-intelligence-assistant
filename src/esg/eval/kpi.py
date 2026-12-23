@@ -41,6 +41,7 @@ from typing import Any
 import yaml
 
 from esg import paths, viewer
+from esg.eval import gate
 from esg.extraction import checks, llm, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
@@ -300,6 +301,14 @@ def pooled(results: list[Score]) -> tuple[float, float, float]:
     return total.precision, total.recall, total.f1
 
 
+def gate_metrics(results: list[Score]) -> dict[str, float]:
+    """What the gate checks over several gold files: pooled precision, recall and F1, and the
+    values the cited cells do not hold (none may be)."""
+    precision, recall, f1 = pooled(results)
+    ungrounded = float(sum(r.ungrounded for r in results))
+    return {"precision": precision, "recall": recall, "f1": f1, "ungrounded": ungrounded}
+
+
 def report(result: Score, gold: Gold, method: str, seconds: float) -> str:
     lines = [
         f"{gold.doc_id} · {method} · gold {gold.status} · {seconds:.2f} s",
@@ -348,6 +357,9 @@ def main(argv: list[str] | None = None) -> int:
         "--reasoning-effort", help="API: the reasoning effort, `none` to switch it off (E21)"
     )
     parser.add_argument("--votes", type=int, help="LLM mapper: ask each table N times (E21)")
+    parser.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (kpi)"
+    )
     args = parser.parse_args(argv)
     overrides = {
         k: v
@@ -402,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
             f"run {repeat + 1}/{args.repeats} · all gold files:"
             f" P {precision:.3f} · R {recall:.3f} · F1 {f1:.3f}"
         )
+    if args.check:  # the last run, each gold file above as its slice
+        return gate.verdict("kpi", args.split, gate_metrics(results))
     if args.repeats > 1:
         mean = sum(f1s) / len(f1s)
         print(

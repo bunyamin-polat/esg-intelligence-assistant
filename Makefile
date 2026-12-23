@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-airflow lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval app api web docker-build docker-run airflow airflow-stop mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full app api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -8,6 +8,7 @@ help:  ## List available targets
 setup:  ## Create the project's Python 3.12 environment (Airflow's comes with `make airflow`)
 	uv sync
 
+.PHONY: setup-airflow
 setup-airflow:  ## Create the isolated Airflow environment (make airflow does it the first time)
 	uv venv --python 3.12 --allow-existing $(AIRFLOW_VENV)
 	uv pip install --python $(AIRFLOW_VENV) "apache-airflow==$(AIRFLOW_VERSION)" \
@@ -45,11 +46,21 @@ eval-retrieval:  ## Score every chunking and retriever on the QA gold sets, logg
 eval-qa:  ## Answer the QA gold questions and score the answers (needs the index), logged to MLflow
 	uv run python -m esg.eval.answers
 
-eval:  ## Quality gate: retrieval and answers on the pilot, the graph across the five companies; fails below configs/eval_thresholds.yaml (~4 min)
+eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and questions; fails below configs/eval_thresholds.yaml (~10 min, ~$0.2)
+	uv run python -m esg.eval.kpi --method llm_mapper --split all --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording question --origin hand --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --origin hand --check
+	uv run python -m esg.eval.search --set reports25 --rerank app --check
+	uv run python -m esg.eval.search --set reports25 --rerank app --across --check
 	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --origin hand --check
 	uv run python -m esg.eval.corpus --set esg5 --system graph --wording question --check
+	uv run python -m esg.eval.summary score --docs nvidia_fy2025_sr --method map_reduce --no-judge --check
+	uv run python -m esg.eval.ner --extractor llm --docs nvidia_fy2025_sr --check
+	uv run python -m esg.eval.understand --code-only --check
+	uv run python -m esg.eval.injection --check
+
+eval-full: eval  ## The gate, then the cases a jury judges: questions as they are understood (E23, ~$0.15 more)
+	uv run python -m esg.eval.understand --check
 
 # --- App --------------------------------------------------------------------
 app:  ## Start the app on http://localhost:8000: builds the web app, then the API serves it

@@ -60,6 +60,24 @@ describe('AskBox', () => {
       'src', '/api/reports/amazon_fy2025_sr/pages/46?box=391.3%2C191.8%2C409.5%2C196.9&scale=2')
   })
 
+  it('keeps a reader’s mark on an answer, with a note when it is wrong', async () => {
+    const fetch = vi.fn().mockImplementation(async (url: string) =>
+      url === '/api/feedback' ? new Response(JSON.stringify({ id: 1 }), { status: 201 }) : streamed(ANSWER))
+    vi.stubGlobal('fetch', fetch)
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Wrong' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'What is wrong (optional)' }), 'Amazon is 2024{Enter}')
+    expect(await screen.findByText('Thanks: kept to check the answers.')).toBeInTheDocument()
+    const call = fetch.mock.calls.find(([url]) => url === '/api/feedback')!
+    const mark = JSON.parse(call[1].body)
+    expect(mark).toMatchObject({
+      verdict: 'wrong', question: 'Who emits most?', answer: ANSWER.answer, found: true,
+      doc_ids: ['amazon_fy2025_sr'], sources: [{ doc_id: 'amazon_fy2025_sr', page: 46 }], note: 'Amazon is 2024',
+    })
+    expect(mark.conversation_id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
   it('asks an example question and shows an error from the API', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false, status: 409, statusText: 'Conflict', json: async () => ({ detail: 'x is not indexed yet' }) }))
@@ -159,6 +177,7 @@ describe('AskBox progress', () => {
     const written = ['understand', 'route', 'retrieve', 'facts', 'answer']
     expect(doing(written, true)).toBe('Checking every number against its source…')
     expect(doing([...written, 'verify'], true)).toBe('Writing the answer again…')
+    expect(doing(['understand', 'cached'], true)).toBe('Asked before: the answer is ready…')
   })
 
   it('shows an error the stream sends instead of an answer', async () => {

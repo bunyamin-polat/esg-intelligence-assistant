@@ -103,6 +103,15 @@ def test_pooled_scores_add_the_counts_of_every_gold_file() -> None:
     assert f1 == pytest.approx(2 * precision * recall / (precision + recall))
 
 
+def test_the_gate_checks_pooled_scores_and_counts_values_no_cell_holds() -> None:
+    from esg.eval.kpi import Score, gate_metrics
+
+    whole, half = Score(n_gold=4, correct=4), Score(n_gold=2, correct=1, missing=1, ungrounded=1)
+    metrics = gate_metrics([whole, half])
+    assert metrics["recall"] == pytest.approx(5 / 6) and metrics["ungrounded"] == 1.0
+    assert set(metrics) == {"precision", "recall", "f1", "ungrounded"}
+
+
 def test_gold_files_are_split_into_dev_and_held_out_test(tmp_path) -> None:
     (tmp_path / "a.yaml").write_text("doc_id: a\n", encoding="utf-8")  # no split: dev
     (tmp_path / "b.yaml").write_text("doc_id: b\nsplit: test\n", encoding="utf-8")
