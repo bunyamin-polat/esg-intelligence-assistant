@@ -72,7 +72,14 @@ The app opens on the Reports page. Pick the companies or the single reports to b
 
 To build the whole catalogue at once instead, run `make pipeline` (all 25 reports, about 2.5 hours and $7; see below). `make help` lists every command.
 
-To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
+**Other models.** Every LLM role uses one model, the `llm` line of [`configs/models.yaml`](configs/models.yaml), by default `openrouter:qwen/qwen3.8-27b`. That line can name:
+- **another OpenRouter model**, such as `openrouter:<id>`;
+- **a model [Ollama](https://ollama.com) serves on your computer**, offline, such as `ollama:qwen3.8:27b` (about 18 GB);
+- **a model on an OpenAI-compatible server of your own** (vLLM, LM Studio, llama.cpp, OpenAI), named `<server>:<model id>`. Add the server under `servers`: its address, and the variable in `.env` that holds its key.
+
+The embedding model is set apart under `retrieval`; offline that is `ollama:embeddinggemma-2:740m`, and a new one builds the index again. The reranker is set under `retrieval_rerank`; offline that is `none` or `local:<Hugging Face id>`.
+
+A model the project has not measured needs measuring: `make pipeline` builds the reports with it, and `make eval` scores it against the same limits. The offline models were last run end to end in E12 and E13.
 
 `make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml), each in its own process. A stage starts once the stages it needs are done, so KPI, index, entities and the summary, which all read only the clean report, run at the same time, and the database waits for all four; an upload runs its report the same way. A report that fails at a stage (a broken or scanned PDF, an answer the model never gives) is reported and skipped; the others go on, the database is built from those that succeeded, and the run ends with an error naming the stages that failed. Two runs of the same stage cannot write its files at once. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
 
