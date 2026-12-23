@@ -295,6 +295,9 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 700px) { .highlights li { grid-template-columns: 1fr; gap: 2px; } }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 13px; }
 .linkbtn:hover { text-decoration: underline; }
+.mark { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; margin-top: 8px; }
+.mark .select { flex: 1 1 240px; max-width: 420px; height: 30px; }
+.mark .error { padding: 0; }
 
 /* Ask as a conversation: the thread grows down, the question box stays at the bottom */
 .askpage { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; }
