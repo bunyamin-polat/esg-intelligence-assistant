@@ -56,6 +56,12 @@ def document_stages(path: Path = paths.PIPELINE) -> list[Stage]:
     return [stage for stage in load_stages(path) if not stage.gate]
 
 
+def stage_names(gates: bool = False, path: Path = paths.PIPELINE) -> list[str]:
+    """The stages a report's build runs: an upload's (it was added and checked), or with
+    `gates` a catalogue report's, which is downloaded, registered and checked first."""
+    return [stage.name for stage in (load_stages(path) if gates else document_stages(path))]
+
+
 def waves(stages: list[Stage]) -> list[list[Stage]]:
     """The stages in groups that run one after another. A group's stages need only stages of
     earlier groups, so they run at the same time. A need that is not among `stages` (a gate,
@@ -122,14 +128,18 @@ def run_document(
     doc_id: str,
     on_stage: OnStage = lambda name, state: None,
     path: Path = paths.PIPELINE,
+    gates: bool = False,
 ) -> None:
     """Build one report's artifacts, then the database: each stage in its own process for this
     report (`python -m <module> --docs <doc_id>`), at once where they need only finished stages.
+    With `gates`, the report is downloaded, registered and checked first (a catalogue report
+    added from the app); without, it starts at parsing (an upload, added and checked already).
 
     `on_stage(name, state)` hears "running", then "done" or "failed", for each stage. A stage
     that fails raises RuntimeError naming it once the stages running beside it are done; the
     stages after them do not run."""
-    for wave in waves(document_stages(path)):
+    stages = load_stages(path) if gates else document_stages(path)
+    for wave in waves(stages):
         failed = [(stage.name, code) for stage, code in run_wave(wave, doc_id, on_stage) if code]
         if len(failed) == 1:
             raise RuntimeError(f"stage {failed[0][0]} failed (exit {failed[0][1]})")

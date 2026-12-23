@@ -62,7 +62,7 @@ def test_main_writes_a_sorted_registry(make_pdf, tmp_path: Path) -> None:
     out = tmp_path / "interim" / "registry.csv"
     make_pdf("raw/upload/c_fy2024_upload.pdf", ["C report"])
     raw = tmp_path / "raw"
-    assert main(raw_dirs=(raw / "official", raw / "upload"), out=out) == 0
+    assert main([], raw_dirs=(raw / "official", raw / "upload"), out=out) == 0
     with out.open() as f:
         rows = list(csv.DictReader(f))
     assert tuple(rows[0]) == FIELDS
@@ -106,3 +106,16 @@ def test_a_file_that_is_no_pdf_is_named(tmp_path: Path) -> None:
     path.write_text("not a pdf", encoding="utf-8")
     with pytest.raises(ValueError, match="notes.pdf is not a readable PDF"):
         register_pdf(path, "upload")
+
+
+def test_a_named_report_is_added_to_the_registry(make_pdf, tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    out = tmp_path / "registry.csv"
+    make_pdf("raw/official/a_fy2025_x.pdf", ["A report"])
+    assert main([], raw_dirs=(raw / "official",), out=out) == 0
+    make_pdf("raw/official/b_fy2025_x.pdf", ["B report"])
+    make_pdf("raw/official/c_fy2025_x.pdf", ["C report"])
+    assert main(["--docs", "b_fy2025_x"], raw_dirs=(raw / "official",), out=out) == 0
+    with out.open() as f:
+        assert [r["doc_id"] for r in csv.DictReader(f)] == ["a_fy2025_x", "b_fy2025_x"]
+    assert main(["--docs", "z_fy2025_x"], raw_dirs=(raw / "official",), out=out) == 1

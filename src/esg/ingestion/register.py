@@ -6,6 +6,7 @@ holds the human-curated ones. validate.py cross-checks the two.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import hashlib
 import logging
@@ -119,7 +120,24 @@ def add_to_registry(row: dict[str, str | int], out: Path = paths.REGISTRY) -> No
 RAW_DIRS = (paths.RAW / "official", paths.RAW / "upload")
 
 
-def main(raw_dirs: tuple[Path, ...] = RAW_DIRS, out: Path = paths.REGISTRY) -> int:
+def main(
+    argv: list[str] | None = None, raw_dirs: tuple[Path, ...] = RAW_DIRS, out: Path = paths.REGISTRY
+) -> int:
+    """Register every PDF on disk, or with `--docs` add those reports' rows to the registry."""
+    parser = argparse.ArgumentParser(description="Facts about the PDFs -> the registry.")
+    parser.add_argument("--docs", nargs="+", help="add these reports' PDFs only")
+    args = parser.parse_args(argv)
+    if args.docs:
+        for doc_id in args.docs:
+            pdf = next(
+                (d / f"{doc_id}.pdf" for d in raw_dirs if (d / f"{doc_id}.pdf").is_file()), None
+            )
+            if pdf is None:
+                print(f"{doc_id}: no PDF in {', '.join(map(str, raw_dirs))}", file=sys.stderr)
+                return 1
+            add_to_registry(register_pdf(pdf, source=pdf.parent.name), out)
+            print(f"registered {doc_id} -> {out}")
+        return 0
     rows = [
         register_pdf(pdf, source=raw_dir.name)
         for raw_dir in raw_dirs

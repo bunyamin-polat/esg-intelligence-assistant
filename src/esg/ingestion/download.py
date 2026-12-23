@@ -5,6 +5,7 @@ PDFs already on disk are skipped, so adding a manifest row downloads only the ne
 
 from __future__ import annotations
 
+import argparse
 import sys
 import time
 from collections.abc import Callable
@@ -77,8 +78,17 @@ def download_pdf(
     raise DownloadError(f"{url} failed after {retries} attempts ({last_error})")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """Download every official report not on disk yet, or with `--docs` those reports."""
+    parser = argparse.ArgumentParser(description="Fetch the official reports in the manifest.")
+    parser.add_argument("--docs", nargs="+", help="these reports only")
+    args = parser.parse_args(argv)
     reports = [r for r in load_manifest() if r.source == "official"]
+    if args.docs:
+        if unknown := sorted(set(args.docs) - {r.doc_id for r in reports}):
+            print(f"not official reports of the manifest: {', '.join(unknown)}", file=sys.stderr)
+            return 1
+        reports = [r for r in reports if r.doc_id in args.docs]
     downloaded = skipped = failed = 0
     with httpx.Client(
         headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120

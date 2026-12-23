@@ -25,13 +25,21 @@ class Settings(api.Settings):
         self.built: list[str] = []
         self.release = threading.Event()
         self.release.set()
+        self.key = True
 
-    def stage_names(self) -> list[str]:
-        return ["parse", "build_db"]
+    def has_key(self) -> bool:
+        return self.key
 
-    def run_document(self, doc_id: str, on_stage) -> None:
+    def stage_names(self, gates: bool = False) -> list[str]:
+        return (
+            ["download", "register", "validate", "parse", "build_db"]
+            if gates
+            else ["parse", "build_db"]
+        )
+
+    def run_document(self, doc_id: str, gates: bool, on_stage) -> None:
         self.release.wait(5)
-        for name in self.stage_names():
+        for name in self.stage_names(gates):
             on_stage(name, "running")
             on_stage(name, "done")
         self.built.append(doc_id)
@@ -50,7 +58,7 @@ def client(settings: Settings) -> TestClient:
 def finished(client: TestClient, doc_id: str) -> dict:
     for _ in range(200):
         job = client.get(f"/api/jobs/{doc_id}").json()
-        if job["state"] != "running":
+        if job["state"] not in ("queued", "running"):
             return job
         time.sleep(0.01)
     raise AssertionError("the job did not finish")
@@ -103,13 +111,13 @@ def test_rejects_files_and_details_it_cannot_use(client, make_pdf) -> None:
     )
 
 
-def test_builds_one_report_at_a_time(client, settings, make_pdf) -> None:
+def test_a_report_added_again_while_it_is_built_is_one_job(client, settings, make_pdf) -> None:
     pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
     upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
     settings.release.clear()
     assert client.post(f"/api/uploads/{upload_id}", json=DETAILS).status_code == 202
     again = client.post("/api/reports/acme_fy2024_upload/process")
-    assert again.status_code == 409 and "being processed" in again.json()["detail"]
+    assert again.status_code == 202 and again.json()["state"] in ("queued", "running")
     settings.release.set()
     assert finished(client, "acme_fy2024_upload")["state"] == "done"
     assert client.post("/api/reports/acme_fy2024_upload/process").status_code == 202
@@ -120,9 +128,9 @@ def test_building_a_report_empties_the_cached_indexes(monkeypatch) -> None:
     import esg.pipeline
 
     cleared = []
-    monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage: None)
+    monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage, gates: None)
     monkeypatch.setattr(api.index_of, "cache_clear", lambda: cleared.append(True))
-    api.Settings().run_document("nvidia_fy2022_upload", lambda name, state: None)
+    api.Settings().run_document("nvidia_fy2022_upload", False, lambda name, state: None)
     assert cleared == [True]  # the next question builds the index again, with the new report
 
 
@@ -168,3 +176,47 @@ def test_nothing_is_taken_out_while_a_report_is_being_built(client, settings, ma
     assert refused.status_code == 409 and "acme_fy2024_upload" in refused.json()["detail"]
     settings.release.set()
     finished(client, "acme_fy2024_upload")
+
+
+def test_a_catalogue_report_not_downloaded_yet_is_downloaded_first(client, settings) -> None:
+    settings.release.clear()
+    first = client.post("/api/reports/nvidia_fy2025_sr/process")
+    assert first.status_code == 202
+    assert [s["name"] for s in first.json()["stages"]][:3] == ["download", "register", "validate"]
+    second = client.post("/api/reports/nvidia_fy2024_sr/process").json()
+    jobs = client.get("/api/jobs").json()
+    assert [j["doc_id"] for j in jobs] == ["nvidia_fy2025_sr", "nvidia_fy2024_sr"]
+    assert second["state"] == "queued"
+
+    refused = client.delete("/api/reports/nvidia_fy2023_crr")
+    assert refused.status_code == 409  # nothing is taken out while builds wait
+
+    assert client.delete("/api/jobs/nvidia_fy2024_sr").json()["state"] == "cancelled"
+    assert client.delete("/api/jobs/nvidia_fy2025_sr").status_code == 409  # being built
+    assert client.delete("/api/jobs/nvidia_fy2023_crr").status_code == 404
+    settings.release.set()
+    assert finished(client, "nvidia_fy2025_sr")["state"] == "done"
+    assert settings.built == ["nvidia_fy2025_sr"]
+
+
+def test_nothing_is_built_without_a_key(client, settings, make_pdf) -> None:
+    settings.key = False
+    assert client.get("/api/status").json() == {"key": False}
+    refused = client.post("/api/reports/nvidia_fy2025_sr/process")
+    assert refused.status_code == 409 and "OPENROUTER_API_KEY" in refused.json()["detail"]
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    assert client.post(f"/api/uploads/{upload_id}", json=DETAILS).status_code == 409
+    assert client.get("/api/jobs").json() == []
+    settings.key = True
+    assert client.get("/api/status").json() == {"key": True}
+
+
+def test_an_upload_without_its_pdf_cannot_be_built(client, settings, make_pdf) -> None:
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    client.post(f"/api/uploads/{upload_id}", json=DETAILS)
+    finished(client, "acme_fy2024_upload")
+    next(settings.raw_root.rglob("acme_fy2024_upload.pdf")).unlink()
+    refused = client.post("/api/reports/acme_fy2024_upload/process")
+    assert refused.status_code == 409 and "upload it again" in refused.json()["detail"]

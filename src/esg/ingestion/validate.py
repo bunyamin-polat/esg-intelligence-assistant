@@ -6,6 +6,7 @@ disk and the configs. Errors fail the pipeline; warnings are listed for a human 
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from collections import defaultdict
@@ -34,8 +35,17 @@ def validate(
     companies: set[str],
     active_docs: list[str],
     raw_root: Path,
+    docs: set[str] | None = None,
 ) -> list[Issue]:
+    """Every issue of the catalogue; with `docs`, of those reports alone (one report added from
+    the app, while others are not downloaded yet), without the `active_docs` check."""
     issues: list[Issue] = []
+    if docs is not None:
+        listed = {row.get("doc_id", "").strip() for row in rows}
+        issues += [Issue("error", d, "not in the manifest") for d in sorted(docs - listed)]
+        rows = [row for row in rows if row.get("doc_id", "").strip() in docs]
+        registry = [row for row in registry if row["doc_id"] in docs]
+        active_docs = []
     reports = _check_rows(rows, companies, issues)
     known = {r.doc_id for r in reports}
     _check_files(reports, registry, raw_root, issues)
@@ -131,17 +141,23 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Cross-check the manifest, PDFs and registry.")
+    parser.add_argument("--docs", nargs="+", help="check these reports only")
+    args = parser.parse_args(argv)
     rows = read_rows(paths.MANIFEST)
     registry = read_csv(paths.REGISTRY) if paths.REGISTRY.is_file() else []
     companies = set(yaml.safe_load(paths.COMPANIES.read_text())["companies"])
     active_docs = yaml.safe_load(paths.PARAMS.read_text()).get("active_docs", [])
 
-    issues = validate(rows, registry, companies, active_docs, paths.RAW)
+    docs = set(args.docs) if args.docs else None
+    issues = validate(rows, registry, companies, active_docs, paths.RAW, docs)
     for issue in sorted(issues, key=lambda i: (i.level != "error", i.doc_id)):
         print(f"{issue.level.upper():8s} {issue.doc_id}: {issue.message}")
     errors = sum(issue.level == "error" for issue in issues)
-    print(f"validated {len(rows)} reports: {errors} errors, {len(issues) - errors} warnings")
+    checked = len(docs) if docs else len(rows)
+    reports = f"{checked} report{'s' * (checked != 1)}"
+    print(f"validated {reports}: {errors} errors, {len(issues) - errors} warnings")
     return 1 if errors else 0
 
 

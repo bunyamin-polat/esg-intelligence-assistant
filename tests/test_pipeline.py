@@ -145,3 +145,20 @@ def test_stages_running_at_once_print_with_their_name(capsys) -> None:
 
 def test_the_catalogue_checks_are_the_gates() -> None:
     assert [s.name for s in pipeline.load_stages() if s.gate] == list(GATES)
+
+
+def test_a_catalogue_report_runs_the_gates_for_itself(tmp_path: Path, monkeypatch) -> None:
+    config = write_config(tmp_path)
+    calls = fake_processes(monkeypatch, together=("kpi", "index"))
+    pipeline.run_document("x_fy2024_sr", path=config, gates=True)
+    doc = ("--docs", "x_fy2024_sr")
+    assert calls[:4] == [("m.download", *doc), ("m.register", *doc), ("m.validate", *doc),
+                         ("m.parse", *doc)]  # fmt: skip
+    assert calls[-1] == ("m.build_db",)
+    assert pipeline.stage_names(gates=True, path=config)[:3] == list(GATES)
+    assert pipeline.stage_names(path=config)[0] == "parse"
+
+    calls = fake_processes(monkeypatch, failing="download")
+    with pytest.raises(RuntimeError, match="stage download failed"):
+        pipeline.run_document("x_fy2024_sr", path=config, gates=True)
+    assert calls == [("m.download", *doc)]
