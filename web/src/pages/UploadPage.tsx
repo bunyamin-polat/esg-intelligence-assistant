@@ -350,11 +350,12 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
   )
 }
 
-// Measured on the first three reports: 12–22 s a page (NVIDIA 40 pages ~8 min, Amazon 51 ~19 min,
-// Alphabet 117 ~40 min), most of it finding entities and summarizing.
-const SECONDS_PER_PAGE = [10, 25]
+// With KPI, index, entities and the summary running at once, a build takes parsing plus the
+// slowest of them: 2.3–8.5 s a page over the 28 built reports (median 3.8), and 383 s for the
+// 102-page Intel report uploaded again; most of it finding entities and summarizing.
+const SECONDS_PER_PAGE = [3, 8]
 
-/** "about 7–17 minutes" for 40 pages. */
+/** "about 2–5 minutes" for 40 pages. */
 function duration(pages: number): string {
   const [lo, hi] = SECONDS_PER_PAGE.map((s) => Math.max(1, Math.round((pages * s) / 60)))
   return `about ${lo}–${hi} minutes`
