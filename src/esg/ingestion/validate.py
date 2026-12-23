@@ -155,7 +155,9 @@ def main(argv: list[str] | None = None) -> int:
     for issue in sorted(issues, key=lambda i: (i.level != "error", i.doc_id)):
         print(f"{issue.level.upper():8s} {issue.doc_id}: {issue.message}")
     errors = sum(issue.level == "error" for issue in issues)
-    print(f"validated {len(rows)} reports: {errors} errors, {len(issues) - errors} warnings")
+    checked = len(docs) if docs else len(rows)
+    reports = f"{checked} report{'s' * (checked != 1)}"
+    print(f"validated {reports}: {errors} errors, {len(issues) - errors} warnings")
     return 1 if errors else 0
 
 
