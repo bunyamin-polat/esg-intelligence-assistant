@@ -19,12 +19,21 @@ from esg.stages import code_fingerprint
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 THOUSANDS = re.compile(r",(?=\d{3}\b)")
+# A fiscal-year label is a year: "FY25", "FY 25" and "FY2025" are 2025, so "FY25" in a summary is
+# found on a page that writes "fiscal year 2025", and the other way round (E31).
+FISCAL_YEAR = re.compile(r"\bFY\s?(\d{4}|\d{2})\b", re.IGNORECASE)
 TARGET_TEXT = ("goal", "target_value", "base_year", "target_year", "progress")
 
 
+def years(text: str) -> str:
+    """The text with each fiscal-year label written as its year: "FY25" -> "2025"."""
+    return FISCAL_YEAR.sub(lambda m: m[1] if len(m[1]) == 4 else f"20{m[1]}", text)
+
+
 def numbers(text: str) -> list[str]:
-    """The numbers a text writes, without thousands separators: "36,000 (FY25)" -> 36000, 25."""
-    return [THOUSANDS.sub("", n) for n in NUMBER.findall(text)]
+    """The numbers a text writes, without thousands separators and with fiscal-year labels as
+    years: "36,000 (FY25)" -> 36000, 2025."""
+    return [THOUSANDS.sub("", n) for n in NUMBER.findall(years(text))]
 
 
 def unverified(text: str, source: str) -> list[str]:
