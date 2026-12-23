@@ -25,7 +25,7 @@ test:  ## Run unit tests
 check: lint test  ## Everything CI runs
 
 # --- Pipeline ---------------------------------------------------------------
-pipeline:  ## Run the stages in configs/pipeline.yaml in order, without Airflow
+pipeline:  ## Run the stages in configs/pipeline.yaml (at once where they can), without Airflow
 	uv run python -m esg.pipeline
 
 restamp:  ## Accept a code change that leaves a stage's outputs as they are: make restamp STAGE=entities

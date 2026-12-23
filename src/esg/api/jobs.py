@@ -1,8 +1,9 @@
 """Reports being built in the background of the app, one at a time.
 
 An upload (or a catalogued report not processed yet) runs the build stages for its one report
-in a thread of the app's process (`esg.pipeline.run_document`). The screen asks for the job's
-state every few seconds: each stage pending, running, done or failed, with its seconds.
+from a thread of the app (`esg.pipeline.run_document`), each stage in its own process and those
+that need only finished stages at the same time. The screen asks for the job's state every few
+seconds: each stage pending, running, done or failed, with its seconds.
 """
 
 from __future__ import annotations
