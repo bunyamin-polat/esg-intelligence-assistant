@@ -255,8 +255,10 @@ def merge_targets(targets: Sequence[dict]) -> list[dict]:
 
 
 def run_config(settings: dict[str, Any], whole: bool = False) -> dict[str, Any]:
+    """The model call's settings. `providers` and `reasoning_effort` pass through only when the
+    model names them (E21): without them the API's default thinking (`low`) and routing apply."""
     model = settings["model"]
-    return {
+    config = {
         "model": model["name"],
         "quantizations": model.get("quantizations"),
         "temperature": 0,
@@ -264,7 +266,9 @@ def run_config(settings: dict[str, Any], whole: bool = False) -> dict[str, Any]:
         "reasoning": False,
         "num_ctx": model["whole_num_ctx"] if whole else model["num_ctx"],
         "num_predict": model["num_predict"],
-    } | llm.with_call_settings({}, "summarize")
+    }
+    config |= {key: model[key] for key in ("providers", "reasoning_effort") if key in model}
+    return llm.with_call_settings(config, "summarize")
 
 
 def summarize(

@@ -182,6 +182,15 @@ def test_batches_and_topics_written_in_parallel_give_the_same_summary(monkeypatc
     assert parallel[0]["topics"] and parallel[1]["calls"] == sequential[1]["calls"] > 1
 
 
+def test_the_call_pins_providers_and_thinking_only_when_the_config_names_them() -> None:
+    plain = stage.run_config(settings("map_reduce"))
+    assert "providers" not in plain and "reasoning_effort" not in plain  # the API default
+
+    model = stage.config()["model"] | {"providers": ["deepinfra/fp8"], "reasoning_effort": "none"}
+    pinned = stage.run_config(settings("map_reduce") | {"model": model})
+    assert pinned["providers"] == ["deepinfra/fp8"] and pinned["reasoning_effort"] == "none"
+
+
 def test_a_source_that_groups_thousands_with_spaces_writes_the_number() -> None:
     source = "Energy consumption (gigajoules) 82 779 476 80 131 120 76 824 313"
     assert stage.unverified("Energy use was 76,824,313 GJ in 2023.", source) == ["2023"]
