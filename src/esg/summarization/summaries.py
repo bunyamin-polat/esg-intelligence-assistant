@@ -231,9 +231,10 @@ def target_key(target: dict) -> tuple:
     return key if key[1] or key[2] else (*key, norm(target["goal"]))
 
 
-def merge_targets(targets: Sequence[dict]) -> list[dict]:
+def merge_targets(targets: Sequence[dict], pages: dict[int, str]) -> list[dict]:
     """One target per key, in order of first page: the longest goal and progress, the most
-    definite status, every page."""
+    definite status, every page. A merged target's numbers are checked again, its text against
+    all its pages: the numbers of a wording it did not keep are not its own (E31)."""
     merged: dict[tuple, dict] = {}
     for t in targets:
         key = target_key(t)
@@ -247,7 +248,8 @@ def merge_targets(targets: Sequence[dict]) -> list[dict]:
         if STATUS_ORDER[t["status"]] < STATUS_ORDER[m["status"]]:
             m["status"] = t["status"]
         m["pages"] = sorted(set(m["pages"]) | set(t["pages"]))
-        m["unverified"] = list(dict.fromkeys(m["unverified"] + t["unverified"]))
+        source = "\n".join(pages.get(p, "") for p in m["pages"])
+        m["unverified"] = unverified(check.target_text(m), source)
     return sorted(merged.values(), key=lambda t: t["pages"][0])
 
 
@@ -335,7 +337,7 @@ def summarize_whole(
         )
     topics = [by_topic[k] for k in keys if k in by_topic and has_bullets(by_topic[k])]
     targets = [check_target(t.model_dump(), pages, allowed, stats) for t in answer.targets]
-    return topics, merge_targets([t for t in targets if t])
+    return topics, merge_targets([t for t in targets if t], pages)
 
 
 def has_bullets(section: dict) -> bool:
@@ -372,7 +374,7 @@ def summarize_map_reduce(
             if checked:
                 targets.append(checked)
     stats["notes"] = len(notes)
-    targets = merge_targets(targets)
+    targets = merge_targets(targets, pages)
     chosen = []
     for key in keys:
         on_topic = [n for n in notes if n["topic"] == key]

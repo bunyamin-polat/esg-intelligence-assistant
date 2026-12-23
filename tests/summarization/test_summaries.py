@@ -39,11 +39,19 @@ def test_pages_are_read_in_batches_of_consecutive_pages() -> None:
 
 
 def test_numbers_are_compared_without_thousands_separators_or_page_references() -> None:
-    assert stage.numbers("36,000 employees in FY25, 2.5% turnover") == ["36000", "25", "2.5"]
+    assert stage.numbers("36,000 employees in FY25, 2.5% turnover") == ["36000", "2025", "2.5"]
     assert stage.plain("Scope 1 was 12,952 MT (p. 29)") == "Scope 1 was 12,952 MT"
     assert stage.plain("Turnover was 2.5% [p. 5, 6, 16].") == "Turnover was 2.5%."
     assert stage.plain("Stays (FY25) and (Scope 3)") == "Stays (FY25) and (Scope 3)"
     assert stage.unverified("12952 MT in FY25, up 9%", PAGES[11]) == ["9"]
+
+
+def test_a_fiscal_year_label_is_checked_as_its_year() -> None:
+    assert stage.unverified("78,000 volunteer hours in FY25", "In fiscal year 2025, 78,000") == []
+    assert stage.unverified("In fiscal year 2025", "FY 25 highlights") == []
+    assert stage.unverified("Down 9% in FY2024", "FY24: down 9%") == []
+    assert stage.unverified("Down 9% in FY24", "In fiscal year 2025, down 9%") == ["2024"]
+    assert stage.numbers("FY25-26 and SFY25") == ["2025", "26", "25"]  # a label, not a word
 
 
 def test_a_bullet_keeps_only_pages_it_may_cite_and_lists_numbers_not_on_them() -> None:
@@ -54,7 +62,7 @@ def test_a_bullet_keeps_only_pages_it_may_cite_and_lists_numbers_not_on_them() -
     assert checked == {
         "text": "Scope 1 was 12,952 MT CO2e in FY25, 50% below FY23.",
         "pages": [11],
-        "unverified": ["50", "23"],
+        "unverified": ["50", "2023"],
     }
     assert stats["bullet_page_not_read"] == 1
     assert stage.check_bullet({"text": "x", "pages": [40]}, PAGES, {11}, stats) is None
@@ -67,12 +75,13 @@ def test_a_target_stated_on_two_pages_is_one_target() -> None:
     again = TARGET | {"goal": "Halve scope 1 and 2", "status": "new", "pages": [11]}
     second = stage.check_target(again, PAGES, {11}, stats)
     other = stage.check_target(TARGET | {"target_year": "FY40", "pages": [11]}, PAGES, {11}, stats)
-    merged = stage.merge_targets([second, first, other])
+    merged = stage.merge_targets([second, first, other], PAGES)
     assert len(merged) == 2
     assert merged[0]["pages"] == [11, 12] and merged[0]["status"] == "new"
     assert merged[0]["goal"] == TARGET["goal"]  # the longer wording
-    assert merged[0]["unverified"] == ["50", "30"]  # page 11 states neither
-    assert merged[1]["unverified"] == ["50", "40"]  # "scope 1 and 2" is on page 11
+    assert second["unverified"] == ["50", "2030"]  # page 11 states neither ...
+    assert merged[0]["unverified"] == []  # ... page 12, which the merged target cites, does
+    assert merged[1]["unverified"] == ["50", "2040"]  # "scope 1 and 2" is on page 11
 
 
 class FakeModel:
