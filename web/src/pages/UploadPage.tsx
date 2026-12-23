@@ -2,6 +2,7 @@ import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Coverage, type Inspection, type Job, type ReportListItem, type UploadDetails } from '../api'
 import { duration, shortName, yearLabel } from '../lib/format'
+import { useRates } from '../lib/rates'
 import { useScope } from '../lib/scope'
 
 // What each build stage does, in the reader's words.
@@ -77,6 +78,7 @@ export function UploadPage({ pollMs = 2000 }: { pollMs?: number }) {
 }
 
 function Drop({ read, busy }: { read: (file: File) => void; busy: string }) {
+  const rates = useRates()
   const [over, setOver] = useState(false)
   const drop = (e: DragEvent) => {
     e.preventDefault()
@@ -107,7 +109,7 @@ function Drop({ read, busy }: { read: (file: File) => void; busy: string }) {
       </label>
       <p className="muted" style={{ fontSize: 13 }}>
         The app first checks whether the report is already in the library, then reads its cover to suggest what it
-        is. Building it takes {duration(40)} for a 40-page report and sends its text to the language and embedding
+        is. Building it takes {duration(40, rates)} for a 40-page report and sends its text to the language and embedding
         models the app uses.
       </p>
     </>
@@ -115,6 +117,7 @@ function Drop({ read, busy }: { read: (file: File) => void; busy: string }) {
 }
 
 function Duplicate({ report: r, build }: { report: ReportListItem; build: () => void }) {
+  const rates = useRates()
   const processed = r.indexed || r.kpis > 0
   return (
     <section className="notice" aria-label="Already in the library">
@@ -129,7 +132,7 @@ function Duplicate({ report: r, build }: { report: ReportListItem; build: () => 
       ) : (
         <>
           <p className="muted">
-            It is in the catalogue but not processed yet. Building it takes {r.pages ? duration(r.pages) : 'a few minutes'}.
+            It is in the catalogue but not processed yet. Building it takes {r.pages ? duration(r.pages, rates) : 'a few minutes'}.
           </p>
           <div>
             <button type="button" className="btn primary" onClick={build}>
@@ -255,6 +258,7 @@ function Confirm({ seen, cancel, add }: { seen: Inspection; cancel: () => void; 
 }
 
 function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
+  const rates = useRates()
   const scope = useScope()
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState('')
@@ -305,7 +309,7 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
       </ol>
       {job.state === 'running' && (
         <p className="muted" style={{ fontSize: 13 }}>
-          {report?.pages ? `Its ${report.pages} pages take ${duration(report.pages)}. ` : ''}You can leave this page:
+          {report?.pages ? `Its ${report.pages} pages take ${duration(report.pages, rates)}. ` : ''}You can leave this page:
           the report appears in the library when it is built.
         </p>
       )}

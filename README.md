@@ -121,7 +121,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
 
   Selecting a point or a value opens its cell on the page.
 - **Reports:** the catalogue by company. Each report is ready, being built, waiting in line or still to add.
-  - **Add and Add all:** "Add" puts one report in line, "Add all" a company's reports. Each shows its time and cost: about 3–8 seconds and $0.002–0.006 a page on your OpenRouter key, measured on the 28 built reports.
+  - **Add and Add all:** "Add" puts one report in line, "Add all" a company's reports. Each shows its time and cost, measured on the reports already built (`esg.estimates`, `GET /api/estimates`), so the estimate follows every build. On the 28 built reports this is about 3–7 seconds and $0.002–0.006 a page on your OpenRouter key; with fewer than five built, the app's own figures stand in.
   - **Building:** a report not on this computer yet is first downloaded from its company's site, registered and checked. Reports are built one at a time, and a report waiting in line can be cancelled.
   - **First run:** with no report ready, the app opens here. Without `OPENROUTER_API_KEY` in `.env`, adding is off and the page says why.
 - **Add a report:** upload a PDF.
