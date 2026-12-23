@@ -75,11 +75,12 @@ def test_a_target_stated_on_two_pages_is_one_target() -> None:
     again = TARGET | {"goal": "Halve scope 1 and 2", "status": "new", "pages": [11]}
     second = stage.check_target(again, PAGES, {11}, stats)
     other = stage.check_target(TARGET | {"target_year": "FY40", "pages": [11]}, PAGES, {11}, stats)
-    merged = stage.merge_targets([second, first, other])
+    merged = stage.merge_targets([second, first, other], PAGES)
     assert len(merged) == 2
     assert merged[0]["pages"] == [11, 12] and merged[0]["status"] == "new"
     assert merged[0]["goal"] == TARGET["goal"]  # the longer wording
-    assert merged[0]["unverified"] == ["50", "2030"]  # page 11 states neither
+    assert second["unverified"] == ["50", "2030"]  # page 11 states neither ...
+    assert merged[0]["unverified"] == []  # ... page 12, which the merged target cites, does
     assert merged[1]["unverified"] == ["50", "2040"]  # "scope 1 and 2" is on page 11
 
 
