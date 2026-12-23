@@ -36,6 +36,12 @@ export function Layout() {
                 </svg>
                 Compare
               </NavLink>
+              <NavLink to="/reports" end>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M4 6h16M4 12h16M4 18h10" />
+                </svg>
+                Reports
+              </NavLink>
             </nav>
             <span className="muted" style={{ fontSize: 12 }}>
               Values as reported by the companies, each with its page
@@ -51,7 +57,6 @@ export function Layout() {
 function Library() {
   const scope = useScope()
   const [filter, setFilter] = useState('')
-  const [more, setMore] = useState(false)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
   const { pathname } = useLocation()
   const all = scope.reports
@@ -164,27 +169,9 @@ function Library() {
         })}
       </ul>
       {waiting.length > 0 && (
-        <button type="button" className="morebtn" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-          {more ? 'Hide' : `${waiting.length} more, not processed yet`}
-        </button>
-      )}
-      {more && (
-        <ul className="cards waiting">
-          {waiting.map((r) => (
-            <li key={r.doc_id} className="card off">
-              <span className="cardtitle">
-                {shortName(r)} <span className="num">{yearLabel(r.fiscal_year)}</span>
-              </span>
-              <Link
-                to={`/upload?process=${r.doc_id}`}
-                className="process"
-                aria-label={`Process ${shortName(r)} ${yearLabel(r.fiscal_year)}`}
-              >
-                Process
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Link to="/reports" className="morebtn">
+          {waiting.length} more to add
+        </Link>
       )}
       <p className="libnote">Open a company for its years. Tick reports to ask or compare across them; open one for its summary.</p>
     </aside>

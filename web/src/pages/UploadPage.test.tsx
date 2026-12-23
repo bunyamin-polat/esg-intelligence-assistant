@@ -97,14 +97,6 @@ describe('UploadPage', () => {
     expect(await screen.findByRole('link', { name: 'Open the report' })).toHaveAttribute('href', '/reports/apple_fy2025_epr')
   })
 
-  it('offers to process a catalogued report from the library', async () => {
-    stubApi()
-    renderAt('/upload')
-    await userEvent.click(await screen.findByRole('button', { name: '1 more, not processed yet' }))
-    await userEvent.click(screen.getByRole('link', { name: 'Process Apple 2025' }))
-    expect(await screen.findByRole('region', { name: 'Process a report' })).toHaveTextContent('Apple · Apple Report')
-  })
-
   it('says why a file was refused', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
       url === '/api/uploads'

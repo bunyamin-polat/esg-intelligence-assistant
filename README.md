@@ -92,7 +92,7 @@ make airflow-stop  # stop the background Airflow
 
 A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
 
-A report library on the left sets what Ask and Compare work on: each processed report is a card with a checkbox, and a card opens the report. The other reports of the catalogue are listed on request, each with "Process".
+A report library on the left sets what Ask and Compare work on: each processed report is a card with a checkbox, and a card opens the report. Below it, a link leads to the Reports page for the reports still to add.
 
 - **Ask (the start page):** a conversation with the reports in scope.
   - Example questions are worded for the companies in scope.
