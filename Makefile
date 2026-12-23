@@ -1,12 +1,14 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval app api web docker-build docker-run airflow airflow-stop mlflow
+.PHONY: help setup setup-airflow lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval app api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
 # --- Code -------------------------------------------------------------------
-setup:  ## Create the project Python 3.12 env and the isolated Airflow env
+setup:  ## Create the project's Python 3.12 environment (Airflow's comes with `make airflow`)
 	uv sync
+
+setup-airflow:  ## Create the isolated Airflow environment (make airflow does it the first time)
 	uv venv --python 3.12 --allow-existing $(AIRFLOW_VENV)
 	uv pip install --python $(AIRFLOW_VENV) "apache-airflow==$(AIRFLOW_VERSION)" \
 		--constraint $(AIRFLOW_CONSTRAINTS)
@@ -92,7 +94,10 @@ AIRFLOW_ENV := PATH="$(AIRFLOW_VENV)/bin:$$PATH" \
 	AIRFLOW__USAGE_DATA_COLLECTION__ENABLED=False \
 	SCARF_ANALYTICS=false
 
-airflow:  ## Start Airflow in the background (if needed) and trigger esg_pipeline on http://localhost:8080
+$(AIRFLOW_VENV)/bin/airflow:  # the Airflow environment, made once
+	$(MAKE) setup-airflow
+
+airflow: $(AIRFLOW_VENV)/bin/airflow  ## Start Airflow in the background (if needed) and trigger esg_pipeline on http://localhost:8080
 	@export $(AIRFLOW_ENV); \
 	mkdir -p "$(AIRFLOW_HOME)"; \
 	printf '{"admin": "admin"}\n' > "$(AIRFLOW_HOME)/simple_auth_manager_passwords.json.generated"; \
