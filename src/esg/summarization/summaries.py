@@ -60,7 +60,10 @@ Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 
 
 def config() -> dict[str, Any]:
-    return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    """configs/summary.yaml with its model resolved (`llm`: configs/models.yaml's model)."""
+    settings = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    settings["model"] = settings["model"] | {"name": llm.resolve(settings["model"]["name"])}
+    return settings
 
 
 # --- Reading ----------------------------------------------------------------------------------

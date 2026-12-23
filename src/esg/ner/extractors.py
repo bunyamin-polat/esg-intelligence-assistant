@@ -62,7 +62,13 @@ class Result:
 
 @cache
 def config() -> dict[str, Any]:
-    return yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    """configs/ner.yaml with the LLM's model resolved (`llm`: configs/models.yaml's model)."""
+    from esg.extraction.llm import resolve
+
+    settings = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    model = settings["models"]["llm"]
+    settings["models"]["llm"] = model | {"name": resolve(model["name"])}
+    return settings
 
 
 def grounded(

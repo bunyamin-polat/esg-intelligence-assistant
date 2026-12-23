@@ -77,8 +77,33 @@ PROMPTS = paths.ROOT / "prompts"
 Boundary = Literal["ghg_protocol", "company_specific"]
 
 
+def models() -> dict[str, Any]:
+    return yaml.safe_load(MODELS.read_text(encoding="utf-8"))
+
+
+def resolve(model: str) -> str:
+    """A role's model: `llm` stands for the model configs/models.yaml names once for every role."""
+    return str(models()["llm"]) if model == "llm" else model
+
+
 def model_config(role: str = "kpi_mapper") -> dict[str, Any]:
-    return yaml.safe_load(MODELS.read_text(encoding="utf-8"))[role]
+    """A role's settings with its model resolved, so a fingerprint hashes the model itself."""
+    config = models()[role]
+    return config | {"model": resolve(config["model"])} if "model" in config else config
+
+
+def servers() -> dict[str, dict[str, Any]]:
+    """The OpenAI-compatible servers of your own (configs/models.yaml `servers`)."""
+    return models().get("servers") or {}
+
+
+def provider(model: str) -> tuple[str, str]:
+    """Where a model runs and its id there: ("openrouter", id), a server's name and the id, or
+    ("ollama", name) for `ollama:<name>` and for a name with no provider ("qwen3.8:27b")."""
+    name, sep, rest = model.partition(":")
+    if sep and (name in ("openrouter", "ollama") or name in servers()):
+        return name, rest
+    return "ollama", model
 
 
 @cache
@@ -163,7 +188,7 @@ def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Gr
 
 def is_local(model: str) -> bool:
     """Whether a model runs on this machine through Ollama (needs Ollama running)."""
-    return not model.startswith(OPENROUTER)
+    return provider(model)[0] == "ollama"
 
 
 def secret(name: str) -> str | None:
@@ -221,17 +246,32 @@ def next_provider(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def chat_model(config: dict[str, Any]) -> Any:
-    """The LangChain chat model a config names: OpenRouter for `openrouter:<id>`, else Ollama.
-    `num_predict` bounds the answer's tokens: a model caught repeating itself inside a JSON
-    string stops there, and the cut answer fails to parse instead of running for ever."""
-    model = config["model"]
-    if model.startswith(OPENROUTER):
+    """The LangChain chat model a config names: OpenRouter, a server of your own, or Ollama
+    (`provider`). `num_predict` bounds the answer's tokens: a model caught repeating itself inside
+    a JSON string stops there, and the cut answer fails to parse instead of running for ever."""
+    model = resolve(config["model"])
+    where, model_id = provider(model)
+    if where not in ("openrouter", "ollama"):
+        from langchain_openai import ChatOpenAI  # imported here: only API runs need it
+
+        server = servers()[where]
+        key = secret(server["key"]) if server.get("key") else None
+        return ChatOpenAI(
+            model=model_id,
+            base_url=server["base_url"],
+            api_key=key or "none",  # a local server may take no key
+            temperature=config["temperature"],
+            seed=config.get("seed"),
+            max_tokens=config.get("num_predict"),
+            timeout=config.get("timeout", TIMEOUT_S),
+            max_retries=0,  # `ask` retries, so each attempt is seen
+        )
+    if where == "openrouter":
         from langchain_openai import ChatOpenAI  # imported here: only API runs need it
 
         key = secret("OPENROUTER_API_KEY")
         if not key:
             raise RuntimeError("OPENROUTER_API_KEY is not set: add it to .env")
-        model_id = model.removeprefix(OPENROUTER)
         # GPT's and Claude's endpoints take no temperature or seed while they reason, and their
         # reasoning cannot be switched off: asked for either, no provider takes the call
         fixed = not model_id.startswith(NO_SAMPLING)
@@ -258,7 +298,7 @@ def chat_model(config: dict[str, Any]) -> Any:
     from langchain_ollama import ChatOllama  # imported here: only the LLM runs need it
 
     return ChatOllama(
-        model=model,
+        model=model_id,
         temperature=config["temperature"],
         num_ctx=config["num_ctx"],
         reasoning=config.get("reasoning"),

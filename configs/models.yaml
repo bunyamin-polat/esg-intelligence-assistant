@@ -1,10 +1,20 @@
-# Models per role. A model named `openrouter:<id>` runs through OpenRouter's API (key in .env);
-# any other name is a local Ollama model (`ollama list`). Qwen3.8 27B is the same open model in
-# both; OpenRouter serves it at 8-bit precision and about ten times faster (E12), so it is the
-# default and the local model the offline fallback ("qwen3.8:27b").
-# A change here is re-evaluated (`make eval`) and logged to MLflow with the model name.
+# Models per role. A model is named `<provider>:<model id>`:
+#   openrouter:<id>   OpenRouter's API (OPENROUTER_API_KEY in .env), the default; any model it lists
+#   ollama:<name>     a model Ollama serves on this computer (`ollama pull <name>`); a name with no
+#                     provider, such as "qwen3.8:27b", is an Ollama model too
+#   <server>:<id>     a model on an OpenAI-compatible server of your own, named under `servers`
+#                     (vLLM, LM Studio, llama.cpp, OpenAI ...)
+# Every LLM role that names `llm` uses the model below, so one line changes them all: KPI
+# mapping, entities (configs/ner.yaml), summaries (configs/summary.yaml), questions and answers.
+# Qwen3.8 27B is the same open model through OpenRouter and Ollama; OpenRouter serves it at 8-bit
+# precision and about ten times faster (E12). Another model has not been measured: run `make eval`.
+# A changed model is part of each build stage's fingerprint, so the next `make pipeline` builds the
+# reports again with it. The embedding model and the reranker are set under `retrieval` and
+# `retrieval_rerank`; a new embedding model means the index is built again.
+llm: openrouter:qwen/qwen3.8-27b
+servers: {}  # e.g. mine: {base_url: "http://localhost:8000/v1", key: MY_SERVER_KEY} -> mine:<model id>
 kpi_mapper:
-  model: openrouter:qwen/qwen3.8-27b  # E3 (D66) chose Qwen3.8 27B; E12: same F1 local and API
+  model: llm  # E3 (D66) chose Qwen3.8 27B; E12: same F1 local and API
   quantizations: [fp8]  # API: only providers that serve the model at 8-bit precision
   # E21: the same table mapped by whichever of ~15 providers took the call gave different values
   # (T131: about 33 of 475 between two runs). Pinned to one provider with thinking off, 8 tables
@@ -43,7 +53,7 @@ retrieval_rerank:  # reorders a search's first candidates (esg.indexing.rerank, 
   model: openrouter:mongodb/rerank-3  # openrouter:<id>, local:<Hugging Face id> or none
   pool: 30  # candidates the reranker reads
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
-  model: openrouter:qwen/qwen3.8-27b  # the KPI model (E12)
+  model: llm  # the KPI model (E12)
   quantizations: [fp8]
   temperature: 0
   seed: 42
@@ -55,7 +65,7 @@ qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   context: retrieved  # retrieved · expand_tables (a table row brings its whole table) · full
   budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
 qa_understand:  # every question written as the reports can answer it, or found off topic (E22, E23)
-  model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
+  model: llm  # the QA model (E12)
   quantizations: [fp8]
   providers: [deepinfra/fp8, wafer/fp8]  # E21: one provider, the same reading every time
   temperature: 0
@@ -66,7 +76,7 @@ qa_understand:  # every question written as the reports can answer it, or found 
   num_predict: 256  # one question
   prompt: qa_understand_v4.md  # E23: v3 refused report questions as off topic; E22 chose qa_followup_v2.md for follow-ups only
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
-  model: openrouter:qwen/qwen3.8-27b  # the QA model (E12)
+  model: llm  # the QA model (E12)
   quantizations: [fp8]
   temperature: 0
   seed: 42
