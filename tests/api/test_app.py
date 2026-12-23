@@ -36,6 +36,11 @@ class Settings(api.Settings):
 NOTE = "No KPIs read: 3 table cells write decimals with a comma"
 
 
+class Unsearched:
+    """The retriever of a test whose search steps are stubbed: the API hands it on, so the
+    question never loads the machine's own index (T165)."""
+
+
 @pytest.fixture
 def client(tmp_path: Path, make_pdf) -> TestClient:
     kpi_dir = tmp_path / "kpi"
@@ -116,7 +121,7 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     from esg.qa import understand
     from esg.qa.understand import Understood
 
-    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], None))
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], Unsearched()))
     monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
     monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
@@ -148,7 +153,7 @@ def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> Non
         asked["question"] = question
         return GraphAnswer(question, "12,952 MT CO2e.", True, None, None, (), (), "", 1.0)
 
-    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], Unsearched()))
     monkeypatch.setattr(understand, "understand", read)
     monkeypatch.setattr(chain, "build_context", lambda *args: [])
     monkeypatch.setattr(chain, "answer_from_context", answer)
@@ -178,7 +183,7 @@ def test_the_stream_sends_each_step_then_the_answer(client, monkeypatch) -> None
                   ((29, (1.0, 2.0, 3.0, 4.0)),))  # fmt: skip
     answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("c1",), ("c1",), "ctx", 0.5,
                          sources={"c1": chunk})  # fmt: skip
-    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], None))
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([chunk], Unsearched()))
     monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
     monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
@@ -202,7 +207,7 @@ def test_a_failure_in_the_stream_is_sent_as_an_error(client, monkeypatch) -> Non
     def down(*args):
         raise RuntimeError("the model is down")
 
-    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], Unsearched()))
     monkeypatch.setattr(understand, "understand", down)
     body = {"question": "Scope 1?", "doc_ids": [NVIDIA]}
     text = client.post("/api/ask/stream", json=body).text
@@ -221,7 +226,7 @@ def test_the_server_keeps_a_conversation_by_its_id(client, monkeypatch, tmp_path
         heard.append([t.question for t in history])
         return Understood(question)
 
-    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], None))
+    monkeypatch.setattr(api, "index_of", lambda docs, chunk_dir: ([], Unsearched()))
     monkeypatch.setattr(understand, "understand", read)
     monkeypatch.setattr(chain, "build_context", lambda *args: [])
     monkeypatch.setattr(chain, "answer_from_context", lambda question, *args: GraphAnswer(
