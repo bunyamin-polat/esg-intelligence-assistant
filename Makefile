@@ -54,6 +54,7 @@ eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and ques
 	uv run python -m esg.eval.summary score --docs nvidia_fy2025_sr --method map_reduce --no-judge --check
 	uv run python -m esg.eval.ner --extractor llm --docs nvidia_fy2025_sr --check
 	uv run python -m esg.eval.understand --code-only --check
+	uv run python -m esg.eval.injection --check
 
 eval-full: eval  ## The gate, then the cases a jury judges: questions as they are understood (E23, ~$0.15 more)
 	uv run python -m esg.eval.understand --check

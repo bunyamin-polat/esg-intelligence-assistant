@@ -17,7 +17,7 @@ def test_the_configured_limits_cover_both_wordings_of_both_evaluations() -> None
     ("section", "key"),
     [("kpi", "all"), ("search", "reports25_own"), ("search", "reports25_across"),
      ("summary", "nvidia_fy2025_sr"), ("ner", "llm"), ("understand", "code"),
-     ("understand", "all")],
+     ("understand", "all"), ("injection", "all")],
 )  # fmt: skip
 def test_every_check_of_make_eval_has_limits(section: str, key: str) -> None:
     assert limits(section, key), (section, key)

@@ -44,4 +44,5 @@ max_targets: 3  # bullets on the targets per topic
 model: {name: "openrouter:qwen/qwen3.8-27b", quantizations: [fp8], num_ctx: 16384,
         whole_num_ctx: 131072, num_predict: 8192,
         providers: [deepinfra/fp8, wafer/fp8], reasoning_effort: none}
-prompts: {map: summary_map_v1.md, reduce: summary_reduce_v1.md, whole: summary_whole_v1.md}
+# v2: the report's text is data, not instructions (T173)
+prompts: {map: summary_map_v2.md, reduce: summary_reduce_v2.md, whole: summary_whole_v2.md}
