@@ -52,10 +52,6 @@ class Mention:
 class Result:
     mentions: list[Mention] = field(default_factory=list)
     stats: Counter = field(default_factory=Counter)
-    # the profile (esg.ner.profile): the questions that found each (label, name), and the
-    # seconds each question took
-    found_by: dict[tuple[str, str], set[str]] = field(default_factory=dict)
-    seconds: dict[str, float] = field(default_factory=dict)
     # (label, name) -> what the passage says about the entity, in a few words (prompt v5, E15)
     contexts: dict[tuple[str, str], str] = field(default_factory=dict)
 
