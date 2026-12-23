@@ -307,6 +307,7 @@ uv run python -m esg.eval.corpus_draft --verify      # redraft that set from the
 uv run python -m esg.qa.graph "Which of NVIDIA, AMD and Amazon emitted the most Scope 1?"
 make eval     # quality gate: KPIs, search, answers, graph, a summary, entities, questions and prompt injection (~10 min, ~$0.2)
 make eval-full  # the gate, then the questions a jury judges (~$0.15 more)
+make experiments  # docs/experiments.md: every experiment with its decisions and MLflow runs
 ```
 
 ## Named entities
