@@ -69,3 +69,25 @@ export function pages(list: number[]): string {
 export function shortName(r: { company_name: string }): string {
   return r.company_name.split(' (')[0]
 }
+
+// Building a report, measured over the 28 built reports with KPI, index, entities and the summary
+// running at once: 2.3–8.5 s a page (median 3.8), and $0.0024–0.0061 a page through OpenRouter
+// (10th to 90th percentile, median $0.0036). A report not downloaded yet counts as the median 84 pages.
+export const SECONDS_PER_PAGE = [3, 8]
+export const USD_PER_PAGE = [0.002, 0.006]
+export const TYPICAL_PAGES = 84
+
+/** "about 2–5 minutes" for 40 pages. */
+export function duration(pages: number): string {
+  const [lo, hi] = SECONDS_PER_PAGE.map((s) => Math.max(1, Math.round((pages * s) / 60)))
+  return `about ${lo}–${hi} minutes`
+}
+
+/** The time and cost of building some reports one after another: "about 4–11 min · $0.16–0.48"
+ * for one of 80 pages. A report whose page count is not known yet counts as TYPICAL_PAGES. */
+export function estimate(pageCounts: (number | null)[]): string {
+  const total = pageCounts.reduce<number>((sum, n) => sum + (n ?? TYPICAL_PAGES), 0)
+  const [lo, hi] = SECONDS_PER_PAGE.map((s) => Math.max(1, Math.round((total * s) / 60)))
+  const [low, high] = USD_PER_PAGE.map((usd) => (total * usd).toFixed(2))
+  return 'about ' + lo + '–' + hi + ' min · $' + low + '–' + high
+}

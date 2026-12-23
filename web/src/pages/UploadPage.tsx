@@ -1,7 +1,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Coverage, type Inspection, type Job, type ReportListItem, type UploadDetails } from '../api'
-import { shortName, yearLabel } from '../lib/format'
+import { duration, shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
 
 // What each build stage does, in the reader's words.
@@ -348,17 +348,6 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
       )}
     </section>
   )
-}
-
-// With KPI, index, entities and the summary running at once, a build takes parsing plus the
-// slowest of them: 2.3–8.5 s a page over the 28 built reports (median 3.8), and 383 s for the
-// 102-page Intel report uploaded again; most of it finding entities and summarizing.
-const SECONDS_PER_PAGE = [3, 8]
-
-/** "about 2–5 minutes" for 40 pages. */
-function duration(pages: number): string {
-  const [lo, hi] = SECONDS_PER_PAGE.map((s) => Math.max(1, Math.round((pages * s) / 60)))
-  return `about ${lo}–${hi} minutes`
 }
 
 function minutes(seconds: number): string {

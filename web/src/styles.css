@@ -143,6 +143,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .btn:hover { text-decoration: none; border-color: var(--ink); }
 .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 12px;
   border: 1px solid var(--rule-strong); border-radius: 3px; background: var(--paper);
@@ -182,6 +183,10 @@ h1, h2, h3, p { margin: 0; }
   color: var(--muted); border-bottom-color: var(--rule-strong);
 }
 .table .right { text-align: right; }
+.table.catalogue tr.company th, .table.catalogue tr.company td { background: var(--panel); padding-top: 12px; }
+.table.catalogue tr.company th { font-size: 14px; font-weight: 600; }
+.table.catalogue tr.company th .muted { margin-left: 8px; font-weight: 400; font-size: 13px; }
+.adding { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .table tbody tr.clickable { cursor: pointer; }
 .table tbody tr.clickable:hover td, .table tbody tr.clickable:hover th { background: var(--panel); }
 .scroll { overflow-x: auto; }
