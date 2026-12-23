@@ -1,0 +1,160 @@
+# Every experiment of the project, tied to its decisions and its MLflow runs (T178).
+# `python -m esg.eval.registry` writes docs/experiments.md from this file and the MLflow store;
+# a test checks that every experiment section of docs/evaluation.md is listed here.
+#   decisions: the decisions that cite the experiment; mlflow: the experiments its runs went to;
+#   section: the heading of its section in docs/evaluation.md
+experiments:
+  - id: E1–E4
+    area: KPI extraction
+    question: Method, prompt, model and broken-table fallback
+    chosen: LLM row mapper + code cell reader, prompt v1, PDF fallback, Qwen3.8 27B
+    decisions: [D43, D51, D52, D55, D57, D59, D61, D64, D65, D67]
+    mlflow: [kpi-extraction]
+    section: KPI extraction
+  - id: E5–E6b
+    area: Pilot retrieval
+    question: Chunking, table representation, retriever and embeddings
+    chosen: Section chunks + table rows + hybrid BM25/embeddings (RRF)
+    decisions: [D67, D68, D71]
+    mlflow: [retrieval]
+    section: Retrieval
+  - id: E7–E10, E15
+    area: Entity extraction
+    question: Extractor, prompt, reading unit, label merge, entity context
+    chosen: Page-level LLM (ner_llm_v3), eight labels, a second context pass
+    decisions: [D43, D44, D69, D72, D73, D74, D76, D77, D79, D80, D85]
+    mlflow: [ner, definitions]
+    section: Entity extraction
+  - id: E11
+    area: Summaries
+    question: The whole report in one call, or page batches then topics
+    chosen: Page batches then one call per topic (map_reduce) + number check
+    decisions: [D86]
+    mlflow: [summary]
+    section: Summaries
+  - id: Gold review
+    area: Gold sets
+    question: Two model families review every hand-checked item
+    chosen: Points that follow the annotation rules accepted
+    decisions: [D80]
+    mlflow: [gold_review]
+    section: Gold set review
+  - id: E12
+    area: Models and providers
+    question: Local model or an API, and which model family
+    chosen: Qwen3.8 27B through OpenRouter, 8-bit providers
+    decisions: [D80, D82]
+    mlflow: [kpi-extraction, ner, qa]
+    section: Models and providers (E12)
+  - id: E13–E13b
+    area: API embeddings and fusion
+    question: Embedding model and BM25 weight in the fusion
+    chosen: Voyage 4 large, BM25 weight 0.1
+    decisions: [D83, D84]
+    mlflow: [retrieval]
+    section: Retrieval
+  - id: E17–E17b
+    area: Questions across reports
+    question: A retrieval chain or a LangGraph query graph over the KPI store
+    chosen: Query graph for several reports, the chain for one
+    decisions: [D90]
+    mlflow: [qa_corpus]
+    section: Question answering
+  - id: E19
+    area: Answer quality and model tier
+    question: Claim faithfulness and relevancy by a jury; a smaller model tier
+    chosen: Keep the model tier
+    decisions: [D110]
+    mlflow: [qa_quality]
+    section: Semantic QA quality and model tier (E19)
+  - id: E20
+    area: Stage concurrency
+    question: Model calls at once, and per-role timeouts
+    chosen: 4 at once for KPI and entities
+    decisions: [D98]
+    mlflow: [parallel_calls]
+    section: Stable KPI runs (E21)
+  - id: E21
+    area: KPI stability
+    question: Why KPI builds varied between runs
+    chosen: One provider, thinking off
+    decisions: [D106]
+    mlflow: [kpi-stability]
+    section: Stable KPI runs (E21)
+  - id: E22
+    area: Follow-up questions
+    question: Rewrite a follow-up as a standalone question
+    chosen: qa_followup_v2, later folded into E23
+    decisions: [D107]
+    mlflow: [qa-followup]
+    section: Follow-up questions (E22)
+  - id: E23
+    area: Questions understood first
+    question: Every question written as the reports can answer it, or found off topic
+    chosen: qa_understand_v4, one provider, thinking off
+    decisions: [D108]
+    mlflow: [qa-understand]
+    section: Every question understood first (E23)
+  - id: E24
+    area: Held-out KPI test
+    question: Blind test on untouched reports, references by a jury
+    chosen: The mapper generalizes (AMD 28/28, Micron 32/32)
+    decisions: [D109]
+    mlflow: [kpi-extraction]
+    section: Held-out KPI generalization (E24)
+  - id: E25
+    area: Search across 25 reports
+    question: Stratification, chunk headers and a reranker at 25 reports
+    chosen: Company- and year-stratified hybrid search
+    decisions: [D111, D115]
+    mlflow: [retrieval_corpus]
+    section: Multi-report retrieval and reranker ablation (E25)
+  - id: E26
+    area: Workflow or agent
+    question: Fixed query graph, richer workflow or a bounded tool-calling agent
+    chosen: The fixed graph; the agent was removed later
+    decisions: [D112, D116]
+    mlflow: [workflow_vs_agent]
+    section: Workflow vs. bounded tool-calling agent (E26)
+  - id: E27
+    area: Entity stability and jury
+    question: Repeat variance, and frontier models on a jury silver set
+    chosen: Keep Qwen3.8 27B with thinking low
+    decisions: [D113]
+    mlflow: [ner_stability, ner_jury]
+    section: NER stability and independent jury silver set (E27)
+  - id: E28
+    area: Reranking
+    question: A cross-encoder over the first 30 candidates, hosted or local
+    chosen: Voyage rerank-3 through OpenRouter
+    decisions: [D117, D118]
+    mlflow: [search]
+    section: Reranking the search (E28)
+  - id: E29
+    area: Chunking
+    question: Section size and small-to-big retrieval, with the reranker
+    chosen: Keep 380-word sections
+    decisions: [D120]
+    mlflow: [chunking]
+    section: Chunk size and small-to-big retrieval (E29)
+  - id: E30
+    area: Vector store
+    question: ChromaDB, LanceDB or Qdrant on the app's vectors
+    chosen: Keep ChromaDB
+    decisions: [D121]
+    mlflow: []  # measured by esg.eval.vectordb without MLflow runs
+    section: The vector store (E30)
+  - id: E31
+    area: Summary call settings
+    question: One provider with thinking off and calls at once, against any provider at low
+    chosen: DeepInfra/Wafer, thinking none, 4 at once
+    decisions: [D124, D125]
+    mlflow: [summary]
+    section: Summary call settings (E31)
+  - id: E32
+    area: Prompt injection
+    question: Can report text or a question steer the model, with and without a guard
+    chosen: The guarded prompt versions; the summary followed a page without them
+    decisions: [D127]
+    mlflow: []  # scored by esg.eval.injection, part of make eval
+    section: Prompt injection (E32)

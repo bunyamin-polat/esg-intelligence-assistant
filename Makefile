@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full app api web docker-build docker-run airflow airflow-stop mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full experiments app api web docker-build docker-run airflow airflow-stop mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and ques
 	uv run python -m esg.eval.ner --extractor llm --docs nvidia_fy2025_sr --check
 	uv run python -m esg.eval.understand --code-only --check
 	uv run python -m esg.eval.injection --check
+
+experiments:  ## Write docs/experiments.md: every experiment with its decisions and MLflow runs
+	uv run python -m esg.eval.registry
 
 eval-full: eval  ## The gate, then the cases a jury judges: questions as they are understood (E23, ~$0.15 more)
 	uv run python -m esg.eval.understand --check
