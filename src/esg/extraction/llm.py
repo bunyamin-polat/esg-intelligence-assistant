@@ -1,14 +1,13 @@
-"""LLM methods of experiment E1. Prompts are files in prompts/, the model is in
-configs/models.yaml (Ollama, temperature 0, output constrained to a JSON schema).
+"""The LLM method of experiment E1. Prompts are files in prompts/, the model is in
+configs/models.yaml (temperature 0, output constrained to a JSON schema).
 
-- `llm_mapper` (hybrid): the model names the metric each table row reports. Code reads the
-  values from the year columns, finds the unit and checks each mapping: the row exists and the
-  label the model quotes is that row's label. Numbers never come from the model.
-- `llm_writer`: the model writes metric, year and value itself. Code converts the unit and looks
-  for the number in the table to cite its cell; a number the table does not hold is ungrounded.
+`llm_mapper` (hybrid): the model names the metric each table row reports. Code reads the values
+from the year columns, finds the unit and checks each mapping: the row exists and the label the
+model quotes is that row's label. Numbers never come from the model. (E1-E4 also measured a
+writer, where the model wrote the values itself; it lost, and it is in the `v0.10.0` tag.)
 
-Both see the same tables as the rules: those whose header names years (`tables.layout`). The
-model call is the one function `ask`, so tests replace it and run without Ollama.
+It sees the same tables as the rules: those whose header names years (`tables.layout`). The
+model call is the one function `ask`, so tests replace it and run without a model.
 
 `ask` serves every LLM role of the project. A model named `openrouter:<id>`, such as
 `openrouter:google/gemini-4-hydrogen`, runs through OpenRouter's API (key OPENROUTER_API_KEY in
@@ -56,7 +55,7 @@ from esg.extraction.tables import (
 )
 from esg.extraction.values import parse_value
 
-MAPPER, WRITER = "llm_mapper", "llm_writer"
+MAPPER = "llm_mapper"
 OPENROUTER = "openrouter:"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 USAGE: Counter = Counter()  # calls, tokens, cost, seconds and retries of the calls so far
@@ -107,8 +106,8 @@ def provider(model: str) -> tuple[str, str]:
 
 
 @cache
-def output_models(metric_keys: tuple[str, ...]) -> tuple[type[BaseModel], type[BaseModel]]:
-    """Pydantic models of the two answers; `metric` may only be one of the schema's keys."""
+def output_model(metric_keys: tuple[str, ...]) -> type[BaseModel]:
+    """The Pydantic model of the mapper's answer; `metric` may only be one of the schema's keys."""
     Metric = Literal[metric_keys]  # type: ignore[valid-type]
 
     class RowMapping(BaseModel):
@@ -122,18 +121,7 @@ def output_models(metric_keys: tuple[str, ...]) -> tuple[type[BaseModel], type[B
     class TableRows(BaseModel):
         rows: list[RowMapping]
 
-    class WrittenValue(BaseModel):
-        label: str
-        metric: Metric
-        fiscal_year: int
-        value: float
-        unit: str
-        boundary: Boundary
-
-    class TableValues(BaseModel):
-        values: list[WrittenValue]
-
-    return TableRows, TableValues
+    return TableRows
 
 
 def metric_lines(schema: Schema) -> str:
@@ -701,59 +689,6 @@ def scope_total(
     return []
 
 
-def locate(grid: Grid, lay: Layout, label: str, year: int, value: float) -> tuple[int, int] | None:
-    """The cell holding `value`: in the year's column of a row with that label, else anywhere."""
-    year_cols = [col for col, y in lay.years.items() if y == year]
-    rows = [r for r in grid.rows if labels_agree(label, grid.text(r, 0))]
-    candidates = [(r, c) for r in rows for c in year_cols]
-    candidates += [(r, c) for r in grid.rows for c in range(grid.n_cols)]
-    for row, col in candidates:
-        parsed = parse_value(grid.text(row, col))
-        if parsed is not None and parsed.value == value:
-            return row, col
-    return None
-
-
-def apply_values(
-    doc_id: str,
-    table: dict,
-    grid: Grid,
-    lay: Layout,
-    answer: Any,
-    schema: Schema,
-    stats: Counter,
-    one_row: bool = True,  # the mapper's rule; a writer's values are not rows
-    pdf_path: Path | None = None,  # the mapper's; a writer's values are its own
-) -> list[Observation]:
-    """Observations from the values the model wrote; each cited at the cell that holds it."""
-    out = []
-    for written in answer.values:
-        dimension = schema.dimensions[schema.metrics[written.metric].dimension]
-        unit = written.unit if dimension.factor(written.unit) is not None else None
-        where = locate(grid, lay, written.label, written.fiscal_year, written.value)
-        if where is None:
-            stats["value_not_in_table"] += 1
-        row, col = where or (-1, -1)
-        out.append(
-            Observation.at_cell(
-                schema,
-                table,
-                grid.cell(row, col) if where else None,
-                row=row,
-                col=col,
-                doc_id=doc_id,
-                metric=written.metric,
-                fiscal_year=written.fiscal_year,
-                value=written.value,
-                unit=unit,
-                label=written.label,
-                method=WRITER,
-                boundary=written.boundary,
-            )
-        )
-    return out
-
-
 def majority(answers: Sequence[Any], output: type[BaseModel]) -> Any:
     """One answer from several to the same table: the row mappings (row, metric, boundary) that
     more than half of them give, each as the first answer gave it. With one answer, that answer;
@@ -804,8 +739,7 @@ def extract(
     if pdf_fallback is None:
         pdf_fallback = config.get("pdf_fallback", False)
     pdf_path = pdf_of(doc_id) if pdf_fallback else None
-    rows_model, values_model = output_models(tuple(schema.metrics))
-    output, apply = (rows_model, apply_rows) if method == MAPPER else (values_model, apply_values)
+    output, apply = output_model(tuple(schema.metrics)), apply_rows
     jobs = []
     for table in elements:
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):

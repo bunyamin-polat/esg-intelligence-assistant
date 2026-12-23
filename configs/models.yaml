@@ -32,7 +32,6 @@ kpi_mapper:
   seed: 42  # temperature 0 alone still let two runs differ (T53)
   prompts:  # files in prompts/; E2 kept v1 for the mapper (v2 skipped Scope 3 categories)
     llm_mapper: kpi_mapper_v1.md
-    llm_writer: kpi_writer_v2.md
   one_row_per_metric: true  # a table reports each metric once per boundary (D55)
   pdf_fallback: true  # rebuild tables that name no years from the PDF's words (E4)
 retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)
@@ -74,7 +73,7 @@ qa_understand:  # every question written as the reports can answer it, or found 
   reasoning_effort: none  # a short rewrite; E21: thinking off is steadier and faster
   num_ctx: 8192
   num_predict: 256  # one question
-  prompt: qa_understand_v5.md  # v5: injection guard (T173); E23: v3 refused report questions as off topic; E22 chose qa_followup_v2.md for follow-ups only
+  prompt: qa_understand_v5.md  # v5: injection guard (T173); E23: v3 refused report questions as off topic
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
   model: llm  # the QA model (E12)
   quantizations: [fp8]
