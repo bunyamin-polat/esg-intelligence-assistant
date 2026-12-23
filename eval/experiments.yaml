@@ -142,7 +142,7 @@ experiments:
     question: ChromaDB, LanceDB or Qdrant on the app's vectors
     chosen: Keep ChromaDB
     decisions: [D121]
-    mlflow: []  # measured by esg.eval.vectordb without MLflow runs
+    mlflow: []  # measured by esg.eval.vectordb (in the v0.10.0 tag), without MLflow runs
     section: The vector store (E30)
   - id: E31
     area: Summary call settings

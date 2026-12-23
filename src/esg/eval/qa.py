@@ -13,7 +13,7 @@ Each question records where it comes from (`origin`):
 - hand: drafted from the report and checked by hand against the PDF;
 - kpi_gold: a value or change computed by code from the hand-checked KPI gold set (eval/kpi);
 - jury: drafted from the report by a model and accepted by two of three reviewing models from
-  other families (python -m esg.eval.review); nobody checked it by hand.
+  other families (python -m esg.eval.review, in the `v0.10.0` tag); nobody checked it by hand.
 """
 
 from __future__ import annotations
