@@ -55,7 +55,14 @@ PROMPTS = {
 
 
 def prompts_of(model: str) -> tuple[str, str]:
-    """The (query, document) templates of an embedding model."""
+    """The (query, document) templates of an embedding model; a server of your own takes the
+    text as it is."""
+    from esg.extraction import llm
+
+    where, name_there = llm.provider(model)
+    if where not in ("openrouter", "ollama"):
+        return ("{text}", "{text}")
+    model = name_there if where == "ollama" else model
     for name, prompts in PROMPTS.items():
         if model.startswith(name):
             return prompts
@@ -108,10 +115,18 @@ class BM25Retriever:
 
 def ollama_embed(model: str) -> tuple[Embed, Embed]:
     """Functions that embed questions and chunks with an Ollama model, with its prompts; a model
-    named `openrouter:<id>` is called through OpenRouter's embeddings API instead (E13)."""
+    named `openrouter:<id>` is called through OpenRouter's embeddings API instead (E13), and one
+    on a server of your own (configs/models.yaml `servers`) through that server's."""
+    from esg.extraction import llm
+
     query, document = prompts_of(model)
-    if model.startswith("openrouter:"):
-        return openrouter_embed(model.removeprefix("openrouter:"), query, document)
+    where, model = llm.provider(model)
+    if where == "openrouter":
+        return openrouter_embed(model, query, document)
+    if where != "ollama":
+        server = llm.servers()[where]
+        key = llm.secret(server["key"]) if server.get("key") else None
+        return openrouter_embed(model, query, document, server["base_url"], key or "none")
     import ollama  # only the embedding runs need Ollama
 
     client = ollama.Client()
@@ -129,14 +144,18 @@ def ollama_embed(model: str) -> tuple[Embed, Embed]:
     return embed(query), embed(document)
 
 
-def openrouter_embed(model: str, query: str, document: str) -> tuple[Embed, Embed]:
-    """Embedding functions over OpenRouter's OpenAI-compatible API; tokens and cost go to the
-    LLM usage ledger like a chat call's."""
+def openrouter_embed(
+    model: str, query: str, document: str, base_url: str | None = None, key: str | None = None
+) -> tuple[Embed, Embed]:
+    """Embedding functions over OpenRouter's OpenAI-compatible API, or another server's with
+    `base_url`; tokens and cost go to the LLM usage ledger like a chat call's."""
     from openai import OpenAI
 
     from esg.extraction import llm
 
-    client = OpenAI(base_url=llm.OPENROUTER_URL, api_key=llm.secret("OPENROUTER_API_KEY"))
+    client = OpenAI(
+        base_url=base_url or llm.OPENROUTER_URL, api_key=key or llm.secret("OPENROUTER_API_KEY")
+    )
 
     def embed(template: str) -> Embed:
         def run(texts: list[str]) -> list[list[float]]:
