@@ -128,3 +128,22 @@ def test_unusual_period_length_is_a_warning(raw_root: Path) -> None:
 def test_unknown_active_doc_is_an_error(raw_root: Path) -> None:
     issues = run(raw_root, active=("nvidia_fy2099_sr",))
     assert any("active_docs" in m for m in messages(issues, "error"))
+
+
+def test_validating_named_reports_ignores_the_others(raw_root: Path) -> None:
+    other = manifest_row(doc_id="nvidia_fy2024_sr", coverage_fiscal_year="2024",
+                         publication_year="2024", period_start="2023-01-30",
+                         period_end="2024-01-28")  # fmt: skip
+    rows, registry = [manifest_row(), other], [registry_row()]
+    assert messages(validate(rows, registry, COMPANIES, [], raw_root), "error") == [
+        f"PDF missing: {raw_root / 'official' / 'nvidia_fy2024_sr.pdf'}"
+    ]  # the whole catalogue: a report not downloaded yet is an error ...
+    named = validate(rows, registry, COMPANIES, ["unknown_fy2020_x"], raw_root,
+                     docs={"nvidia_fy2025_sr"})  # fmt: skip
+    assert messages(named, "error") == []  # ... one report: only its own rows count
+
+
+def test_a_named_report_must_be_in_the_manifest(raw_root: Path) -> None:
+    issues = validate([manifest_row()], [registry_row()], COMPANIES, [], raw_root,
+                      docs={"nvidia_fy2099_sr"})  # fmt: skip
+    assert messages(issues, "error") == ["not in the manifest"]

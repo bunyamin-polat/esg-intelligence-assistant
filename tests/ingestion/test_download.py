@@ -71,3 +71,20 @@ def test_is_pdf_file(tmp_path: Path) -> None:
     assert is_pdf_file(pdf)
     assert not is_pdf_file(html)
     assert not is_pdf_file(tmp_path / "missing.pdf")
+
+
+def test_downloads_only_the_named_reports(tmp_path: Path, monkeypatch) -> None:
+    from esg import paths
+    from esg.ingestion import download
+    from esg.ingestion.manifest import load_manifest
+
+    monkeypatch.setattr(paths, "RAW", tmp_path)
+    fetched: list[str] = []
+    monkeypatch.setattr(
+        download, "download_pdf", lambda client, url, dest: fetched.append(dest.name)
+    )
+    reports = load_manifest()  # the real catalogue, none of it on disk under tmp_path
+    monkeypatch.setattr(download, "load_manifest", lambda: reports)
+    assert download.main(["--docs", "nvidia_fy2025_sr"]) == 0
+    assert fetched == ["nvidia_fy2025_sr.pdf"]
+    assert download.main(["--docs", "nvidia_fy2099_sr"]) == 1  # not in the catalogue
