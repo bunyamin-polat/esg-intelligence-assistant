@@ -26,12 +26,16 @@ class Settings(api.Settings):
         self.release = threading.Event()
         self.release.set()
 
-    def stage_names(self) -> list[str]:
-        return ["parse", "build_db"]
+    def stage_names(self, gates: bool = False) -> list[str]:
+        return (
+            ["download", "register", "validate", "parse", "build_db"]
+            if gates
+            else ["parse", "build_db"]
+        )
 
-    def run_document(self, doc_id: str, on_stage) -> None:
+    def run_document(self, doc_id: str, gates: bool, on_stage) -> None:
         self.release.wait(5)
-        for name in self.stage_names():
+        for name in self.stage_names(gates):
             on_stage(name, "running")
             on_stage(name, "done")
         self.built.append(doc_id)
@@ -50,7 +54,7 @@ def client(settings: Settings) -> TestClient:
 def finished(client: TestClient, doc_id: str) -> dict:
     for _ in range(200):
         job = client.get(f"/api/jobs/{doc_id}").json()
-        if job["state"] != "running":
+        if job["state"] not in ("queued", "running"):
             return job
         time.sleep(0.01)
     raise AssertionError("the job did not finish")
@@ -103,13 +107,13 @@ def test_rejects_files_and_details_it_cannot_use(client, make_pdf) -> None:
     )
 
 
-def test_builds_one_report_at_a_time(client, settings, make_pdf) -> None:
+def test_a_report_added_again_while_it_is_built_is_one_job(client, settings, make_pdf) -> None:
     pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
     upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
     settings.release.clear()
     assert client.post(f"/api/uploads/{upload_id}", json=DETAILS).status_code == 202
     again = client.post("/api/reports/acme_fy2024_upload/process")
-    assert again.status_code == 409 and "being processed" in again.json()["detail"]
+    assert again.status_code == 202 and again.json()["state"] in ("queued", "running")
     settings.release.set()
     assert finished(client, "acme_fy2024_upload")["state"] == "done"
     assert client.post("/api/reports/acme_fy2024_upload/process").status_code == 202
@@ -120,9 +124,9 @@ def test_building_a_report_empties_the_cached_indexes(monkeypatch) -> None:
     import esg.pipeline
 
     cleared = []
-    monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage: None)
+    monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage, gates: None)
     monkeypatch.setattr(api.index_of, "cache_clear", lambda: cleared.append(True))
-    api.Settings().run_document("nvidia_fy2022_upload", lambda name, state: None)
+    api.Settings().run_document("nvidia_fy2022_upload", False, lambda name, state: None)
     assert cleared == [True]  # the next question builds the index again, with the new report
 
 

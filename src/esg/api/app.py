@@ -48,7 +48,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from esg import paths, tracing, viewer
-from esg.api.jobs import Busy, Jobs
+from esg.api.jobs import Jobs
 from esg.extraction.schema import load_schema
 from esg.ingestion import upload
 from esg.ingestion.manifest import Report, load_companies, load_reports
@@ -104,16 +104,16 @@ class Settings:
         report = next((r for r in self.reports() if r.doc_id == doc_id), None)
         return report.pdf_path(self.raw_root) if report else None
 
-    def stage_names(self) -> list[str]:
-        from esg.pipeline import document_stages
+    def stage_names(self, gates: bool = False) -> list[str]:
+        from esg.pipeline import stage_names
 
-        return [stage.name for stage in document_stages()]
+        return stage_names(gates)
 
-    def run_document(self, doc_id: str, on_stage: Any) -> None:
+    def run_document(self, doc_id: str, gates: bool, on_stage: Any) -> None:
         from esg.pipeline import run_document
 
         try:
-            run_document(doc_id, on_stage)
+            run_document(doc_id, on_stage, gates=gates)
         finally:
             index_of.cache_clear()
 
@@ -370,9 +370,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/uploads/{upload_id}", status_code=202)
     def add_upload(request: Request, upload_id: str, body: UploadDetails) -> dict[str, Any]:
-        settings, jobs = cfg(request), request.app.state.jobs
-        if busy := jobs.busy():
-            raise HTTPException(409, f"{busy} is being processed; try again when it is done")
+        settings = cfg(request)
         try:
             pdf = upload.incoming_file(upload_id, settings.uploads / "incoming")
         except ValueError as e:
@@ -402,11 +400,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, f"{doc_id} is not being processed")
         return found.json()
 
-    def start(request: Request, doc_id: str) -> dict[str, Any]:
-        try:
-            return request.app.state.jobs.start(doc_id).json()
-        except Busy as e:
-            raise HTTPException(409, str(e)) from e
+    def start(request: Request, doc_id: str, gates: bool = False) -> dict[str, Any]:
+        """Put a report in line to be built; the same job while it waits or is being built."""
+        return request.app.state.jobs.add(doc_id, gates).json()
 
     if dist := app.state.settings.web_dist:
         serve_web(app, dist)
