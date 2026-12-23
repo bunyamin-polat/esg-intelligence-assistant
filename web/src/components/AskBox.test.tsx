@@ -159,6 +159,7 @@ describe('AskBox progress', () => {
     const written = ['understand', 'route', 'retrieve', 'facts', 'answer']
     expect(doing(written, true)).toBe('Checking every number against its source…')
     expect(doing([...written, 'verify'], true)).toBe('Writing the answer again…')
+    expect(doing(['understand', 'cached'], true)).toBe('Asked before: the answer is ready…')
   })
 
   it('shows an error the stream sends instead of an answer', async () => {
