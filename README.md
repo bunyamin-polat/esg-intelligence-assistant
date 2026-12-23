@@ -51,16 +51,28 @@ flowchart LR
 
 ## Quickstart
 
-Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make` and `git`. The LLM stages (KPIs, entities, answers) and the embeddings run through [OpenRouter](https://openrouter.ai): copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` (a key with a credit limit; building all 25 reports took about 3 hours and $7, one report takes 10–30 minutes and $0.1–0.6). To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
+Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), `make`, `git` and [Node.js](https://nodejs.org) 22 for the web app.
+
+The LLM stages (KPIs, entities, summaries, answers) and the embeddings run through [OpenRouter](https://openrouter.ai). Use a key with a credit limit. A report takes about 3–8 seconds and $0.002–0.006 a page to build, about 5 minutes and $0.30 for a typical 84-page report.
 
 ```bash
 git clone https://github.com/bunyamin-polat/esg-intelligence-assistant.git
 cd esg-intelligence-assistant
 
-make setup      # create the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
-make pipeline   # download, register and validate the 25 reports, then build them into SQLite and the search index
-make help       # list every command
+make setup               # the Python 3.12 environment (with Docling, ~1.5 GB) and the Airflow environment
+cp .env.example .env     # then set OPENROUTER_API_KEY in .env
+make app                 # the app on http://localhost:8000
 ```
+
+The app opens on the Reports page. Pick the companies or the single reports to build:
+- Each report is downloaded from its company's site, then built on your computer, one at a time.
+- The page shows each report's estimate and follows its build.
+- A report is ready to ask, compare and read once it is built.
+- You can also upload a report of another company.
+
+To build the whole catalogue at once instead, run `make pipeline` (all 25 reports, about 2.5 hours and $7; see below). `make help` lists every command.
+
+To run offline instead, install [Ollama](https://ollama.com), pull `qwen3.8:27b` (about 18 GB) and `embeddinggemma-2:740m`, and name those models in [`configs/`](configs/).
 
 `make pipeline` runs the stages listed in [`configs/pipeline.yaml`](configs/pipeline.yaml), each in its own process. A stage starts once the stages it needs are done, so KPI, index, entities and the summary, which all read only the clean report, run at the same time, and the database waits for all four; an upload runs its report the same way. A report that fails at a stage (a broken or scanned PDF, an answer the model never gives) is reported and skipped; the others go on, the database is built from those that succeeded, and the run ends with an error naming the stages that failed. Two runs of the same stage cannot write its files at once. Finished work is skipped: reports already on disk are not downloaded again, and a report is parsed again only when its PDF, the Docling version or the parse options change. The first run downloads Docling's models once; parsing the 40-page pilot report takes under a minute on an Apple M1 Max.
 
@@ -123,7 +135,8 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - A report of the curated catalogue loses only what was built for it (its KPIs, entities, summary and search index). It stays in the catalogue, with its PDF, and can be processed again: the catalogue is kept by hand and versioned, and some PDFs were fetched by hand.
 
 ```bash
-make api           # backend on http://localhost:8000 (endpoints at /api/docs)
+make app           # the built app served by the backend, one port: http://localhost:8000
+make api           # or, to work on the app: backend on http://localhost:8000 (endpoints at /api/docs)
 npm ci --prefix web  # once
 make web           # app on http://localhost:5173
 make check-web     # lint, types, tests and build, as in CI
