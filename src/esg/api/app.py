@@ -23,8 +23,12 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
                                           report's build (it can be processed again)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
     POST /api/uploads/{id}                the confirmed details: add the report and build it
-    POST /api/reports/{doc_id}/process    build a catalogued report not processed yet
-    GET  /api/jobs/{doc_id}               a report being built: each stage's state
+    POST /api/reports/{doc_id}/process    put a catalogue report in line to be built; one not
+                                          on disk yet is downloaded from its official URL first
+    GET  /api/jobs                        the builds: running, waiting in line, ended
+    GET  /api/jobs/{doc_id}               a report's build: each stage's state
+    DELETE /api/jobs/{doc_id}             take a report waiting in line out of it
+    GET  /api/status                      whether the OpenRouter key is set (never its value)
 
 With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
 the Docker image; in development Vite serves it and forwards /api here.
@@ -48,7 +52,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from esg import paths, tracing, viewer
-from esg.api.jobs import Jobs
+from esg.api.jobs import Busy, Jobs
 from esg.extraction.schema import load_schema
 from esg.ingestion import upload
 from esg.ingestion.manifest import Report, load_companies, load_reports
@@ -57,6 +61,7 @@ from esg.storage import queries
 COVERAGE = {"environment only": ["E"], "E, S and G": ["E", "S", "G"]}
 MAX_SCALE = 4.0  # 288 dpi: the page viewer's sharpest zoom on a dense screen
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
+NO_KEY = "OPENROUTER_API_KEY is not set: add it to .env"
 
 
 def coverage(config: dict[str, Any]) -> list[str]:
@@ -103,6 +108,12 @@ class Settings:
     def pdf_of(self, doc_id: str) -> Path | None:
         report = next((r for r in self.reports() if r.doc_id == doc_id), None)
         return report.pdf_path(self.raw_root) if report else None
+
+    def has_key(self) -> bool:
+        """Whether OPENROUTER_API_KEY is set, in the environment or .env; never its value."""
+        from esg.extraction.llm import secret
+
+        return bool(secret("OPENROUTER_API_KEY"))
 
     def stage_names(self, gates: bool = False) -> list[str]:
         from esg.pipeline import stage_names
@@ -341,7 +352,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         known(request, doc_id)  # 404 for a report the library does not hold
         busy = request.app.state.jobs.busy()
         if busy:
-            raise HTTPException(409, f"{busy} is being processed; try again when it is done")
+            raise HTTPException(409, f"{busy} is being built or waits to be; try again when done")
         settings = cfg(request)
 
         def rebuild() -> None:
@@ -371,6 +382,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/uploads/{upload_id}", status_code=202)
     def add_upload(request: Request, upload_id: str, body: UploadDetails) -> dict[str, Any]:
         settings = cfg(request)
+        need_key(request)
         try:
             pdf = upload.incoming_file(upload_id, settings.uploads / "incoming")
         except ValueError as e:
@@ -387,11 +399,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/reports/{doc_id}/process", status_code=202)
     def process(request: Request, doc_id: str) -> dict[str, Any]:
+        """Put a report in line to be built. A catalogue report whose PDF is not registered yet
+        is downloaded from its official URL, registered and checked first; an upload cannot be
+        downloaded again."""
         doc = known(request, doc_id)
+        need_key(request)
         pdf = cfg(request).pdf_of(doc_id)
-        if pdf is None or not pdf.is_file() or doc["pages"] is None:
-            raise HTTPException(409, f"{doc_id} has no registered PDF: run `make pipeline`")
-        return start(request, doc_id)
+        registered = pdf is not None and pdf.is_file() and doc["pages"] is not None
+        if not registered and doc["source"] != "official":
+            raise HTTPException(409, f"{doc_id} has no PDF on disk: upload it again")
+        return start(request, doc_id, gates=not registered)
+
+    @app.get("/api/jobs")
+    def jobs(request: Request) -> list[dict[str, Any]]:
+        return [job.json() for job in request.app.state.jobs.all()]
+
+    @app.delete("/api/jobs/{doc_id}")
+    def cancel(request: Request, doc_id: str) -> dict[str, Any]:
+        try:
+            return request.app.state.jobs.cancel(doc_id).json()
+        except Busy as e:
+            raise HTTPException(409, str(e)) from e
+        except KeyError as e:
+            raise HTTPException(404, f"{doc_id} is not waiting to be built") from e
+
+    @app.get("/api/status")
+    def status(request: Request) -> dict[str, bool]:
+        return {"key": cfg(request).has_key()}
+
+    def need_key(request: Request) -> None:
+        """Refuse a build the models cannot run: it would parse for minutes, then fail."""
+        if not cfg(request).has_key():
+            raise HTTPException(409, NO_KEY)
 
     @app.get("/api/jobs/{doc_id}")
     def job(request: Request, doc_id: str) -> dict[str, Any]:

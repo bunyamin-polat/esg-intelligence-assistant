@@ -25,6 +25,10 @@ class Settings(api.Settings):
         self.built: list[str] = []
         self.release = threading.Event()
         self.release.set()
+        self.key = True
+
+    def has_key(self) -> bool:
+        return self.key
 
     def stage_names(self, gates: bool = False) -> list[str]:
         return (
@@ -172,3 +176,47 @@ def test_nothing_is_taken_out_while_a_report_is_being_built(client, settings, ma
     assert refused.status_code == 409 and "acme_fy2024_upload" in refused.json()["detail"]
     settings.release.set()
     finished(client, "acme_fy2024_upload")
+
+
+def test_a_catalogue_report_not_downloaded_yet_is_downloaded_first(client, settings) -> None:
+    settings.release.clear()
+    first = client.post("/api/reports/nvidia_fy2025_sr/process")
+    assert first.status_code == 202
+    assert [s["name"] for s in first.json()["stages"]][:3] == ["download", "register", "validate"]
+    second = client.post("/api/reports/nvidia_fy2024_sr/process").json()
+    jobs = client.get("/api/jobs").json()
+    assert [j["doc_id"] for j in jobs] == ["nvidia_fy2025_sr", "nvidia_fy2024_sr"]
+    assert second["state"] == "queued"
+
+    refused = client.delete("/api/reports/nvidia_fy2023_crr")
+    assert refused.status_code == 409  # nothing is taken out while builds wait
+
+    assert client.delete("/api/jobs/nvidia_fy2024_sr").json()["state"] == "cancelled"
+    assert client.delete("/api/jobs/nvidia_fy2025_sr").status_code == 409  # being built
+    assert client.delete("/api/jobs/nvidia_fy2023_crr").status_code == 404
+    settings.release.set()
+    assert finished(client, "nvidia_fy2025_sr")["state"] == "done"
+    assert settings.built == ["nvidia_fy2025_sr"]
+
+
+def test_nothing_is_built_without_a_key(client, settings, make_pdf) -> None:
+    settings.key = False
+    assert client.get("/api/status").json() == {"key": False}
+    refused = client.post("/api/reports/nvidia_fy2025_sr/process")
+    assert refused.status_code == 409 and "OPENROUTER_API_KEY" in refused.json()["detail"]
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    assert client.post(f"/api/uploads/{upload_id}", json=DETAILS).status_code == 409
+    assert client.get("/api/jobs").json() == []
+    settings.key = True
+    assert client.get("/api/status").json() == {"key": True}
+
+
+def test_an_upload_without_its_pdf_cannot_be_built(client, settings, make_pdf) -> None:
+    pdf = make_pdf("acme.pdf", ["Acme AG Report 2024"]).read_bytes()
+    upload_id = client.post("/api/uploads", content=pdf).json()["upload_id"]
+    client.post(f"/api/uploads/{upload_id}", json=DETAILS)
+    finished(client, "acme_fy2024_upload")
+    next(settings.raw_root.rglob("acme_fy2024_upload.pdf")).unlink()
+    refused = client.post("/api/reports/acme_fy2024_upload/process")
+    assert refused.status_code == 409 and "upload it again" in refused.json()["detail"]
