@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Navigate } from 'react-router'
 import type { ReportListItem } from '../api'
 import { AskBox } from '../components/AskBox'
 import { ContextPanel } from '../components/ContextPanel'
@@ -13,6 +14,7 @@ export function AskPage() {
   const [metric, setMetric] = useState('scope1')
   if (scope.state === 'loading') return <p className="loading">Loading…</p>
   if (scope.state === 'error') return <p className="error">{scope.message}</p>
+  if (!scope.reports.some((r) => r.indexed)) return <Navigate to="/reports" replace /> // add reports first
   const inScope = scope.reports.filter((r) => scope.docIds.includes(r.doc_id))
   if (inScope.length === 0) return <p className="loading">No report is indexed yet: run the pipeline.</p>
   const names = Object.fromEntries(scope.reports.map((r) => [r.doc_id, label(r)]))

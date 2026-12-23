@@ -36,10 +36,10 @@ describe('Layout', () => {
     expect(company).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('link', { name: 'Open Amazon 2025' })).toHaveAttribute('href', '/reports/amazon_fy2025_sr')
     expect(screen.queryByText(/Apple/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '1 more, not processed yet' }))
-    expect(screen.getByText(/Apple/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '1 more to add' })).toHaveAttribute('href', '/reports')
     expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/compare')
+    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/reports')
   })
 
   it('takes reports out of scope with their checkbox, keeping at least one', async () => {

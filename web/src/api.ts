@@ -218,7 +218,7 @@ export interface Removed {
 
 export interface Job {
   doc_id: string
-  state: 'running' | 'done' | 'failed'
+  state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   error: string
   seconds: number
   stages: { name: string; state: 'pending' | 'running' | 'done' | 'failed'; seconds: number | null }[]
@@ -314,6 +314,12 @@ export const api = {
   /** An upload goes as a whole; a catalogue report loses its build and can be processed again. */
   remove: (docId: string) => send<Removed>(`/api/reports/${docId}`, { method: 'DELETE' }),
   job: (docId: string) => get<Job>(`/api/jobs/${docId}`),
+  /** The builds: the one running, those waiting in line, then those that ended. */
+  jobs: () => get<Job[]>('/api/jobs'),
+  /** Take a report waiting in line out of it. */
+  cancel: (docId: string) => send<Job>(`/api/jobs/${docId}`, { method: 'DELETE' }),
+  /** Whether the OpenRouter key is set; building a report needs it. */
+  status: () => get<{ key: boolean }>('/api/status'),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))

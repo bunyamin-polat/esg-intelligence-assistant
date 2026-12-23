@@ -92,7 +92,7 @@ make airflow-stop  # stop the background Airflow
 
 A React app (`web/`, Vite + TypeScript) on a FastAPI backend (`src/esg/api/`), built in Phase 7. The backend only wraps functions the pipeline and the query graph already have, so a number shown in the app is the one in the database.
 
-A report library on the left sets what Ask and Compare work on: each processed report is a card with a checkbox, and a card opens the report. The other reports of the catalogue are listed on request, each with "Process".
+A report library on the left sets what Ask and Compare work on: each processed report is a card with a checkbox, and a card opens the report. Below it, a link leads to the Reports page for the reports still to add.
 
 - **Ask (the start page):** a conversation with the reports in scope.
   - Example questions are worded for the companies in scope.
@@ -108,11 +108,15 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - **Metrics list:** each metric says in how many of the reports it has a value.
 
   Selecting a point or a value opens its cell on the page.
+- **Reports:** the catalogue by company. Each report is ready, being built, waiting in line or still to add.
+  - **Add and Add all:** "Add" puts one report in line, "Add all" a company's reports. Each shows its time and cost: about 3–8 seconds and $0.002–0.006 a page on your OpenRouter key, measured on the 28 built reports.
+  - **Building:** a report not on this computer yet is first downloaded from its company's site, registered and checked. Reports are built one at a time, and a report waiting in line can be cancelled.
+  - **First run:** with no report ready, the app opens here. Without `OPENROUTER_API_KEY` in `.env`, adding is off and the page says why.
 - **Add a report:** upload a PDF.
   - The app first checks whether the report is already in the library (same file, or the same text on its first pages).
   - It suggests the company, year, period and title from the cover; the user confirms them. The year is the latest one the cover names whose period ended before the report came out, so a title year that is the publication year ("2026 Environmental Report") or a goal year is not taken.
   - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
-  - The pipeline's own stages then build it in the background, one report at a time, and the screen follows each stage. It takes about 10–25 seconds a page.
+  - The pipeline's own stages then build it in the background, in the same line as reports added from the catalogue, and the screen follows each stage. It takes about 3–8 seconds a page.
   - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
 - **Remove a report:** from its page, asked once more first.
   - An upload goes as a whole: its PDF, its catalogue row, everything built from it, and a company it brought that has no other upload.
