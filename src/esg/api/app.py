@@ -29,6 +29,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/jobs/{doc_id}               a report's build: each stage's state
     DELETE /api/jobs/{doc_id}             take a report waiting in line out of it
     GET  /api/status                      whether the OpenRouter key is set (never its value)
+    GET  /api/estimates                   a build's seconds and cost a page, measured on the
+                                          reports built (esg.estimates); null for too few
 
 With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
 the Docker image; in development Vite serves it and forwards /api here.
@@ -86,6 +88,7 @@ class Settings:
         self,
         db_path: Path = paths.DB,
         chunk_dir: Path = paths.CHUNKS,
+        processed: Path = paths.PROCESSED,
         uploads: Path | None = None,
         raw_root: Path = paths.RAW,
         registry: Path = paths.REGISTRY,
@@ -93,6 +96,7 @@ class Settings:
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
+        self.processed = processed  # the stages' outputs and their metas
         self.uploads = paths.UPLOADS if uploads is None else uploads  # read when the app starts
         self.raw_root = raw_root
         self.registry = registry
@@ -422,6 +426,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, str(e)) from e
         except KeyError as e:
             raise HTTPException(404, f"{doc_id} is not waiting to be built") from e
+
+    @app.get("/api/estimates")
+    def estimates(request: Request) -> dict[str, Any] | None:
+        from esg import estimates as measured
+
+        found = measured.measure(cfg(request).processed)
+        return found.json() if found else None
 
     @app.get("/api/status")
     def status(request: Request) -> dict[str, bool]:
