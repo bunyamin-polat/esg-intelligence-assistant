@@ -52,6 +52,12 @@ def no_app_uploads(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> Non
 
 
 @pytest.fixture(autouse=True)
+def answers_kept_apart(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """Each test keeps its answers in its own cache, never in data/app (esg.qa.cache)."""
+    monkeypatch.setattr("esg.qa.cache.PATH", tmp_path_factory.mktemp("answers") / "answers.sqlite")
+
+
+@pytest.fixture(autouse=True)
 def no_hosted_reranker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Searches in tests use the first stage alone, whatever configs/models.yaml names, so no test
     calls a rerank API; tests of reranking name their reranker themselves."""
