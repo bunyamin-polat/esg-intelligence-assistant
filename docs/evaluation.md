@@ -305,7 +305,27 @@ No output failed to parse (0 of 120).
 
 ### Quality gate
 
-`make eval` scores the chosen setup, retrieval and answers in both wordings, against the limits in `configs/eval_thresholds.yaml`. The limits sit about one question below this baseline, and the command exits with an error when a change falls under them.
+`make eval` scores the chosen setup against the limits in `configs/eval_thresholds.yaml`, and exits with an error when a change falls under one. Each limit sits about one item below the value measured, or below the spread of earlier runs where the model's answers vary. A check without limits fails too, so nothing passes for want of a threshold.
+
+Until 23.12 the gate covered retrieval and answers on the pilot and the graph across the five companies. The review (T171) found that the core of the product had no gate, so a change to a prompt, a model or a provider could have broken the KPIs unnoticed. It now checks:
+
+| Check | Set | Measured (23.12) | Limits |
+| --- | --- | --- | --- |
+| KPIs (`esg.eval.kpi --split all`) | every gold file, dev and held-out test | P 0.977 · R 1.000 · F1 0.988, 0 ungrounded | P 0.95 · R 0.97 · F1 0.96 · 0 ungrounded |
+| Retrieval and answers | the pilot, as written and paraphrased | as before | as before |
+| The app's search (`esg.eval.search --rerank app`) | `reports25`, own report / among all 25 | R@budget 1.000 · MRR 0.923 / 0.956 · 0.879 | 0.97 · 0.88 / 0.92 · 0.83 |
+| The graph across reports | `esg5` | as before | as before |
+| A summary (`esg.eval.summary --no-judge`) | the pilot, E31 settings | numbers 1.000 · targets F1 0.71–0.93 (4 runs) | 0.98 · 0.60 |
+| Entities (`esg.eval.ner --extractor llm`) | the pilot's gold pages | exact F1 0.825–0.881 · overlap 0.900–0.955 | 0.75 · 0.85 |
+| Questions as understood (`--code-only`) | standalone and off-topic cases | 9/9 · 4/4 | 0.88 · 0.75 |
+
+**Slices.** Every check prints its parts beside the total: the KPIs per gold file, the search per question type (in all 25 reports the two target questions are the weak slice, 1 of 2).
+
+**Two findings from the slices.**
+- **Micron is the only report with a precision below 1.000 (0.889).** The mapper reads its "Waste reuse/recycle/recovery rate⁴" row as the diversion rate. In E24 the jury split on that row, since its footnote counts energy recovery, so the gold file leaves it out. The four values are known extras.
+- **NVIDIA's water table showed a silent failure.** In a checkout without the PDFs, it lost all six values. Docling merges that table's rows, so the mapper reads it from the PDF's words (E4), and that step skipped quietly when the PDF was missing. A catalogued report whose PDF is not on disk now fails instead, in the KPI and index stages alike (T172).
+
+`make eval-full` adds the questions a jury judges (follow-ups, vague, everyday and long questions), about $0.15 more. The whole gate took 7 min 44 s on 23.12 and passed every check. Two checks vary from run to run with the model's answers: the summary's targets (one of the silver set's eight moves F1 by about 0.1) and the entities. Their limits sit below the spread measured, so a gate that fails means a change, not noise.
 
 ### Harder questions (Phase 6)
 

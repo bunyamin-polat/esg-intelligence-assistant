@@ -23,6 +23,7 @@ def fake_embed(texts: list[str]) -> list[list[float]]:
 def dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     monkeypatch.setattr(retrieval_module, "ollama_embed", lambda model: (fake_embed, fake_embed))
     monkeypatch.setattr(index, "ollama_running", lambda: True)
+    monkeypatch.setattr(index, "pdf_of", lambda doc_id: None)  # a hand-made report: no PDF
     clean = tmp_path / "clean"
     clean.mkdir()
     write_clean(clean, ["Water withdrawal rose at our sites.", "Scope 1 emissions fell."])

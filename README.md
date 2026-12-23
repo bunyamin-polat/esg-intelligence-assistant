@@ -294,7 +294,8 @@ make eval-qa  # answer the gold questions and score the answers, logged to MLflo
 uv run python -m esg.eval.corpus --runs 3            # chain and graph on questions across reports
 uv run python -m esg.eval.corpus_draft --verify      # redraft that set from the KPI store, jury-checked
 uv run python -m esg.qa.graph "Which of NVIDIA, AMD and Amazon emitted the most Scope 1?"
-make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
+make eval     # quality gate: KPIs, search, answers, graph, a summary, entities and questions (~10 min, ~$0.2)
+make eval-full  # the gate, then the questions a jury judges (~$0.15 more)
 ```
 
 ## Named entities

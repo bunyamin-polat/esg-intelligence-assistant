@@ -168,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     from dataclasses import asdict
 
     from esg import viewer
+    from esg.eval import gate
     from esg.extraction import llm
     from esg.ner.extractors import EXTRACTORS, UNITS, make_extractor
 
@@ -186,7 +187,11 @@ def main(argv: list[str] | None = None) -> int:
         "--context", action="store_true", help="LLM: also ask each entity's context (E15)"
     )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (ner)"
+    )
     args = parser.parse_args(argv)
+    code = 0
     llm_options = {
         "prompt": args.prompt,
         "unit": args.unit,
@@ -263,7 +268,9 @@ def main(argv: list[str] | None = None) -> int:
                     "normalize": extractor.normalize,
                 }
             log_to_mlflow(params, metrics, rows)
-    return 0
+        if args.check:
+            code |= gate.verdict("ner", name.split()[0], metrics)
+    return code
 
 
 if __name__ == "__main__":
