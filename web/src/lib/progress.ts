@@ -3,6 +3,7 @@
 export function doing(steps: string[], several: boolean): string {
   const ended = new Set(steps)
   if (!ended.has('understand')) return 'Understanding the question…'
+  if (ended.has('cached')) return 'Asked before: the answer is ready…'
   if (!several) return ended.has('retrieve') ? 'Writing the answer…' : 'Searching the report…'
   if (!(ended.has('facts') && ended.has('retrieve'))) return 'Looking up values and passages in the reports…'
   const written = steps.filter((s) => s === 'answer').length

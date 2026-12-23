@@ -10,7 +10,7 @@ element_id" (that element's text, retrieval sets), read from the clean output. T
 written to `<set>.jury.md`; the jury shows facts true on their pages, not that a list such as
 "which companies" is complete.
 
-    uv run python -m esg.eval.reference_jury eval/agent/esg5_multihop.yaml
+    uv run python -m esg.eval.reference_jury eval/retrieval/reports25.yaml
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def review(path: Path, ask: Ask = llm.ask, hints: bool = False) -> tuple[list[st
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check a set's reference facts with a jury.")
-    parser.add_argument("path", type=Path, help="a set's YAML, e.g. eval/agent/esg5_multihop.yaml")
+    parser.add_argument("path", type=Path, help="a set's YAML, e.g. eval/retrieval/reports25.yaml")
     parser.add_argument(
         "--hints", action="store_true",
         help="the facts are strings the evidence must hold (a retrieval set), not an answer",

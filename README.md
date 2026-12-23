@@ -16,7 +16,7 @@ Sustainability reports run to a hundred pages or more, mix narrative with tables
 | --- | --- | --- |
 | 📄 | **Single-report mode**: upload a PDF and get a summary, the ESG entities it mentions, its extracted KPIs and a chat scoped to that report | Available (web app; about 3–8 s a page to build) |
 | 📊 | **Multi-report mode**: a curated corpus of 25 reports from NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025), each covering environment, social and governance in one report, with side-by-side KPI charts (one line per company, restated values marked), summaries and corpus-wide Q&A | Available (25 reports) |
-| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; query graph and bounded agent evaluated across the five companies) |
+| 🔎 | **Source-grounded answers**: every value and answer cites its report and page; across reports, numbers come from the structured store and are computed by code, never by the LLM | Available (all reports; the query graph is evaluated across the five companies, and a bounded agent was measured against it and left out, E26) |
 | 🧾 | **Document parsing**: each report becomes headings, paragraphs, tables (cell by cell), chart text and text set on photos (KPI callouts, certificates), every element tied to its original page and position; navigation menus, page headers and footers and decorative images are dropped | Available (25 reports and uploads) |
 | 🧮 | **KPI extraction**: ten core environmental metrics (Scope 1, Scope 2 market- and location-based, Scope 3, energy use, renewable electricity share, water withdrawal and consumption, waste generated and its diversion rate) read from report tables. An LLM names the metric each table row reports; code reads every number, year and unit from the cell, and plausibility checks flag doubtful values | Available (25 reports; tested on three reports from outside the corpus; English reports in US number format, see [which reports it reads](#which-reports-it-reads)) |
 | 🔍 | **Retrieval**: each report is split into section chunks, with every table row written as a sentence ("Scope 1: FY25 12,952; FY24 11,896"); single-report hybrid search (BM25 + Voyage embeddings) and company/year-stratified hybrid search across multiple reports, chosen by experiment | Available (all reports; evaluated on pilot and 25-report corpus) |
@@ -130,6 +130,9 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
   - The pipeline's own stages then build it in the background, in the same line as reports added from the catalogue, and the screen follows each stage. It takes about 3–8 seconds a page.
   - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
+- **Mark an answer:** under each answer, "Right" or "Wrong", with a note.
+  - **What is kept:** the mark, the question as asked and as understood, the answer, its sources, the reports in scope and the conversation, in `data/app/feedback.sqlite` on this computer.
+  - **Turning marks into questions:** `uv run python -m esg.qa.feedback` lists the answers marked wrong as candidate questions. A jury checks a question on its report before an evaluation set takes it.
 - **Remove a report:** from its page, asked once more first.
   - An upload goes as a whole: its PDF, its catalogue row, everything built from it, and a company it brought that has no other upload.
   - A report of the curated catalogue loses only what was built for it (its KPIs, entities, summary and search index). It stays in the catalogue, with its PDF, and can be processed again: the catalogue is kept by hand and versioned, and some PDFs were fetched by hand.
@@ -287,6 +290,14 @@ On one report the chain is as accurate and two to three times faster, so it keep
 
 Both ways are one LangGraph graph (`esg.qa.flow`, [diagram](docs/langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered over one report by searching and answering, or over several by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, searching, writing the answer, checking every number.
 
+**Answers asked again come from a cache** (`esg.qa.cache`, `data/app/answers.sqlite`). The key is the question as the question step wrote it, so a follow-up keys as the question it stands for, plus the reports in scope and a fingerprint of everything else an answer depends on:
+- the models and the search settings (`configs/models.yaml`);
+- the answering prompts and code;
+- each report's index;
+- the database.
+
+A report built again, a changed setting, prompt or code makes a new key, so no answer from before a change is served. A question over two reports took 10.3 s the first time and 0.9 s the second time, most of it the question step; the answer was the same. `answer_cache.use: false` in `configs/models.yaml` switches the cache off; deleting the file empties it.
+
 A conversation is kept by the server: LangGraph's checkpointer stores the graph's state under the conversation's id (SQLite, `data/app/conversations.sqlite`), and the last step adds the turn to it, so a follow-up such as "and its target for that share?" is understood from the turns the server holds (`GET /api/conversations/{id}` lists them). The browser still sends its own turns with each question; they stand in when the server holds none, after a restart or on another instance of the app.
 
 ```bash
@@ -294,7 +305,8 @@ make eval-qa  # answer the gold questions and score the answers, logged to MLflo
 uv run python -m esg.eval.corpus --runs 3            # chain and graph on questions across reports
 uv run python -m esg.eval.corpus_draft --verify      # redraft that set from the KPI store, jury-checked
 uv run python -m esg.qa.graph "Which of NVIDIA, AMD and Amazon emitted the most Scope 1?"
-make eval     # quality gate: fails when retrieval or answers fall below configs/eval_thresholds.yaml
+make eval     # quality gate: KPIs, search, answers, graph, a summary, entities, questions and prompt injection (~10 min, ~$0.2)
+make eval-full  # the gate, then the questions a jury judges (~$0.15 more)
 ```
 
 ## Named entities

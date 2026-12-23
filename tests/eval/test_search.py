@@ -72,3 +72,20 @@ def test_the_pilot_qa_set_becomes_a_scoped_retrieval_set() -> None:
     assert bench.scope == ("nvidia_fy2025_sr",) and len(bench.questions) == 44  # 50 less 6
     q = bench.questions[0]
     assert q.scope == ("nvidia_fy2025_sr",) and q.evidence[0][0].doc_id == "nvidia_fy2025_sr"
+
+
+def test_the_search_is_sliced_by_question_type() -> None:
+    rows = [
+        {"type": "table_value", "recall_at_budget": 1.0, "mrr_at_10": 1.0},
+        {"type": "table_value", "recall_at_budget": 0.0, "mrr_at_10": 0.5},
+        {"type": "narrative", "recall_at_budget": 1.0, "mrr_at_10": 0.25},
+    ]
+    assert search.slices(rows) == {
+        "narrative": "n 1 · R@budget 1.000 · MRR@10 0.250",
+        "table_value": "n 2 · R@budget 0.500 · MRR@10 0.750",
+    }
+
+
+def test_app_names_the_reranker_the_app_uses(monkeypatch) -> None:
+    monkeypatch.setitem(rerank.SETTINGS, "model", "openrouter:mongodb/rerank-3")
+    assert search.app_reranker() == "openrouter:mongodb/rerank-3"

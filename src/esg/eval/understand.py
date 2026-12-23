@@ -28,6 +28,7 @@ import yaml
 from pydantic import BaseModel
 
 from esg import paths
+from esg.eval import gate
 from esg.eval.summary import JURY, jury_config, short
 from esg.extraction import llm
 from esg.qa import understand
@@ -95,9 +96,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score questions as they are understood (E23).")
     parser.add_argument("--prompt", help="a prompt file in prompts/ (default: configs)")
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
+    parser.add_argument(
+        "--code-only", action="store_true",
+        help="only the cases code checks (standalone, off topic): no jury, a few cents",
+    )  # fmt: skip
+    parser.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (understand)"
+    )
     args = parser.parse_args(argv)
     config = llm.model_config("qa_understand") | ({"prompt": args.prompt} if args.prompt else {})
-    cases = load_cases()
+    cases = [c for c in load_cases() if not args.code_only or c["kind"] in BY_CODE]
     llm.USAGE.clear()
     start = time.perf_counter()
     results: dict[str, list[bool]] = defaultdict(list)
@@ -124,6 +132,9 @@ def main(argv: list[str] | None = None) -> int:
             mlflow.log_params({f"model_{k}": v for k, v in config.items()} | {"cases": len(cases)})
             rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
             mlflow.log_metrics(rates | usage)
+    if args.check:
+        rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
+        return gate.verdict("understand", "code" if args.code_only else "all", rates)
     return 0
 
 

@@ -32,6 +32,7 @@ import yaml
 from pydantic import BaseModel, create_model
 
 from esg import paths
+from esg.eval import gate
 from esg.extraction import llm
 from esg.extraction.kpi import read_elements
 from esg.ner.extractors import company_name
@@ -316,6 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--providers", nargs="+", help="pin OpenRouter providers, e.g. deepinfra/fp8")
     run.add_argument("--reasoning-effort", choices=("none", "low", "medium", "high"))
     run.add_argument("--parallel", type=int, help="model calls at once")
+    run.add_argument(
+        "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (summary)"
+    )
     for p in (silver, run):
         p.add_argument("--jury", nargs="+", default=list(JURY))
     args = parser.parse_args(argv)
@@ -336,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["ESG_LLM_PARALLEL_CALLS"] = str(args.parallel)
     pinned = {"providers": args.providers, "reasoning_effort": args.reasoning_effort}
     pinned = {key: value for key, value in pinned.items() if value}
+    code = 0
     for doc_id in args.docs:
         pages = stage.page_texts(read_elements(doc_id))
         reference = load_silver(doc_id)
@@ -354,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
                 }
                 shown = " · ".join(f"{k} {v:.3f}" for k, v in metrics.items())
                 print(f"{doc_id} · {method} · run {i + 1}: {shown}", flush=True)
+                if args.check:
+                    code |= gate.verdict("summary", doc_id, metrics)
                 if not args.no_mlflow:
                     params = {
                         "doc_id": doc_id,
@@ -369,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
                         "judged": judged is not None,
                     }
                     log_to_mlflow(params, metrics, summary, judged)
-    return 0
+    return code
 
 
 if __name__ == "__main__":

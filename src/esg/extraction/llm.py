@@ -135,11 +135,17 @@ def table_text(grid: Grid) -> str:
 
 
 def pdf_of(doc_id: str) -> Path | None:
-    """The report's PDF from the manifest, if it is on disk."""
+    """The report's PDF from the manifest; None for a report the catalogue does not hold. A
+    catalogued report whose PDF is not on disk fails here: without it, a garbled table is not
+    rebuilt from the PDF's words (E4) and its values are lost without a word (T172)."""
     from esg.ingestion.manifest import load_reports
 
     report = next((r for r in load_reports() if r.doc_id == doc_id), None)
-    return report.pdf_path() if report and report.pdf_path().exists() else None
+    if report is None:
+        return None
+    if not report.pdf_path().exists():
+        raise FileNotFoundError(f"{doc_id}: its PDF is not on disk ({report.pdf_path()})")
+    return report.pdf_path()
 
 
 def prompt_file(method: str, config: dict[str, Any], prompt: str | None = None) -> str:

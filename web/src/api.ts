@@ -140,7 +140,6 @@ export interface Answer {
   off_topic?: boolean // not about the reports: answered without looking anything up
 }
 
-/** An earlier question of the conversation and its answer, so a follow-up can be understood. */
 /** What building a report takes, measured on the reports built: a page's 10th to 90th
  * percentile, and the median page count for a report not on disk yet. */
 export interface Rates {
@@ -149,6 +148,20 @@ export interface Rates {
   typical_pages: number
 }
 
+/** A reader's mark on an answer, kept with the answer and its sources (T175). */
+export interface Mark {
+  verdict: 'right' | 'wrong'
+  question: string
+  understood_as: string | null
+  answer: string
+  found: boolean
+  doc_ids: string[]
+  sources: { doc_id: string; page: number }[]
+  conversation_id: string
+  note: string
+}
+
+/** An earlier question of the conversation and its answer, so a follow-up can be understood. */
 export interface Turn {
   question: string
   answer: string
@@ -322,6 +335,8 @@ export const api = {
   /** An upload goes as a whole; a catalogue report loses its build and can be processed again. */
   remove: (docId: string) => send<Removed>(`/api/reports/${docId}`, { method: 'DELETE' }),
   job: (docId: string) => get<Job>(`/api/jobs/${docId}`),
+  /** Keep a reader's mark on an answer. */
+  feedback: (mark: Mark) => post<{ id: number }>('/api/feedback', mark),
   /** The builds: the one running, those waiting in line, then those that ended. */
   jobs: () => get<Job[]>('/api/jobs'),
   /** Take a report waiting in line out of it. */
