@@ -150,7 +150,9 @@ export function AskBox({
       </p>
     </article>
   )
-  const cards = asked.map((a, i) => <AnswerCard key={`${i}-${a.question}`} asked={a} names={names} open={open} />)
+  const cards = asked.map((a, i) => (
+    <AnswerCard key={`${i}-${a.question}`} asked={a} names={names} open={open} conversation={conversation} />
+  ))
   return (
     <section aria-label="Ask" className={chat ? 'chat' : 'askbox'}>
       {chat ? (
@@ -200,10 +202,12 @@ function AnswerCard({
   asked,
   names,
   open,
+  conversation,
 }: {
   asked: Asked
   names: Record<string, string>
   open: (group: Citation[]) => void
+  conversation: string
 }) {
   const a = asked.answer
   const sums = a?.citations.filter((c) => !c.doc_id) ?? []
@@ -247,9 +251,74 @@ function AnswerCard({
               </ul>
             </details>
           )}
+          <MarkAnswer asked={asked} conversation={conversation} />
         </>
       )}
     </article>
+  )
+}
+
+/** Was the answer right? The reader's mark goes to the server with the answer, its sources and
+ * the conversation, so an answer marked wrong can become a question of an evaluation (T175). */
+function MarkAnswer({ asked, conversation }: { asked: Asked; conversation: string }) {
+  const [state, setState] = useState<'ask' | 'note' | 'sent' | 'failed'>('ask')
+  const [note, setNote] = useState('')
+  const a = asked.answer
+  if (!a) return null
+  const send = async (verdict: 'right' | 'wrong') => {
+    const pages = a.citations.filter((c) => c.doc_id).flatMap((c) => c.pages.map((page) => `${c.doc_id}|${page}`))
+    const sources = [...new Set(pages)].slice(0, 40).map((s) => {
+      const [doc_id, page] = s.split('|')
+      return { doc_id, page: Number(page) }
+    })
+    try {
+      await api.feedback({
+        verdict, question: asked.question, understood_as: a.understood_as ?? null, answer: a.answer,
+        found: a.found, doc_ids: asked.docIds, sources, conversation_id: conversation, note: note.trim(),
+      })
+      setState('sent')
+    } catch {
+      setState('failed')
+    }
+  }
+  if (state === 'sent') return <p className="mark muted">Thanks: kept to check the answers.</p>
+  if (state === 'note')
+    return (
+      <form
+        className="mark"
+        aria-label="What is wrong"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send('wrong')
+        }}
+      >
+        <input
+          className="select"
+          aria-label="What is wrong (optional)"
+          placeholder="What is wrong? (optional)"
+          maxLength={1000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <button type="submit" className="linkbtn">
+          Send
+        </button>
+        <button type="button" className="linkbtn" onClick={() => setState('ask')}>
+          Cancel
+        </button>
+      </form>
+    )
+  return (
+    <p className="mark">
+      <span className="muted">Was this right?</span>
+      <button type="button" className="linkbtn" onClick={() => void send('right')}>
+        Right
+      </button>
+      <button type="button" className="linkbtn" onClick={() => setState('note')}>
+        Wrong
+      </button>
+      {state === 'failed' && <span className="error">Not kept; try again.</span>}
+    </p>
   )
 }
 

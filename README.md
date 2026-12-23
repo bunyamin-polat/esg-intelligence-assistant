@@ -130,6 +130,9 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
   - The pipeline's own stages then build it in the background, in the same line as reports added from the catalogue, and the screen follows each stage. It takes about 3–8 seconds a page.
   - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
+- **Mark an answer:** under each answer, "Right" or "Wrong", with a note.
+  - **What is kept:** the mark, the question as asked and as understood, the answer, its sources, the reports in scope and the conversation, in `data/app/feedback.sqlite` on this computer.
+  - **Turning marks into questions:** `uv run python -m esg.qa.feedback` lists the answers marked wrong as candidate questions. A jury checks a question on its report before an evaluation set takes it.
 - **Remove a report:** from its page, asked once more first.
   - An upload goes as a whole: its PDF, its catalogue row, everything built from it, and a company it brought that has no other upload.
   - A report of the curated catalogue loses only what was built for it (its KPIs, entities, summary and search index). It stays in the catalogue, with its PDF, and can be processed again: the catalogue is kept by hand and versioned, and some PDFs were fetched by hand.
