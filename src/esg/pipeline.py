@@ -1,11 +1,10 @@
 """Run the build pipeline stages listed in configs/pipeline.yaml.
 
-`make pipeline` runs this module; the Airflow DAG reads the same file, so the stages and what
-each needs are defined once. A stage runs once the stages it needs are done, and stages that need
-only finished ones run at the same time: KPI, index, entities and the summary all read only the
-clean report. Each stage runs in its own process, as it does as an Airflow task, so stages that
-run at once share nothing (the model calls' usage counter, say). An upload runs the same stages
-for its one report the same way (`run_document`).
+`make pipeline` runs this module over every report (`main`), and an upload runs the same stages
+for its one report (`run_document`), so the stages and what each needs are defined once. A stage
+runs once the stages it needs are done, and stages that need only finished ones run at the same
+time: KPI, index, entities and the summary all read only the clean report. Each stage runs in its
+own process, so stages that run at once share nothing (the model calls' usage counter, say).
 """
 
 from __future__ import annotations

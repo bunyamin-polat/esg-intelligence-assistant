@@ -1,5 +1,5 @@
 # Build pipeline stages. Each stage is a module run as `python -m <module>`, in its own process.
-# `make pipeline` (esg.pipeline) and the Airflow DAG both read this list.
+# `make pipeline` (esg.pipeline) and an upload's build read this list.
 # A stage runs once the stages it `needs` are done (by default the one listed before it); stages
 # that need only finished ones run at the same time. KPI, index, entities and the summary read
 # only the clean report, so they run at once, and the database waits for all four.
