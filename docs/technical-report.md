@@ -168,7 +168,8 @@ Each table goes through three steps:
    through `configs/kpi_schema.yaml` and read by general rules, not by a list of each company's
    spellings.
 3. **Code checks the values.** Totals must add up, shares must stay within 0–100%, and large jumps
-   from year to year are flagged. A flagged value is kept and shown with its warning.
+   from year to year are flagged. A flagged value is kept and shown with its warning; only a
+   share read with no unit and outside 0–100, an amount from a neighbouring row, is left out.
 
 The method was chosen by experiment (E1–E4) on two development sets (NVIDIA FY2025, Alphabet's GHG
 table) and a held-out test set (Amazon's carbon footprint table), scored once after the method was
@@ -409,7 +410,9 @@ larger GPT model). Summaries: 92% of bullets supported, 99% of numbers found (E1
 - **Reproducibility of model output.** Temperature 0 and a seed did not make answers repeatable
   across providers (E21). Pinning one provider and switching thinking off made the KPI mapper
   stable on every table of its stability set. A repeat run in December showed that an ambiguous
-  row outside the gold sets can still flip between runs, while the gold values stayed right.
+  row outside the gold sets can still flip between runs, while the gold values stayed right. On
+  Alphabet's renewable table the wrong reading was an amount in MWh stored as the share, so a
+  check now leaves out a share read with no unit and outside 0–100.
 
 ## 8. Discussion: what was learned
 
@@ -422,8 +425,9 @@ larger GPT model). Summaries: 92% of bullets supported, 99% of numbers found (E1
 3. **Architecture beats model size.** A stronger model did not fix cross-report questions; a query
    graph with facts from SQL did (E19).
 4. **Use an agent only where the next step depends on intermediate results** (E26).
-5. **Flag rather than delete.** The plausibility checks flagged every wrong value in the test set,
-   and the flags on correct values marked real events.
+5. **Flag rather than delete, unless it cannot be right.** The plausibility checks flagged every
+   wrong value in the test set, and the flags on correct values marked real events. Only a value
+   that cannot be what it claims, such as an amount in MWh stored as a share, is left out.
 6. **Temperature 0 is not determinism.** Providers, thinking and constrained decoding all varied
    the output. One provider looped on whitespace until its token bound.
 7. **Judges need judging.** The three-family jury avoided one family grading itself. Its agreement
