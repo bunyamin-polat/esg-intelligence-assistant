@@ -27,21 +27,19 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from functools import partial
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from esg import llm, paths, viewer
-from esg.eval import gate
+from esg.eval import gate, runs
 from esg.extraction import checks, mapper, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
@@ -224,27 +222,16 @@ def log_to_mlflow(
     stats: Counter,
     params: dict[str, Any],
 ) -> str:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
-    with mlflow.start_run(run_name=f"{method} · {gold.doc_id}") as run:
-        mlflow.log_params(
-            {
-                "method": method,
-                "doc_id": gold.doc_id,
-                "gold_status": gold.status,
-                "schema_version": schema.version,
-                "package_version": version("esg-intelligence-assistant"),
-            }
-            | params
-        )
-        mlflow.log_metrics(
-            result.metrics() | {"seconds": seconds} | dict(stats) | llm.usage_metrics()
-        )
-        mlflow.log_dict({"rows": result.rows}, "comparison.json")
-        return run.info.run_id
+    about = {
+        "method": method,
+        "doc_id": gold.doc_id,
+        "gold_status": gold.status,
+        "schema_version": schema.version,
+    }
+    metrics = result.metrics() | {"seconds": seconds} | dict(stats) | llm.usage_metrics()
+    name = f"{method} · {gold.doc_id}"
+    files = {"comparison.json": {"rows": result.rows}}
+    return runs.log(EXPERIMENT, name, about | params, metrics, files)
 
 
 def method_options(
@@ -382,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
         if not elements[doc_id]:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
             return 1
-    f1s, runs = [], []
+    f1s, repeated = [], []
     for repeat in range(args.repeats):
         results, given = [], []
         for doc_id in docs:
@@ -408,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  MLflow run {run_id} (experiment {EXPERIMENT}, `make mlflow` to browse)")
         precision, recall, f1 = pooled(results)
         f1s.append(f1)
-        runs.append(given)
+        repeated.append(given)
         print(
             f"run {repeat + 1}/{args.repeats} · all gold files:"
             f" P {precision:.3f} · R {recall:.3f} · F1 {f1:.3f}"
@@ -420,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"F1 over {args.repeats} runs:"
             f" mean {mean:.3f} · min {min(f1s):.3f} · max {max(f1s):.3f}"
-            f" · values given by every run {stability(runs):.3f}"
+            f" · values given by every run {stability(repeated):.3f}"
         )
     return 0
 

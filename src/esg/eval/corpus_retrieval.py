@@ -23,18 +23,17 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import sys
 import time
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from importlib.metadata import version
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from esg import llm, paths
+from esg.eval import runs
 from esg.eval.corpus import CORPUS_DIR, Place, load_corpus
 from esg.indexing import index as idx_mod
 from esg.indexing import retrieval as ret_mod
@@ -376,17 +375,8 @@ def aggregate(rows: Sequence[dict[str, Any]]) -> dict[str, float]:
 
 
 def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
-    import mlflow
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
     name = f"{params['benchmark']} · {params['strategy']}"
-    with mlflow.start_run(run_name=name) as run:
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"questions": rows}, "questions.json")
-        return run.info.run_id
+    return runs.log(EXPERIMENT, name, params, metrics, {"questions.json": {"questions": rows}})
 
 
 def run_benchmark(

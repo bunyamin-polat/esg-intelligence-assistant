@@ -22,18 +22,16 @@ abstains. Runs are logged to MLflow (experiment `qa_corpus`).
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from esg import llm, paths
-from esg.eval import gate
+from esg import llm, paths, tracing
+from esg.eval import gate, runs
 from esg.eval.answers import CHANGE_TOLERANCE, TOLERANCE, numbers_in, supported
 from esg.eval.qa import Origin
 
@@ -191,16 +189,9 @@ def run(gold: CorpusGold, ask: Ask, chunks: Mapping[str, Any], wording: str) -> 
     return rows
 
 
-def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> None:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
-    with mlflow.start_run(run_name=f"{params['system']} · {params['set']} · {params['wording']}"):
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"questions": rows}, "answers.json")
+def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
+    name = f"{params['system']} · {params['set']} · {params['wording']}"
+    return runs.log(EXPERIMENT, name, params, metrics, {"answers.json": {"questions": rows}})
 
 
 SYSTEMS = ("chain", "graph")
@@ -251,13 +242,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     retriever = load_retriever(gold.scope)
     if args.trace:
-        import mlflow
-
-        mlflow.set_tracking_uri(
-            os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{paths.ROOT / 'mlflow.db'}")
-        )
-        mlflow.set_experiment(EXPERIMENT)
-        mlflow.langchain.autolog()  # each graph run and its model calls become a trace
+        tracing.store(
+            EXPERIMENT
+        ).langchain.autolog()  # each graph run and its model calls become a trace
     by_id = {c.chunk_id: c for c in chunks}
     for name in args.system:
         ask, settings, prompts = system(name, gold.scope, chunks, retriever)

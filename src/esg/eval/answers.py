@@ -24,16 +24,14 @@ index stage's output.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 from collections.abc import Callable, Mapping
 from functools import partial
-from importlib.metadata import version
 from typing import Any
 
-from esg import llm, paths
-from esg.eval import gate
+from esg import llm
+from esg.eval import gate, runs
 from esg.eval.qa import GOLD_DIR, ORIGINS, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
 from esg.indexing.chunks import Chunk
@@ -160,21 +158,12 @@ def understood_first(ask: Callable) -> Callable:
 
 
 def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
     name = " · ".join(str(params[k]) for k in ("context", "wording", "model"))
     if params.get("retriever", "index") != "index":
         name += f" · {params['retriever']} {params['embedding_model']}"
         if params.get("bm25_weight") is not None:
             name += f" ×{params['bm25_weight']:g}"
-    with mlflow.start_run(run_name=name) as run:
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"questions": rows}, "answers.json")
-        return run.info.run_id
+    return runs.log(EXPERIMENT, name, params, metrics, {"answers.json": {"questions": rows}})
 
 
 def main(argv: list[str] | None = None) -> int:

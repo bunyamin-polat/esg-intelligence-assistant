@@ -16,7 +16,6 @@ The last two are checked by code. Logged to MLflow (experiment qa-understand).
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import time
 from collections import defaultdict
@@ -28,7 +27,7 @@ import yaml
 from pydantic import BaseModel
 
 from esg import llm, paths
-from esg.eval import gate
+from esg.eval import gate, runs
 from esg.eval.summary import JURY, jury_config, short
 from esg.qa import understand
 from esg.qa.understand import Turn, Understood
@@ -119,18 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     usage = llm.usage_metrics()
     print(" · ".join(f"{kind} {sum(oks)}/{len(oks)}" for kind, oks in results.items()))
     print(f"{seconds:.0f} s, ${usage.get('usage_cost_usd', 0):.3f} (model and jury)")
+    rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
     if not args.no_mlflow:
-        import mlflow  # imported here: only logged runs need it
-
-        default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-        mlflow.set_experiment(EXPERIMENT)
-        with mlflow.start_run(run_name=config["prompt"]):
-            mlflow.log_params({f"model_{k}": v for k, v in config.items()} | {"cases": len(cases)})
-            rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
-            mlflow.log_metrics(rates | usage)
+        params = {f"model_{k}": v for k, v in config.items()} | {"cases": len(cases)}
+        runs.log(EXPERIMENT, config["prompt"], params, rates | usage)
     if args.check:
-        rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
         return gate.verdict("understand", "code" if args.code_only else "all", rates)
     return 0
 

@@ -24,16 +24,14 @@ one MLflow run in the experiment `search`.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import time
 from collections.abc import Sequence
-from importlib.metadata import version
 from typing import Any
 
-from esg import llm, paths
+from esg import llm
 from esg.eval import corpus_retrieval as cr
-from esg.eval import gate
+from esg.eval import gate, runs
 from esg.eval.corpus import Place
 from esg.eval.qa import load_gold
 from esg.indexing import index, rerank
@@ -171,19 +169,10 @@ def against(rows: Sequence[dict], base: Sequence[dict], key: str = "recall_at_bu
 
 def log_to_mlflow(
     params: dict[str, Any], metrics: dict[str, float], rows: list[dict], experiment: str
-) -> None:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(experiment)
-    name = " · ".join(
-        str(params[k]) for k in ("variant", "set", "wording", "reranker") if k in params
-    )
-    with mlflow.start_run(run_name=name):
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"questions": rows}, "questions.json")
+) -> str:
+    keys = ("variant", "set", "wording", "reranker")
+    name = " · ".join(str(params[k]) for k in keys if k in params)
+    return runs.log(experiment, name, params, metrics, {"questions.json": {"questions": rows}})
 
 
 HEADER = (
