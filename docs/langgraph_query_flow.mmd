@@ -3,56 +3,65 @@ config:
   layout: elk
   theme: base
   themeVariables:
+    fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif"
     fontSize: "15px"
-    lineColor: "#555555"
+    lineColor: "#94A3B8"
+    edgeLabelBackground: "#FFFFFF"
+    primaryTextColor: "#0F172A"
+  flowchart:
+    wrappingWidth: 260
 ---
+%% esg.qa.flow: how one question is answered. Rendered by `make diagrams` (see architecture.mmd).
+%% Violet cards are LLM steps (fixed prompt + schema), teal ones search, white ones code.
 flowchart TD
-    subgraph LEG["Legend"]
-        L1["Code"]
-        L2["Search · ML models"]
-        L3["LLM node · fixed prompt + schema"]
+    S(["far:fa-play-circle-outline <b>START</b><br/>question · reports in scope · earlier turns"])
+    UND("fab:fa-qwen-icon <b>understand</b><br/>follow-up written out · off-topic guard<br/>looks the question up in the answer cache")
+    OFF("far:fa-cancel <b>off_topic</b><br/>fixed reply, no sources")
+    CACHED("far:fa-cached <b>cached</b><br/>the answer kept for this question<br/>data/app/answers.sqlite")
+    RET1("far:fa-magnify <b>retrieve</b><br/>BM25 + Voyage → rerank-3<br/>passages within 1,500 words")
+    ANS1("fab:fa-qwen-icon <b>answer</b><br/>from the passages, with citations")
+
+    subgraph QG["<b>query_graph</b>  ·  esg.qa.graph, run as a subgraph"]
+        ROUTE("fab:fa-qwen-icon <b>route</b><br/>intent · metrics · companies · years")
+        RET2("far:fa-magnify <b>retrieve</b><br/>per company and year → rerank-3<br/>starts with route, not after it")
+        FACTS("fas:fa-sqlite <b>facts</b><br/>values, changes, rankings<br/>and sums by code")
+        ANS2("fab:fa-qwen-icon <b>answer</b><br/>from facts + passages, with citations")
+        VER("far:fa-check-decagram <b>verify</b><br/>every number in a source<br/>every citation known")
     end
 
-    S(["START<br/>question · reports in scope · earlier turns"]) --> UND["understand<br/>follow-up written out · off-topic guard"]
-    UND -->|off topic| OFF["off_topic<br/>fixed reply, no sources"]
-    UND -->|one report| RET1["retrieve<br/>BM25 + Voyage → rerank-3<br/>passages within 1,500 words"]
-    RET1 --> ANS1["answer<br/>from the passages, with citations"]
+    PKG("far:fa-package-variant-closed <b>package</b><br/>answer · sources · numbers not found")
+    REM("far:fa-history <b>remember</b><br/>the turn added to the conversation<br/>a new answer kept for next time")
+    E(["far:fa-stop-circle-outline <b>END</b>"])
+    CK[("fas:fa-sqlite <b>checkpointer</b><br/>data/app/conversations.sqlite")]
+    NOTE["Each step's end is streamed to the browser (POST /api/ask/stream)<br/>ESG_TRACING=1 traces every step in MLflow"]
 
-    UND -->|several reports| QG
-    subgraph QG["query graph · esg.qa.graph, run as a subgraph"]
-        ROUTE["route<br/>intent · metrics · companies · years"]
-        RET2["retrieve<br/>per company and year → rerank-3"]
-        FACTS["facts<br/>SQLite: values, changes,<br/>rankings, sums by code"]
-        ANS2["answer<br/>from facts + passages, with citations"]
-        VER{"verify<br/>every number in a source,<br/>citations known"}
-        ROUTE --> FACTS
-        FACTS --> ANS2
-        RET2 --> ANS2
-        ANS2 --> VER
-        VER -->|"fails · once more, with the problems"| ANS2
-    end
-    VER -->|passes or no retry left| PKG["package<br/>answer · sources · numbers not found"]
+    S --> UND
+    UND -->|off topic| OFF
+    UND -->|asked before| CACHED
+    UND -->|one report| RET1 --> ANS1
+    UND -->|several reports| ROUTE
+    UND -->|several reports| RET2
+    ROUTE --> FACTS --> ANS2
+    RET2 --> ANS2
+    ANS2 --> VER
+    VER -->|"fails · once more, with the problems"| ANS2
+    VER -->|passes, or no retry left| PKG
+    OFF & CACHED & ANS1 & PKG --> REM --> E
+    REM -.->|kept by conversation id| CK
+    CK -.->|earlier turns, for a follow-up| UND
 
-    OFF --> REM["remember<br/>the turn added to the conversation"]
-    ANS1 --> REM
-    PKG --> REM
-    REM --> E(["END"])
-    REM -.->|"kept by conversation id"| CK[("checkpointer<br/>SQLite · data/app/conversations.sqlite")]
-    CK -.->|"earlier turns, for a follow-up"| UND
+    classDef code fill:#FFFFFF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A
+    classDef llm fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef search fill:#FFFFFF,stroke:#0D9488,stroke-width:1.5px,color:#0F172A
+    classDef store fill:#FEF3C7,stroke:#D97706,stroke-width:1.5px,color:#451A03
+    classDef ends fill:#F8FAFC,stroke:#64748B,stroke-width:1.5px,color:#0F172A
+    classDef note fill:#FFFFFF,stroke:#CBD5E1,stroke-width:1px,color:#475569,stroke-dasharray:4 3
 
-    NOTE["Each step's end is streamed to the browser<br/>(POST /api/ask/stream); ESG_TRACING=1 traces it in MLflow;<br/>without a kept conversation the browser's turns stand in"]
+    class S,E ends
+    class UND,ANS1,ROUTE,ANS2 llm
+    class RET1,RET2 search
+    class OFF,CACHED,FACTS,VER,PKG,REM code
+    class CK store
+    class NOTE note
 
-    classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
-    classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
-    classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
-    classDef cNote fill:#FAFAFA,stroke:#BDBDBD,color:#333333,stroke-dasharray: 4 3
-    classDef cStore fill:#FFF4CC,stroke:#B8962E,color:#3A2E00
-
-    class L1,S,E,OFF,FACTS,VER,PKG,REM cCode
-    class CK cStore
-    class L2,RET1,RET2 cModel
-    class L3,UND,ANS1,ROUTE,ANS2 cLLM
-    class NOTE cNote
-
-    style LEG fill:#FAFAFA,stroke:#BDBDBD
-    style QG fill:#F7F9FC,stroke:#9DB3D1
+    style QG fill:#F0FDFA,stroke:#5EEAD4,stroke-width:1.5px

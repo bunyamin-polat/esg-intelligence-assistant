@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full experiments judged app api web docker-build docker-run mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full experiments judged diagrams app api web docker-build docker-run mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -58,6 +58,20 @@ experiments:  ## Write docs/experiments.md: every experiment with its decisions 
 
 judged:  ## Write eval/judged/: the answers and summary bullets the jury judged, from MLflow
 	uv run python -m esg.eval.judged
+
+# Mermaid CLI and the Iconify packs whose logos the diagrams show, pinned; the packs are registered
+# under Font Awesome prefixes, the ones a Mermaid label reads (see docs/architecture.mmd)
+MMDC := npx -y @mermaid-js/mermaid-cli@12.2.0
+ICON_PACKS := --iconPacksNamesAndUrls \
+	"fab\#https://cdn.jsdelivr.net/npm/@iconify-json/logos@1.2.21/icons.json" \
+	"fas\#https://cdn.jsdelivr.net/npm/@iconify-json/simple-icons@1.2.107/icons.json" \
+	"far\#https://cdn.jsdelivr.net/npm/@iconify-json/mdi@1.2.3/icons.json" \
+	"fak\#file://$(CURDIR)/docs/assets/docling-icons.json"
+
+diagrams:  ## Render docs/architecture.png and docs/langgraph_query_flow.png from their .mmd files
+	for d in architecture langgraph_query_flow; do \
+		$(MMDC) -i docs/$$d.mmd -o docs/$$d.png -b white -s 3 -C docs/diagram.css $(ICON_PACKS) || exit 1; \
+	done
 
 eval-full: eval  ## The gate, then the cases a jury judges: questions as they are understood (E23, ~$0.15 more)
 	uv run python -m esg.eval.understand --check
