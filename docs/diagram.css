@@ -1,0 +1,14 @@
+/* The look of the diagrams `make diagrams` renders (Mermaid CLI): logos keep their own colours,
+   labels sit on their card, cards and groups have round corners and a light shadow. */
+.label-icon { height: 1.45em !important; vertical-align: -0.35em !important; margin-right: 3px; }
+.node .label-icon path, .node .label-icon circle, .node .label-icon rect, .node .label-icon ellipse {
+  fill: revert-layer !important;
+}
+/* only a logo drawn with lines (Docling's) keeps its strokes; the others stay without */
+.node .label-icon [stroke] { stroke: revert-layer !important; stroke-width: revert-layer !important; }
+.labelBkg { background-color: transparent !important; }
+.nodeLabel, .cluster-label, .edgeLabel, .label { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif !important; }
+.nodeLabel b, .cluster-label b { font-weight: 600; }
+.cluster rect { rx: 16px; ry: 16px; }
+.node rect, .node path { filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.10)); }
+.edgeLabel, .edgeLabel p { font-size: 13px !important; color: #475569 !important; }

@@ -3,120 +3,104 @@ config:
   layout: elk
   theme: base
   themeVariables:
+    fontFamily: "Helvetica Neue, Helvetica, Arial, sans-serif"
     fontSize: "15px"
-    lineColor: "#555555"
+    lineColor: "#94A3B8"
+    edgeLabelBackground: "#FFFFFF"
+    primaryTextColor: "#0F172A"
+  flowchart:
+    wrappingWidth: 260
 ---
+%% Rendered by `make diagrams`. Logos come from Iconify packs registered under Font Awesome
+%% prefixes (fab: logos, fas: simple-icons, far: Material Design Icons, fak: Docling's logo in
+%% docs/assets/docling-icons.json); the look is in docs/diagram.css. Violet cards are LLM steps
+%% (fixed prompt + schema), white cards are code, amber ones storage.
 flowchart TB
-    subgraph LEG["Legend"]
-        L1["Code · deterministic"]
-        L2["ML model · non-LLM"]
-        L3["LLM node · fixed prompt + schema"]
-        L5["Human in the loop"]
-        L6[("Storage")]
+    subgraph SRC["<b>Reports</b>"]
+        CAT("far:fa-file-pdf-box <b>Catalogue</b><br/>25 reports · 5 companies<br/>downloaded from official sites")
+        UPL("far:fa-upload <b>Your PDF</b><br/>duplicate, language and<br/>number-format checks")
     end
 
-    subgraph SRC["Data Sources"]
-        PDF["ESG PDF Reports<br/>5 companies · FY2021–2025<br/>official company sites"]
-        UP["User Upload<br/>form metadata · duplicate check<br/>English and US number format checked"]
+    subgraph MOD["<b>Models</b>  ·  configs/models.yaml"]
+        OR("fab:fa-openrouter-icon <b>OpenRouter</b><br/>Qwen3.8 27B · Voyage 4<br/>one key for every call")
+        OL("fas:fa-ollama <b>Ollama</b> or your own<br/>server, offline")
     end
 
-    subgraph ING["1 · Processing Pipeline (make pipeline · stages at once where they can)"]
-        DOC["IBM Docling<br/>text · tables · layout · page + bbox"]
-        FIL["Noise Filter<br/>drop headers, footers, pictures, captions, TOC"]
-        META["Metadata<br/>manifest.csv · upload form"]
-        KPIA["KPI Extraction<br/>LLM names each table row's metric<br/>code reads every number, year and unit"]
-        VAL{"KPI Validation<br/>units · totals · YoY range"}
-        HR["Flagged values<br/>kept, shown with their source cell in the app"]
-        NER["Entity Extraction<br/>LLM (Qwen3.8), page by page"]
-        SUM["Summarizer · LLM<br/>page batches → topics, number check"]
-        CHK["Chunking + Embeddings<br/>sections + one chunk per table row<br/>Voyage 4 large"]
+    subgraph BUILD["<b>Build</b>  ·  make pipeline  ·  offline, one process per stage"]
+        PAR("fak:fa-docling <b>Parse · Docling</b><br/>text, tables, page and box of each<br/>headers, footers and decoration dropped")
+        KPI("fab:fa-qwen-icon <b>KPIs</b><br/>LLM names the row,<br/>code reads every number")
+        ENT("fab:fa-qwen-icon <b>Entities</b><br/>organizations, standards,<br/>people, places")
+        SUM("fab:fa-qwen-icon <b>Summary</b><br/>8 topics · targets<br/>every number checked")
+        IDX("fab:fa-mongodb-icon <b>Index</b><br/>Voyage 4 embeddings<br/>+ BM25")
     end
 
-    subgraph KB["Knowledge Base"]
-        DB[("SQLite · esg.db<br/>documents · metrics<br/>entities · summaries")]
-        VDB[("ChromaDB<br/>+ BM25 index")]
+    subgraph KB["<b>Knowledge base</b>"]
+        DB[("fas:fa-sqlite <b>SQLite</b><br/>KPIs · entities<br/>summaries · targets")]
+        VEC[("fab:fa-chroma <b>ChromaDB</b><br/>chunks + vectors")]
     end
 
-    subgraph QRY["2 · Question answering (LangGraph)"]
-        Q["User Question<br/>+ reports in scope · conversation"]
-        UND["Understand · LLM<br/>follow-up written out · off-topic guard"]
-        SC{"one report<br/>or several?"}
-        CHN["Search + Answer · LLM<br/>one report, with citations"]
-        RT["Router · LLM<br/>intent · metrics · companies · years"]
-        MT["get_metric · SQL<br/>values, changes, units,<br/>rankings, sums by code"]
-        RET["Hybrid Retrieval<br/>Voyage + BM25 → rerank-3"]
-        GEN["Answer · LLM<br/>facts + passages, citations"]
-        CV{"Verify by code<br/>every number in a source"}
-        CH["Chart Builder"]
+    subgraph APP["<b>App</b>"]
+        WEB("fab:fa-react <b>React</b><br/>Ask · Compare · Report<br/>Reports · Evaluation")
+        API("fab:fa-fastapi-icon <b>FastAPI</b><br/>streams each step<br/>KPIs and charts from SQLite")
     end
 
-    subgraph UI["3 · Web UI (React + FastAPI)"]
-        P1["Ask<br/>answers · sources · each step streamed"]
-        P2["Compare<br/>KPIs across companies and years"]
-        P3["Report<br/>summary · KPIs · entities · targets · remove"]
+    subgraph ANS["<b>Answer</b>  ·  LangGraph  ·  at request time"]
+        UND("fab:fa-qwen-icon <b>Understand</b><br/>follow-ups written out<br/>off-topic guard")
+        ONE("far:fa-magnify <b>One report</b><br/>hybrid search → rerank-3<br/>→ answer with its pages")
+        MANY("fas:fa-langgraph <b>Several reports</b><br/>query graph · facts from SQL<br/>changes, rankings by code<br/>every number verified")
+        VER("far:fa-message-text-outline <b>Answer</b><br/>cited pages and table cells<br/>each step streamed to the app")
     end
 
-    subgraph OPS["4 · Evaluation and MLOps"]
-        SL["Model jury<br/>GPT · Gemini · Claude"]
-        GT[("Reference sets<br/>2 of 3 jurors agree;<br/>the pilot's checked by hand")]
-        JD["LLM Judge<br/>different model families"]
-        EV["Eval Runner · make eval<br/>correctness · citations · recall@budget · MRR"]
-        MLF["MLflow<br/>experiments + tracing"]
-        CI["GitHub Actions<br/>lint + unit tests"]
+    subgraph QUAL["<b>Quality</b>"]
+        JURY("fas:fa-openai fas:fa-googlegemini fab:fa-claude-icon <b>Jury</b><br/>3 model families, 2 must agree<br/>reference sets · Ask the jury")
+        GATE("far:fa-test-tube <b>make eval</b><br/>quality gate<br/>on every change")
+        MLF("fas:fa-mlflow <b>MLflow</b><br/>experiments · traces")
+        CI("fab:fa-github-actions <b>CI</b><br/>tests · Docker image")
     end
 
-    PDF --> DOC
-    UP --> DOC
-    DOC --> FIL --> META
-    META --> KPIA & NER & SUM & CHK
-    KPIA --> VAL
-    VAL -->|pass| DB
-    VAL -->|"flagged"| HR
-    HR -->|"stored with the flag"| DB
-    NER --> DB
-    SUM --> DB
-    CHK --> VDB
+    CAT --> PAR
+    UPL --> PAR
+    PAR --> KPI & ENT & SUM & IDX
+    KPI & ENT & SUM --> DB
+    IDX --> VEC
 
-    Q --> UND --> SC
-    SC -->|one report| CHN
-    SC -->|several| RT
-    SC -->|several| RET
-    RT --> MT
-    DB --> MT
-    VDB --> RET
-    VDB --> CHN
-    MT --> GEN
-    RET --> GEN
-    GEN --> CV
-    CV -.->|"retry once"| GEN
-    CV -->|answer| P1
-    CHN --> P1
-    CH --> P1
+    WEB --> API --> UND
+    UND --> ONE
+    UND --> MANY
+    VEC --> ONE
+    VEC --> MANY
+    DB --> MANY
+    ONE --> VER
+    MANY --> VER
+    VER -.->|Ask the jury| JURY
+    VER ~~~ GATE
+    VER ~~~ MLF
+    VER ~~~ CI
+    OR ~~~ PAR
+    OL ~~~ PAR
 
-    DB --> P2
-    DB --> P3
+    classDef src fill:#FFFFFF,stroke:#64748B,stroke-width:1.5px,color:#0F172A
+    classDef build fill:#FFFFFF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A
+    classDef llm fill:#F5F3FF,stroke:#7C3AED,stroke-width:1.5px,color:#2E1065
+    classDef store fill:#FEF3C7,stroke:#D97706,stroke-width:1.5px,color:#451A03
+    classDef answer fill:#FFFFFF,stroke:#0D9488,stroke-width:1.5px,color:#0F172A
+    classDef app fill:#FFFFFF,stroke:#16A34A,stroke-width:1.5px,color:#0F172A
+    classDef qual fill:#FFFFFF,stroke:#E11D48,stroke-width:1.5px,color:#0F172A
+    classDef model fill:#FFFFFF,stroke:#4F46E5,stroke-width:1.5px,color:#0F172A
 
-    SL -->|"each fact on its page"| GT --> EV
-    JD -.-> EV
-    P1 -.->|answers| EV
-    EV --> MLF
+    class CAT,UPL src
+    class PAR,IDX build
+    class KPI,ENT,SUM,UND llm
+    class ONE,MANY,VER answer
+    class DB,VEC store
+    class WEB,API app
+    class JURY,GATE,MLF,CI qual
+    class OR,OL model
 
-    classDef cCode fill:#FFFFFF,stroke:#6B6B6B,color:#1F1F1F
-    classDef cModel fill:#EEE6F8,stroke:#7B55A8,color:#2A1A40
-    classDef cLLM fill:#DDEBFF,stroke:#3A6FB0,color:#0F2747
-    classDef cHuman fill:#E3F4E8,stroke:#3B8A5A,color:#0F3320
-    classDef cStore fill:#FFF3CF,stroke:#B88A1E,color:#3D2E00
-
-    class L1,PDF,UP,DOC,FIL,META,VAL,Q,SC,MT,CV,CH,P1,P2,P3,EV,MLF,CI cCode
-    class L2,CHK,RET cModel
-    class L3,KPIA,NER,SUM,RT,GEN,CHN,SL,JD,UND cLLM
-    class L5,HR cHuman
-    class L6,DB,VDB,GT cStore
-
-    style LEG fill:#FAFAFA,stroke:#BDBDBD
-    style SRC fill:#F7F7F7,stroke:#BDBDBD
-    style ING fill:#F7F7F7,stroke:#9E9E9E
-    style KB fill:#F7F7F7,stroke:#9E9E9E
-    style QRY fill:#F7F7F7,stroke:#9E9E9E
-    style UI fill:#F7F7F7,stroke:#9E9E9E
-    style OPS fill:#F7F7F7,stroke:#9E9E9E
+    style SRC fill:#F8FAFC,stroke:#CBD5E1,stroke-width:1.5px
+    style BUILD fill:#EFF6FF,stroke:#93C5FD,stroke-width:1.5px
+    style KB fill:#FFFBEB,stroke:#FCD34D,stroke-width:1.5px
+    style ANS fill:#F0FDFA,stroke:#5EEAD4,stroke-width:1.5px
+    style APP fill:#F0FDF4,stroke:#86EFAC,stroke-width:1.5px
+    style QUAL fill:#FFF1F2,stroke:#FDA4AF,stroke-width:1.5px
+    style MOD fill:#EEF2FF,stroke:#A5B4FC,stroke-width:1.5px
