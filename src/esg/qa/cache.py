@@ -5,9 +5,9 @@ without searching or calling the model again.
 The key is the question as the question step wrote it (standalone, so a follow-up keys as the
 question it stands for), the reports in scope, and a fingerprint of everything else an answer
 depends on: configs/models.yaml (every role, the search's settings included), the prompts the
-answering roles name, the code of the answering modules, each report's index meta and the
-database file. A report built again, a setting or a prompt changed, or the code changed, and the
-key is new, so no answer is ever served from before such a change.
+answering roles name, the code that answers, checks the numbers and searches, each report's index
+meta and the database file. A report built again, a setting or a prompt changed, or the code
+changed, and the key is new, so no answer is ever served from before such a change.
 
 Answers are kept in SQLite (data/app/answers.sqlite, not versioned); an answer the model's
 output did not parse is not kept, nor one to an off-topic question. Delete the file to empty it.
@@ -55,15 +55,21 @@ def fingerprint(
     doc_ids: Sequence[str], chunk_dir: Path = paths.CHUNKS, db_path: Path = paths.DB
 ) -> str:
     """Everything an answer depends on besides its question and reports."""
-    from esg.qa import answer, flow, graph, understand
+    from esg import numbers
+    from esg.indexing import chunks, index, rerank, retrieval
+    from esg.qa import answer, flow, graph, understand, verify
     from esg.stages import code_fingerprint
+    from esg.summarization import check
 
     digest = hashlib.sha256(llm.MODELS.read_bytes())
     for role in ROLES:
         settings = llm.model_config(role)
         for key in sorted(k for k in settings if k.endswith("prompt")):
             digest.update((llm.PROMPTS / settings[key]).read_bytes())
-    digest.update(code_fingerprint(answer, graph, understand, flow).encode())
+    answering = (answer, graph, understand, flow)
+    checking = (verify, numbers, check)
+    searching = (chunks, index, retrieval, rerank)
+    digest.update(code_fingerprint(*answering, *checking, *searching).encode())
     for doc_id in sorted(doc_ids):
         meta = chunk_dir / f"{doc_id}.meta.json"
         digest.update(meta.read_bytes() if meta.exists() else b"no index")
