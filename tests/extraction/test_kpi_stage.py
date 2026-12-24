@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from esg.extraction import kpi, llm
+from esg.extraction import kpi, llm, rules
 from esg.extraction.records import Observation
 
 DOC = "nvidia_fy2025_sr"
@@ -48,6 +48,10 @@ def test_writes_checked_observations_and_skips_an_unchanged_report(dirs, capsys)
     assert "up to date, skipped" in capsys.readouterr().out
     (clean / f"{DOC}.jsonl").write_text(json.dumps({"type": "table"}) + "\n", encoding="utf-8")
     assert not kpi.is_up_to_date(DOC, out, clean)  # the clean output changed
+
+
+def test_the_code_fingerprint_covers_the_label_rules() -> None:
+    assert rules in kpi.CODE  # the mapper matches labels with them
 
 
 def test_stops_with_a_message_when_ollama_is_not_running(dirs, monkeypatch, capsys) -> None:
