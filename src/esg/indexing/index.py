@@ -13,7 +13,8 @@ chunk of its own; chosen in E5, E6 and E6b) and writes:
 A report is skipped when its meta records the same clean output, retrieval settings and chunking
 code, and its embeddings are in the store. BM25 is not stored: `load_retriever()` rebuilds it
 from the chunk files in milliseconds and fuses it with the stored embeddings, for one report or
-several. The embedding model runs locally through Ollama, which has to be running.
+several. The embedding model runs through OpenRouter by default (configs/models.yaml); with a local
+model, Ollama has to be running.
 """
 
 from __future__ import annotations

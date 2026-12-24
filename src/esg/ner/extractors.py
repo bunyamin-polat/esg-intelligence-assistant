@@ -3,7 +3,7 @@
 
 - dictionary: lists and patterns of known standards, certifications, initiatives, places and
   company suffixes. The baseline.
-- llm: a general LLM (Ollama) with the annotation rules in a prompt and a JSON schema. It reads
+- llm: a general LLM with the annotation rules in a prompt and a JSON schema. It reads
   one element or one page at a time (`unit`), and its names are cleaned to the guidelines'
   boundaries (`esg.ner.names`, experiment E8).
 
