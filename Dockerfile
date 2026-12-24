@@ -32,6 +32,7 @@ COPY src/ src/
 COPY configs/ configs/
 COPY prompts/ prompts/
 COPY data/manifest.csv data/manifest.csv
+COPY eval/judged/ eval/judged/
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 COPY --from=web /web/dist web/dist
 

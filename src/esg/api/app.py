@@ -33,6 +33,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/status                      whether the OpenRouter key is set (never its value)
     GET  /api/estimates                   a build's seconds and cost a page, measured on the
                                           reports built (esg.estimates); null for too few
+    GET  /api/judged                      the answers and summary bullets the jury judged in
+                                          the evaluation runs (esg.eval.judged)
 
 With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
 the Docker image; in development Vite serves it and forwards /api here.
@@ -96,6 +98,7 @@ class Settings:
         registry: Path = paths.REGISTRY,
         web_dist: Path | None = None,
         feedback: Path | None = None,
+        judged: Path = paths.EVAL / "judged",
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
@@ -106,6 +109,7 @@ class Settings:
         dist = web_dist or os.environ.get("ESG_WEB_DIST")
         self.web_dist = Path(dist) if dist else None  # the built web app, if the API serves it
         self.feedback = feedback  # where the readers' marks go; None: data/app/feedback.sqlite
+        self.judged = judged  # the jury's recorded judgements (eval/judged/)
 
     def reports(self) -> list[Report]:
         return load_reports(uploads=self.uploads / "manifest.csv")
@@ -468,6 +472,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         found = measured.measure(cfg(request).processed)
         return found.json() if found else None
+
+    @app.get("/api/judged")
+    def judged(request: Request) -> dict[str, Any]:
+        """The answers and summary bullets a jury of three model families judged."""
+        from esg.eval import judged as recorded
+
+        return recorded.load(cfg(request).judged)
 
     @app.get("/api/status")
     def status(request: Request) -> dict[str, bool]:

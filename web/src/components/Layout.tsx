@@ -42,6 +42,12 @@ export function Layout() {
                 </svg>
                 Reports
               </NavLink>
+              <NavLink to="/evaluation">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9" />
+                </svg>
+                Evaluation
+              </NavLink>
             </nav>
             <span className="muted" style={{ fontSize: 12 }}>
               Values as reported by the companies, each with its page

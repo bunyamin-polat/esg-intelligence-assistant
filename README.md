@@ -129,6 +129,10 @@ A report library on the left sets what Ask and Compare work on: each processed r
 - **Mark an answer:** under each answer, "Right" or "Wrong", with a note.
   - **What is kept:** the mark, the question as asked and as understood, the answer, its sources, the reports in scope and the conversation, in `data/app/feedback.sqlite` on this computer.
   - **Turning marks into questions:** `uv run python -m esg.qa.feedback` lists the answers marked wrong as candidate questions. A jury checks a question on its report before an evaluation set takes it.
+- **Evaluation:** what a jury of three model families (GPT, Gemini, Claude) said about the system's answers in the evaluation runs.
+  - **Answers:** 199 answers of 11 runs (E19: questions on NVIDIA's FY2025 report and across the five companies' latest reports, by the retrieval chain and the query graph, with Qwen and GPT), each with its question, its set's reference answer and the answer. Each juror splits the answer into claims and says, with its reason, whether the report text the answer was given supports each; a verdict holds when two of the three agree. Filters show the answers not fully supported or those the jurors split on, and a run's row shows its answers only.
+  - **Summary bullets:** 257 bullets of 7 summary runs on the pilot report (E11, E31), each with each juror's verdict and the problem it saw.
+  - **Where it comes from:** `eval/judged/`, exported from the MLflow store with `make judged`, so a fresh clone shows it too. The runs used the prompts of their day; the app answers with later versions.
 - **Remove a report:** from its page, asked once more first.
   - An upload goes as a whole: its PDF, its catalogue row, everything built from it, and a company it brought that has no other upload.
   - A report of the curated catalogue loses only what was built for it (its KPIs, entities, summary and search index). It stays in the catalogue, with its PDF, and can be processed again: the catalogue is kept by hand and versioned, and some PDFs were fetched by hand.
@@ -304,6 +308,7 @@ uv run python -m esg.qa.graph "Which of NVIDIA, AMD and Amazon emitted the most 
 make eval     # quality gate: KPIs, search, answers, graph, a summary, entities, questions and prompt injection (~10 min, ~$0.2)
 make eval-full  # the gate, then the questions a jury judges (~$0.15 more)
 make experiments  # docs/experiments.md: every experiment with its decisions and MLflow runs
+make judged  # eval/judged/: the answers and summary bullets the jury judged, for the Evaluation page
 ```
 
 ## Named entities

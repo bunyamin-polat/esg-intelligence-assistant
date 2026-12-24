@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { ComparePage } from './pages/ComparePage'
+import { EvaluationPage } from './pages/EvaluationPage'
 import { AskPage } from './pages/AskPage'
 import { ReportPage } from './pages/ReportPage'
 import { ReportsPage } from './pages/ReportsPage'
@@ -26,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="compare" element={<ComparePage />} />
           <Route path="ask" element={<AskPage />} />
           <Route path="upload" element={<UploadPage />} />
+          <Route path="evaluation" element={<EvaluationPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
