@@ -30,7 +30,7 @@ Two layers: an offline **build** pipeline turns reports into rebuildable artifac
 
 ```mermaid
 flowchart LR
-    subgraph build["Build · offline · Airflow DAG"]
+    subgraph build["Build · offline · make pipeline"]
         M["Report catalogue"] --> D["Download"] --> R["Register + validate"] --> P["Parse · Docling"] --> C["Clean"]
         C --> N["Entities · LLM"]
         C --> K["KPIs · LLM"]
@@ -95,17 +95,6 @@ The pipeline processes the reports listed under `active_docs` in [`params.yaml`]
 uv run python -m esg.parsing.parse --docs amd_fy2025_crr amazon_fy2025_sr
 uv run python -m esg.parsing.clean --docs amd_fy2025_crr amazon_fy2025_sr
 ```
-
-## Pipeline UI (Airflow)
-
-The same stages also run as an Airflow DAG, `esg_pipeline`, with a live view of every run. The first `make airflow` installs Airflow into its own environment under `.airflow/` (`make setup-airflow`), so it never mixes with the project's dependencies, and an app user who never runs it does not install it.
-
-```bash
-make airflow       # start Airflow in the background (if needed) and trigger esg_pipeline
-make airflow-stop  # stop the background Airflow
-```
-
-`make airflow` returns your terminal immediately: if Airflow is not running yet it starts `airflow standalone` in the background, re-syncs the DAG and triggers a run of `esg_pipeline`. The DAG has no schedule, so run `make airflow` again after changing code or data to trigger a new run. Open `http://localhost:8080/dags/esg_pipeline` and log in with `admin` / `admin` to watch tasks in the **Graph** view, compare past runs in the **Grid** view and click any task to read its logs. The UI listens on localhost only.
 
 ## Web app
 
@@ -387,7 +376,6 @@ Each report records the fiscal year it covers and the year it was published as s
 ├── data/manifest.csv report catalogue (other data is produced by the pipeline)
 ├── docs/             architecture diagrams
 ├── eval/             hand-checked gold sets (KPIs, questions, entities)
-├── orchestration/    Airflow DAG that runs the pipeline stages
 ├── src/esg/          Python package, one subpackage per pipeline stage
 │   ├── ingestion/    manifest schema, download, register and validate stages
 │   ├── parsing/      parse (Docling) and clean stages
@@ -440,7 +428,7 @@ ask                      4.3 s   one question over AMD's 2024 report
 | Area | Tools |
 | --- | --- |
 | Environment and quality | Python 3.12, uv, ruff, pytest, GitHub Actions |
-| Data pipeline | Apache Airflow, httpx, pypdf |
+| Data pipeline | `make pipeline` (stages as processes, at once where they can), httpx, pypdf |
 | Document intelligence | Docling (parsing, table structure, figure classification); entity extraction by LLM (GLiNER, GLiNER-Relex and NuExtract3 compared) |
 | LLM and storage | Qwen3.8 27B through OpenRouter (local Ollama as fallback), LangChain structured output, Pydantic, SQLite, MLflow |
 | Retrieval and Q&A | ChromaDB, Voyage 4 large embeddings (via OpenRouter), BM25 (`bm25s`), weighted reciprocal rank fusion, a query graph in LangGraph |

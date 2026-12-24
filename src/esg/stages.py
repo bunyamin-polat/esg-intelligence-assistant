@@ -6,7 +6,7 @@
   report there is nothing else to go on with, so its error is raised as it is: an upload's
   screen then says what went wrong.
 - `only_run()` holds a lock per stage while it writes its outputs, so two runs of the same
-  stage (`make pipeline` and an Airflow run, or a run and an upload) cannot write the same
+  stage (two `make pipeline` runs, or a run and an upload) cannot write the same
   files at once; the second one stops and says why.
 - `code_fingerprint()` is the part of a report's fingerprint that stands for the stage's code.
   It covers what the code does, not how it is written or run: a new comment, a reformatted
