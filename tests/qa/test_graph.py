@@ -9,7 +9,7 @@ import pytest
 
 from esg.extraction.records import Observation
 from esg.indexing.chunks import Chunk
-from esg.qa import graph
+from esg.qa import graph, verify
 from esg.storage.build_db import build
 from esg.storage.queries import metric_series
 
@@ -80,13 +80,6 @@ def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
 
 def test_a_text_question_gets_no_facts(db: Path) -> None:
     assert graph.gather_facts(COMPARE | {"intent": "text"}, DOCS, db) == []
-
-
-def test_numbers_are_checked_against_the_sources_and_the_question() -> None:
-    source = "[F1] 12,952 MT CO2e · change +8.9% · p. 29"
-    assert graph.unsupported("It was 12,952 MT, up 8.9%, on p. 29.", source, "In FY25?") == []
-    assert graph.unsupported("Up 8.90% in 2025.", source, "What changed in 2025?") == []
-    assert graph.unsupported("Up 9% to 13,000 MT.", source, "?") == ["9", "13000"]
 
 
 CHUNKS = [Chunk("nvidia_fy2025_sr:section:0", "nvidia_fy2025_sr", "section",
@@ -185,4 +178,4 @@ def test_two_reports_of_a_company_make_one_series(tmp_path: Path) -> None:
 
 def test_an_answer_may_write_a_number_the_source_groups_with_spaces() -> None:
     source = "Total waste 1 811 947 1 564 810"
-    assert graph.unsupported("Waste fell to 1,564,810 t.", source, "Waste?") == []
+    assert verify.unsupported("Waste fell to 1,564,810 t.", source, "Waste?") == []
