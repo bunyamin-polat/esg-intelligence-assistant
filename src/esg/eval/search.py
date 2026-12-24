@@ -31,12 +31,11 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from typing import Any
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import corpus_retrieval as cr
 from esg.eval import gate
 from esg.eval.corpus import Place
 from esg.eval.qa import load_gold
-from esg.extraction import llm
 from esg.indexing import index, rerank
 
 EXPERIMENT = "search"

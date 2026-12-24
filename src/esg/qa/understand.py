@@ -30,8 +30,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from esg import tracing
-from esg.extraction import llm
+from esg import llm, tracing
 
 TURNS = 3  # the conversation's last questions and answers given to the model
 ANSWER_CHARS = 400  # of each answer: enough to say what it was about

@@ -59,7 +59,7 @@ class Result:
 @cache
 def config() -> dict[str, Any]:
     """configs/ner.yaml with the LLM's model resolved (`llm`: configs/models.yaml's model)."""
-    from esg.extraction.llm import resolve
+    from esg.llm import resolve
 
     settings = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     model = settings["models"]["llm"]
@@ -179,7 +179,7 @@ class LLMExtractor:
             else ""
         )
         self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
-        from esg.extraction.llm import with_call_settings  # imported here: LLM runs only
+        from esg.llm import with_call_settings  # imported here: LLM runs only
 
         actual_model = model or settings["name"]
         same_model = actual_model == settings["name"]
@@ -234,7 +234,7 @@ class LLMExtractor:
     def extract(self, doc_id: str, elements: Sequence[dict]) -> Result:
         """The pages (or elements) are read in parallel (`llm.in_parallel`) and their results
         joined in reading order, so the first page that describes an entity still wins."""
-        from esg.extraction.llm import in_parallel, parallel_calls
+        from esg.llm import in_parallel, parallel_calls
 
         result = Result()
         groups = self.units(elements)
@@ -248,7 +248,7 @@ class LLMExtractor:
 
     def read(self, doc_id: str, group: Sequence[dict]) -> Result:
         """The entities of one page (or element), with their context."""
-        from esg.extraction.llm import ask
+        from esg.llm import ask
 
         part = Result()
         text = "\n\n".join(e["text"] for e in group)
@@ -265,7 +265,7 @@ class LLMExtractor:
     def describe(self, doc_id: str, text: str, found: Sequence[Mention], result: Result) -> None:
         """The context of each entity found on a page, from a second call that sees the page
         and the list; the first page that says something about an entity wins."""
-        from esg.extraction.llm import ask
+        from esg.llm import ask
 
         labels = {}
         for m in found:

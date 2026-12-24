@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from esg.extraction import kpi, llm, rules
+from esg.extraction import kpi, mapper, rules
 from esg.extraction.records import Observation
 
 DOC = "nvidia_fy2025_sr"
@@ -25,7 +25,7 @@ def dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     clean, out = tmp_path / "clean", tmp_path / "kpi"
     clean.mkdir()
     (clean / f"{DOC}.jsonl").write_text(json.dumps({"type": "text"}) + "\n", encoding="utf-8")
-    monkeypatch.setattr(llm, "extract", found)
+    monkeypatch.setattr(mapper, "extract", found)
     monkeypatch.setattr(kpi, "ollama_running", lambda: True)
     return clean, out
 
@@ -73,7 +73,7 @@ def test_a_report_that_fails_does_not_stop_the_others(dirs, monkeypatch, capsys)
             raise RuntimeError("the model gave no answer")
         return found()
 
-    monkeypatch.setattr(llm, "extract", extract)
+    monkeypatch.setattr(mapper, "extract", extract)
     assert kpi.main(["--docs", other, DOC], out_dir=out, clean_dir=clean) == 1
     assert (out / f"{DOC}.jsonl").exists() and not (out / f"{other}.jsonl").exists()
     assert f"{other}: failed, RuntimeError: the model gave no answer" in capsys.readouterr().err
@@ -84,7 +84,7 @@ def test_a_report_with_decimal_commas_gets_no_values_and_a_note(dirs, monkeypatc
     cells = [{"text": t} for t in ("Scope 1", "1.234,5", "0,8", "45,2 %", "12.952")]
     table = {"type": "table", "cells": cells}
     (clean / f"{DOC}.jsonl").write_text(json.dumps(table) + "\n", encoding="utf-8")
-    monkeypatch.setattr(llm, "extract", lambda *a, **k: pytest.fail("no model call"))
+    monkeypatch.setattr(mapper, "extract", lambda *a, **k: pytest.fail("no model call"))
     assert kpi.main(["--docs", DOC], out_dir=out, clean_dir=clean) == 0
     assert (out / f"{DOC}.jsonl").read_text() == ""
     meta = json.loads((out / f"{DOC}.meta.json").read_text())

@@ -37,9 +37,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval import reference_jury
-from esg.extraction import llm
 from esg.indexing import index
 from esg.indexing.chunks import Chunk, n_words
 from esg.ingestion.manifest import display_name, load_reports

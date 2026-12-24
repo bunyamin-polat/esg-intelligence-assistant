@@ -31,9 +31,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, create_model
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import gate
-from esg.extraction import llm
 from esg.extraction.kpi import read_elements
 from esg.ner.extractors import company_name
 from esg.summarization import summaries as stage

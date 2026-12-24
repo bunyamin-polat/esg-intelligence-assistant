@@ -28,8 +28,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from esg import tracing
-from esg.extraction import llm
+from esg import llm, tracing
 from esg.indexing.chunks import Chunk, within_budget
 from esg.qa.verify import unsupported
 

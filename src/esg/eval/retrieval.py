@@ -41,7 +41,7 @@ from typing import Any
 from esg import paths, viewer
 from esg.eval import gate
 from esg.eval.qa import GOLD_DIR, ORIGINS, QAGold, Question, load_gold
-from esg.extraction.llm import pdf_of
+from esg.extraction.mapper import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
 from esg.indexing.retrieval import (
     BM25_WEIGHT,

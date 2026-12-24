@@ -32,8 +32,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 
 PATH = paths.DATA / "app" / "jury.sqlite"
 ROLE = "qa_jury"

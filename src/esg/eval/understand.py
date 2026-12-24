@@ -27,10 +27,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import gate
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.qa import understand
 from esg.qa.understand import Turn, Understood
 

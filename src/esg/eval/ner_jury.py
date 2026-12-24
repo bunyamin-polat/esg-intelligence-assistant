@@ -32,10 +32,9 @@ from typing import Any
 
 import yaml
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval import ner as ner_eval
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.ner.extractors import (
     SCOPE,
     LLMExtractor,

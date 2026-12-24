@@ -33,8 +33,7 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, create_model
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
 from esg.qa.answer import (

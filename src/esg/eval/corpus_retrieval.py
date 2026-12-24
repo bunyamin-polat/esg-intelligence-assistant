@@ -34,9 +34,8 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from esg import paths
+from esg import llm, paths
 from esg.eval.corpus import CORPUS_DIR, Place, load_corpus
-from esg.extraction import llm
 from esg.indexing import index as idx_mod
 from esg.indexing import retrieval as ret_mod
 from esg.indexing.chunks import Chunk, within_budget

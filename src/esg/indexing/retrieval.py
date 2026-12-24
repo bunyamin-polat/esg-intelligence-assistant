@@ -27,8 +27,8 @@ import bm25s
 import Stemmer
 from bm25s.stopwords import STOPWORDS_EN_PLUS
 
-from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
+from esg.llm import model_config
 
 RETRIEVERS = ("keyword", "bm25", "embedding", "hybrid")
 SETTINGS = model_config("retrieval")  # configs/models.yaml, chosen in E5, E6 and E6b
@@ -57,7 +57,7 @@ PROMPTS = {
 def prompts_of(model: str) -> tuple[str, str]:
     """The (query, document) templates of an embedding model; a server of your own takes the
     text as it is."""
-    from esg.extraction import llm
+    from esg import llm
 
     where, name_there = llm.provider(model)
     if where not in ("openrouter", "ollama"):
@@ -117,7 +117,7 @@ def ollama_embed(model: str) -> tuple[Embed, Embed]:
     """Functions that embed questions and chunks with an Ollama model, with its prompts; a model
     named `openrouter:<id>` is called through OpenRouter's embeddings API instead (E13), and one
     on a server of your own (configs/models.yaml `servers`) through that server's."""
-    from esg.extraction import llm
+    from esg import llm
 
     query, document = prompts_of(model)
     where, model = llm.provider(model)
@@ -151,7 +151,7 @@ def openrouter_embed(
     `base_url`; tokens and cost go to the LLM usage ledger like a chat call's."""
     from openai import OpenAI
 
-    from esg.extraction import llm
+    from esg import llm
 
     client = OpenAI(
         base_url=base_url or llm.OPENROUTER_URL, api_key=key or llm.secret("OPENROUTER_API_KEY")

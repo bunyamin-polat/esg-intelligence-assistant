@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from esg.extraction import llm
+from esg import llm
 
 
 def test_results_keep_the_items_order_while_the_calls_run_at_once() -> None:

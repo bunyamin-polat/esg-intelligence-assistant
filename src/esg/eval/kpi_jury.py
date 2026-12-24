@@ -37,10 +37,10 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import viewer
+from esg import llm, viewer
 from esg.eval.kpi import GOLD_DIR, same
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
+from esg.extraction import mapper
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
 
@@ -138,7 +138,7 @@ def image_prompt(doc_id: str, page: int, image: str, schema: Schema) -> list[Any
     from langchain_core.messages import HumanMessage
 
     text = (llm.PROMPTS / IMAGE_PROMPT).read_text(encoding="utf-8")
-    for key, value in {"metrics": llm.metric_lines(schema), "report": doc_id,
+    for key, value in {"metrics": mapper.metric_lines(schema), "report": doc_id,
                        "page": str(page)}.items():  # fmt: skip
         text = text.replace("{{" + key + "}}", value)
     picture = {"type": "image_url", "image_url": {"url": image}}
@@ -212,7 +212,7 @@ def build_prompt(
 ) -> str:
     text = (llm.PROMPTS / prompt_name).read_text(encoding="utf-8")
     fills = {
-        "metrics": llm.metric_lines(schema),
+        "metrics": mapper.metric_lines(schema),
         "report": doc_id,
         "page": str(page),
         "tables": format_tables(tables),
@@ -494,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     elements, _ = viewer.read_clean(args.doc)
-    pdf_path = llm.pdf_of(args.doc)
+    pdf_path = mapper.pdf_of(args.doc)
     if args.source == "tables" and not elements:
         print(f"{args.doc}: no clean output; run the pipeline first", file=sys.stderr)
         return 1

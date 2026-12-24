@@ -5,8 +5,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from esg import llm
 from esg.api import app as api
-from esg.extraction import llm
 from esg.qa import jury
 
 

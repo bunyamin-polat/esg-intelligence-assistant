@@ -32,13 +32,12 @@ from functools import partial
 from importlib.metadata import version
 from typing import Any
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import gate
 from esg.eval.qa import GOLD_DIR, ORIGINS, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
-from esg.extraction import llm
-from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
+from esg.llm import model_config
 from esg.qa.answer import CONTEXTS, Answer, answer_question
 
 EXPERIMENT = "qa"

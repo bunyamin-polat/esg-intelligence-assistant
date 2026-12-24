@@ -29,10 +29,10 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from esg import paths
-from esg.extraction import llm, pdf_tables, tables, values
+from esg import llm, paths
+from esg.extraction import pdf_tables, tables, values
 from esg.extraction.kpi import ollama_running, read_elements
-from esg.extraction.llm import pdf_of
+from esg.extraction.mapper import pdf_of
 from esg.indexing import chunks as chunking
 from esg.indexing import rerank, retrieval
 from esg.indexing.chunks import Chunk, chunk_elements

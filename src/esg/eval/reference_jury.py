@@ -25,9 +25,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import viewer
+from esg import llm, viewer
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 
 PROMPT = "reference_jury_v1.md"
 PAGE_CHARS = 20000  # of one evidence page: an index page ran to 10,000 (6,000 cut AMD's SBTi)

@@ -167,9 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     import time
     from dataclasses import asdict
 
-    from esg import viewer
+    from esg import llm, viewer
     from esg.eval import gate
-    from esg.extraction import llm
     from esg.ner.extractors import EXTRACTORS, UNITS, make_extractor
 
     parser = argparse.ArgumentParser(description="Score entity extractors (E7, E8).")

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from esg.extraction import llm
+from esg import llm
 
 CONFIG = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 512}
 

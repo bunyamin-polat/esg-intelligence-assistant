@@ -131,7 +131,7 @@ class Settings:
 
     def has_key(self) -> bool:
         """Whether OPENROUTER_API_KEY is set, in the environment or .env; never its value."""
-        from esg.extraction.llm import secret
+        from esg.llm import secret
 
         return bool(secret("OPENROUTER_API_KEY"))
 

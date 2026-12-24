@@ -26,10 +26,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval.corpus import CORPUS_DIR, CorpusGold
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.ingestion.manifest import display_name
 from esg.storage import queries

@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from fpdf import FPDF
 
-from esg.extraction import llm
+from esg import llm
+from esg.extraction import mapper
 from esg.extraction.pdf_tables import readable
 from esg.extraction.schema import load_schema
 from esg.extraction.values import parse_value
@@ -80,22 +81,22 @@ def test_a_readable_table_is_left_as_parsed(water_pdf: Path) -> None:
 
 def test_the_mapper_reads_a_rebuilt_table(water_pdf, monkeypatch: pytest.MonkeyPatch) -> None:
     schema = load_schema()
-    rows_model = llm.output_model(tuple(schema.metrics))
+    rows_model = mapper.output_model(tuple(schema.metrics))
     answer = rows_model(
         rows=[{"row": 1, "label": "Water withdrawal", "metric": "water_withdrawal",
                "unit": "", "boundary": "ghg_protocol"}]
     )  # fmt: skip
     monkeypatch.setattr(llm, "ask", lambda prompt, output, config: answer)
-    monkeypatch.setattr(llm, "pdf_of", lambda doc_id: water_pdf)
+    monkeypatch.setattr(mapper, "pdf_of", lambda doc_id: water_pdf)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [broken_table()], schema, stats, pdf_fallback=True)
+    found = mapper.extract(mapper.MAPPER, "r", [broken_table()], schema, stats, pdf_fallback=True)
     assert [(o.fiscal_year, o.value) for o in found] == [
         (2025, 409814),
         (2024, 382636),
         (2023, 376656),
     ]
     assert stats["tables_rebuilt_from_pdf"] == 1
-    assert llm.extract(llm.MAPPER, "r", [broken_table()], schema, pdf_fallback=False) == []
+    assert mapper.extract(mapper.MAPPER, "r", [broken_table()], schema, pdf_fallback=False) == []
 
 
 def piece(n_columns: int) -> dict:

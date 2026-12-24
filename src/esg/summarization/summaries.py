@@ -43,8 +43,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, create_model
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name

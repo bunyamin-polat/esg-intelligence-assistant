@@ -32,11 +32,10 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import gate
 from esg.eval.answers import CHANGE_TOLERANCE, TOLERANCE, numbers_in, supported
 from esg.eval.qa import Origin
-from esg.extraction import llm
 
 CORPUS_DIR = paths.EVAL / "qa_corpus"
 EXPERIMENT = "qa_corpus"

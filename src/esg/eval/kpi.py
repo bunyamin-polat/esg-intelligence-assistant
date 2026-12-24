@@ -40,9 +40,9 @@ from typing import Any
 
 import yaml
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval import gate
-from esg.extraction import checks, llm, rules
+from esg.extraction import checks, mapper, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import Schema, load_schema
 from esg.extraction.values import parse_value
@@ -53,7 +53,7 @@ EXPERIMENT = "kpi-extraction"
 Method = Callable[..., list[Observation]]  # (doc_id, elements, schema, stats, pages)
 METHODS: dict[str, Method] = {
     rules.METHOD: rules.extract,
-    llm.MAPPER: partial(llm.extract, llm.MAPPER),
+    mapper.MAPPER: partial(mapper.extract, mapper.MAPPER),
 }
 
 
@@ -257,12 +257,12 @@ def method_options(
 ) -> dict[str, Any]:
     """Keyword options of an LLM method: the model, the prompt file, the one-row rule, the PDF
     fallback, and role settings that override configs/models.yaml (E21)."""
-    if method != llm.MAPPER:
+    if method != mapper.MAPPER:
         return {}
     config = llm.model_config()
     return {
         "model": model or config["model"],
-        "prompt": llm.prompt_file(method, config, prompt),
+        "prompt": mapper.prompt_file(method, config, prompt),
         "one_row": False if all_rows else config.get("one_row_per_metric", True),
         "pdf_fallback": pdf_fallback or config.get("pdf_fallback", False),
     } | ({"overrides": overrides} if overrides else {})
