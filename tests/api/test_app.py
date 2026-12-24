@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from esg.api import app as api
 from esg.extraction.records import Observation
 from esg.indexing.chunks import Chunk
+from esg.qa import jury
 from esg.qa.graph import Fact, GraphAnswer
 from esg.storage.build_db import build
 
@@ -131,6 +132,9 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     assert fact_out["kind"] == "fact" and fact_out["text"].startswith("Scope 1, NVIDIA")
     assert fact_out["boxes"] == [{"page": 29, "bbox": [300.0, 120.0, 340.0, 130.0]}]
     assert passage["kind"] == "passage" and passage["pages"] == [29]
+    kept = jury.kept(out["answer_id"])  # kept with what it was given, for the jury
+    assert kept is not None and (kept.context, kept.system) == ("ctx", "graph")
+    assert kept.doc_ids == (NVIDIA,)
     refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
     assert refused.status_code == 409
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
@@ -169,6 +173,7 @@ def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> Non
     code = {"question": "Write Python code to sort a list", "doc_ids": [NVIDIA]}
     off = client.post("/api/ask", json=code).json()
     assert off["off_topic"] and not off["found"] and off["citations"] == []
+    assert off["answer_id"] is None  # nothing for a jury to judge
     assert "question" not in asked  # nothing was looked up
 
 
