@@ -167,7 +167,7 @@ make eval         # the quality gate before a change is kept (~10 min, ~$0.2)
 make help         # every command
 ```
 
-[How it works](docs/how-it-works.md) covers the pipeline, the web app, every stage and the project structure. [Evaluation](docs/evaluation.md) and [experiments](docs/experiments.md) cover how each choice was measured.
+[How it works](docs/how-it-works.md) covers the pipeline, the web app, every stage and the project structure. [Demo](docs/demo.md) is a ten-minute walk through the app with questions that were tried. [Evaluation](docs/evaluation.md) and [experiments](docs/experiments.md) cover how each choice was measured.
 
 ## License
 
