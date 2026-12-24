@@ -245,6 +245,70 @@ export interface Job {
   stages: { name: string; state: 'pending' | 'running' | 'done' | 'failed'; seconds: number | null }[]
 }
 
+/** A juror's word on one claim of an answer. */
+export interface Claim {
+  claim: string
+  verdict: 'supported' | 'not_supported'
+  reason: string
+}
+
+export type Faithfulness = 'supported' | 'partly' | 'not_supported'
+export type Relevancy = 'relevant' | 'partial' | 'irrelevant'
+
+/** An evaluation run whose answers the jury judged (E19). */
+export interface AnswerRun {
+  id: string
+  name: string
+  day: string
+  set: string // pilot: questions on NVIDIA's FY2025 report; esg5: across five companies
+  system: string // chain (one report) or graph (across reports)
+  model: string
+  prompts: string[]
+  self_juror: string | null // a juror of the answering model's family
+  metrics: Partial<Record<'correctness' | 'answer_faithful' | 'answer_relevancy' | 'unanimous_faith', number>>
+}
+
+export interface JudgedAnswer {
+  run: string
+  id: string
+  type: string | null
+  question: string
+  reference: string | null // the set's reference answer; null when the set words the question differently now
+  answer: string
+  found: boolean | null
+  correctness: number | null
+  faithfulness: Faithfulness | null // two of three jurors
+  relevancy: Relevancy | null
+  jurors: Record<string, { faithfulness: Faithfulness; relevancy: Relevancy; problem: string; claims: Claim[] }>
+}
+
+/** A summary run whose bullets the jury judged (E11, E31). */
+export interface SummaryRun {
+  id: string
+  name: string
+  day: string
+  doc_id: string
+  method: string
+  model: string
+  prompts: string[]
+  metrics: Partial<Record<'bullets' | 'support' | 'at_least_partly' | 'targets_f1', number>>
+}
+
+export interface JudgedBullet {
+  run: string
+  topic: string | null
+  kind: string | null
+  text: string
+  pages: number[]
+  verdict: Faithfulness | null
+  jurors: Record<string, { verdict: Faithfulness; problem: string }>
+}
+
+export interface Judged {
+  answers: { runs: AnswerRun[]; answers: JudgedAnswer[] }
+  summary: { runs: SummaryRun[]; bullets: JudgedBullet[] }
+}
+
 async function send<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) {
@@ -345,6 +409,8 @@ export const api = {
   status: () => get<{ key: boolean }>('/api/status'),
   /** Measured on the reports built; null while too few are. */
   estimates: () => get<Rates | null>('/api/estimates'),
+  /** The answers and summary bullets the jury judged in the evaluation runs. */
+  judged: () => get<Judged>('/api/judged'),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))
