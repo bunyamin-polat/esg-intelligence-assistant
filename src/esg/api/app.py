@@ -676,7 +676,7 @@ def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
     return {
         "answer": out.answer, "found": out.found, "value": out.value, "unit": out.unit,
         "system": "graph" if hasattr(out, "route") else "chain",
-        "route": getattr(out, "route", None), "verified": getattr(out, "verified", True),
+        "route": getattr(out, "route", None), "verified": getattr(out, "verified", False),
         "unverified": list(getattr(out, "unverified", ())), "seconds": out.seconds,
         "valid": out.valid, "citations": cited,
     }  # fmt: skip
