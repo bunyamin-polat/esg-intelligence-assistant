@@ -36,7 +36,7 @@ def test_tables_are_not_read() -> None:
 
 class FakeExtractor:
     run_config = {"model": "m"}
-    prompt_file = "ner_llm_v2.md"
+    prompt_file = "ner_llm_v3.md"
     unit = "page"
 
     def __init__(self) -> None:

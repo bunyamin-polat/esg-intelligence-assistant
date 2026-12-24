@@ -54,7 +54,6 @@ Method = Callable[..., list[Observation]]  # (doc_id, elements, schema, stats, p
 METHODS: dict[str, Method] = {
     rules.METHOD: rules.extract,
     llm.MAPPER: partial(llm.extract, llm.MAPPER),
-    llm.WRITER: partial(llm.extract, llm.WRITER),
 }
 
 
@@ -258,7 +257,7 @@ def method_options(
 ) -> dict[str, Any]:
     """Keyword options of an LLM method: the model, the prompt file, the one-row rule, the PDF
     fallback, and role settings that override configs/models.yaml (E21)."""
-    if method not in (llm.MAPPER, llm.WRITER):
+    if method != llm.MAPPER:
         return {}
     config = llm.model_config()
     return {

@@ -80,7 +80,7 @@ def test_a_readable_table_is_left_as_parsed(water_pdf: Path) -> None:
 
 def test_the_mapper_reads_a_rebuilt_table(water_pdf, monkeypatch: pytest.MonkeyPatch) -> None:
     schema = load_schema()
-    rows_model, _ = llm.output_models(tuple(schema.metrics))
+    rows_model = llm.output_model(tuple(schema.metrics))
     answer = rows_model(
         rows=[{"row": 1, "label": "Water withdrawal", "metric": "water_withdrawal",
                "unit": "", "boundary": "ghg_protocol"}]

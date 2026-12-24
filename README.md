@@ -337,7 +337,6 @@ Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports (
 
 ```bash
 uv run python -m esg.eval.ner      # score the extractors on the gold set, logged to MLflow
-uv run python -m esg.eval.profile  # E9: fixed questions against reading every page
 ```
 
 ## Summaries

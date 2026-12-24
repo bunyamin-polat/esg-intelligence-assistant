@@ -644,7 +644,7 @@ A run of `whole` that does not answer gives no summary at all. On the pilot, one
 
 ## Gold set review
 
-The gold sets were drafted by one model family and checked by one person. Two models from other families, GPT-6.2 Astra and Gemini 4 Argon, then reviewed every item (`python -m esg.eval.review`):
+The gold sets were drafted by one model family and checked by one person. Two models from other families, GPT-6.2 Astra and Gemini 4 Argon, then reviewed every item (`python -m esg.eval.review` (in the `v0.10.0` tag)):
 - the 12 NER pages;
 - the 3 KPI files;
 - the 20 QA questions.
@@ -685,7 +685,7 @@ Rule, fixed before the run: an API model replaces the local Qwen for a task if i
 
 Two builds of the corpus with nearly the same code differed in about 33 of 475 KPI values. Amazon's Scope 2 row, which names no method, was read in one build and left out in the next; three energy tables were lost when the model looped until its token bound twice. Mapped again three times, the same tables gave different answers. The cause was not the prompt: OpenRouter sends each call to whichever of about 15 providers is free, each running the 8-bit model on its own kernels, and the model thinks before it answers (`reasoning_effort: low`), which temperature 0 and a seed do not make repeatable on every provider.
 
-`esg.eval.stability` maps the tables of [`eval/kpi_stability.yaml`](../eval/kpi_stability.yaml), the eight that varied, five times each and counts how many runs give each table's most common set of values. The settings that stayed stable were then scored on the gold sets.
+`esg.eval.stability` (in the `v0.10.0` tag) maps the tables of [`eval/kpi_stability.yaml`](../eval/kpi_stability.yaml), the eight that varied, five times each and counts how many runs give each table's most common set of values. The settings that stayed stable were then scored on the gold sets.
 
 | Setting | Agreement | Tables stable in 5 of 5 runs | Time | Cost | Answers looping to the bound |
 | --- | --- | --- | --- | --- | --- |
@@ -808,7 +808,7 @@ No wrong value before or after. The Equinix and Micron sets showed the errors, s
 
 ## Semantic QA quality and model tier (E19)
 
-Deterministic QA scoring (`esg.eval.answers`, `esg.eval.corpus`) verifies key facts, numeric tolerance, citations, and printed numbers, but cannot catch unsupported qualitative claims or answers that dodge part of the question. `esg.eval.qa_quality` (`prompts/qa_judge_v1.md`) pairs those deterministic metrics with a three-model jury (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) that sees the exact report-period header, SQLite facts, and retrieved passages given to the answering model:
+Deterministic QA scoring (`esg.eval.answers`, `esg.eval.corpus`) verifies key facts, numeric tolerance, citations, and printed numbers, but cannot catch unsupported qualitative claims or answers that dodge part of the question. `esg.eval.qa_quality` (in the `v0.10.0` tag) (`prompts/qa_judge_v1.md`) pairs those deterministic metrics with a three-model jury (`GPT-6.2 Sol`, `Gemini 4 Hydrogen`, `Claude Sonnet 5.5`) that sees the exact report-period header, SQLite facts, and retrieved passages given to the answering model:
 
 - **Claim-level faithfulness:** each juror independently decomposes the answer into atomic factual claims, marks each `supported` or `not_supported` against the context, and emits an answer-level verdict (`supported` / `partly` / `not_supported`). Per question, `claim_faithfulness` is the median supported-claim ratio across jurors and `answer_faithful` is the 2-of-3 majority.
 - **Answer relevancy:** 2-of-3 majority on `relevant` (1.0), `partial` (0.5), or `irrelevant` (0.0).
@@ -1015,7 +1015,7 @@ With it, `make eval` passes every gate. Against its last run without the reranke
 
 **Question.** E5 chose section chunks of up to 380 words on the pilot's 20 questions, before the reranker (E28) and before a set over every report existed. Is 380 still right, and does a parent document retriever (search small paragraphs, give the model their section) find more?
 
-**Method.** `esg.eval.chunking` builds each variant as the index stage builds the app's index (same chunking code, Voyage 4 large, ChromaDB), into its own folder under `data/index/experiments/`, and searches it with the app's `index.load_retriever`; only the chunks differ. Variants: sections cut at 380 words (the app's), 200 and 600 words; and `parent`, which searches the paragraph chunks of E5 (16,398 chunks) and gives each found paragraph's 380-word section, each once. Table rows are one chunk each in every variant. Embeddings are cached by text and the cache starts from the app's index, so only new texts were embedded (the whole experiment, with its reranker runs, cost about $0.55). Scores and sets as in E28; 68 `reports25` questions in their own report, paraphrased, and among all 25 reports; the pilot; `esg25_text`.
+**Method.** `esg.eval.chunking` (in the `v0.10.0` tag) builds each variant as the index stage builds the app's index (same chunking code, Voyage 4 large, ChromaDB), into its own folder under `data/index/experiments/`, and searches it with the app's `index.load_retriever`; only the chunks differ. Variants: sections cut at 380 words (the app's), 200 and 600 words; and `parent`, which searches the paragraph chunks of E5 (16,398 chunks) and gives each found paragraph's 380-word section, each once. Table rows are one chunk each in every variant. Embeddings are cached by text and the cache starts from the app's index, so only new texts were embedded (the whole experiment, with its reranker runs, cost about $0.55). Scores and sets as in E28; 68 `reports25` questions in their own report, paraphrased, and among all 25 reports; the pilot; `esg25_text`.
 
 | Set (questions) | Variant | R@budget, no reranker | MRR@10, no reranker | R@budget, `rerank-3` | MRR@10, `rerank-3` |
 | --- | --- | --- | --- | --- | --- |
@@ -1051,7 +1051,7 @@ On the pilot every variant keeps `R@budget` 1.000 with the reranker, as written 
 
 **Question.** The app keeps its chunk embeddings in ChromaDB, embedded in the process (an HNSW graph, cosine). Would another store find other chunks, answer faster, or make the app easier to run? The usual alternatives are an embedded columnar store (LanceDB), a vector database server (Qdrant), and vectors in Postgres (pgvector).
 
-**Method.** `esg.eval.vectordb` takes the 11,434 vectors of the app's index as they are (Voyage 4 large, 1,024 dimensions; the 25 reports and three uploads), so nothing is embedded again, and builds each store from them under `data/index/experiments/vectordb/`. An exact search (NumPy, every vector compared) is the reference. The 82 questions of `reports25` and `esg25_text` are asked of each store for their 50 nearest chunks, filtered to the question's own reports as the app filters them, and again over all reports of a set. Then the app's search (BM25 + embeddings, no reranker; `index.load_retriever`'s retrievers with the store in place of Chroma) runs on the 68 `reports25` questions.
+**Method.** `esg.eval.vectordb` (in the `v0.10.0` tag) takes the 11,434 vectors of the app's index as they are (Voyage 4 large, 1,024 dimensions; the 25 reports and three uploads), so nothing is embedded again, and builds each store from them under `data/index/experiments/vectordb/`. An exact search (NumPy, every vector compared) is the reference. The 82 questions of `reports25` and `esg25_text` are asked of each store for their 50 nearest chunks, filtered to the question's own reports as the app filters them, and again over all reports of a set. Then the app's search (BM25 + embeddings, no reranker; `index.load_retriever`'s retrievers with the store in place of Chroma) runs on the 68 `reports25` questions.
 
 | Store | Built in | On disk | Share of the exact 50, own reports / all | Milliseconds, median (own / all) | App search R@budget / MRR, own reports | Same, among all 25 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1074,7 +1074,7 @@ Milliseconds vary between runs by a few (the IVF-PQ index answered in 1.6 ms in 
 **Decision (D121).** Keep ChromaDB: it finds what an exact search finds, and nothing else in the app waits on it. The choice of store is one of running it rather than of results: for the deployment (Phase 11), LanceDB stands out, because it opens its tables straight from object storage (`gs://…`, per its documentation, not measured here), so the index can live in a bucket without a server.
 
 ```bash
-uv run --group vectordb python -m esg.eval.vectordb   # the stores need the `vectordb` group
+git switch --detach v0.10.0 && uv run --group vectordb python -m esg.eval.vectordb   # in the tag
 ```
 
 ## Summary call settings (E31)

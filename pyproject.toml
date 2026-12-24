@@ -70,7 +70,3 @@ parse = [
     "torch>=2.15.0",
     "torchvision>=0.29.2",
 ]
-vectordb = [
-    "lancedb>=0.42.1",
-    "qdrant-client>=1.20.1",
-]

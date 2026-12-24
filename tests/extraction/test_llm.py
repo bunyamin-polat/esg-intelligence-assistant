@@ -6,13 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from esg.eval.kpi import Gold, score
 from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.extraction.tables import Grid, layout
 
 SCHEMA = load_schema()
-ROWS, VALUES = llm.output_models(tuple(SCHEMA.metrics))
+ROWS = llm.output_model(tuple(SCHEMA.metrics))
 
 
 def table(rows: list[list[str]]) -> dict:
@@ -103,25 +102,6 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
     assert (stats["rejected_label"], stats["rejected_no_row"], stats["llm_calls"]) == (1, 1, 1)
 
 
-def test_writer_values_are_cited_where_the_table_holds_them(monkeypatch) -> None:
-    answer = VALUES(
-        values=[
-            {"label": "GHGP-aligned", "metric": "scope3", "fiscal_year": 2025,
-             "value": 4023000, "unit": "tCO2e", "boundary": "ghg_protocol"},
-            {"label": "Scope 1", "metric": "scope1", "fiscal_year": 2025, "value": 86000,
-             "unit": "tCO2e", "boundary": "ghg_protocol"},  # not in the table
-        ]
-    )  # fmt: skip
-    canned(monkeypatch, answer)
-    stats: Counter = Counter()
-    real, invented = llm.extract(llm.WRITER, "r", [ALPHABET_LIKE], SCHEMA, stats)
-    assert (real.row, real.col, real.cell_text, real.value_std) == (4, 3, "4,023,000", 4023000)
-    assert (invented.row, invented.cell_text, invented.bbox) == (-1, "", None)
-    assert stats["value_not_in_table"] == 1
-    gold = Gold("r", "draft", {("scope1", 2025): 86100.0}, {("scope1", 2025): (90, "Scope 1")})
-    assert score([invented], gold).ungrounded == 1
-
-
 def test_an_answer_that_does_not_parse_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
     canned(monkeypatch, None)
     stats: Counter = Counter()
@@ -183,13 +163,12 @@ def test_one_row_per_metric_keeps_the_row_with_a_schema_label(monkeypatch) -> No
     assert {o.label for o in all_rows} == {"Fuels purchased", "Energy used"}
 
 
-def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     prompts = canned(monkeypatch, ROWS(rows=[]))
-    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="kpi_mapper_v2.md")
-    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="kpi_mapper_v1.md")
-    v2, v1 = prompts
-    assert "A row that reports" in v2 and "a part of a metric is not that metric" in v2
-    assert "a part of a metric" not in v1
+    (tmp_path / "mine.md").write_text("My own prompt for {{company}}.")
+    monkeypatch.setattr(llm, "PROMPTS", tmp_path)
+    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="mine.md")
+    assert prompts[0].startswith("My own prompt for")
 
 
 def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) -> None:
