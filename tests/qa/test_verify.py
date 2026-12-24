@@ -12,3 +12,10 @@ def test_numbers_are_checked_against_the_sources_and_the_question() -> None:
 
 def test_a_number_not_found_is_named_once() -> None:
     assert verify.unsupported("13,000 MT, then 13,000 MT again.", "12,952", "?") == ["13000"]
+
+
+def test_names_with_digits_are_not_values_and_fiscal_years_are_years() -> None:
+    source = "GHG Emissions (MT) › Scope 1: FY2025 12,952 · [C1] (p. 29)"
+    assert verify.unsupported("Scope 1 was 12,952 MT CO2e in FY25 [C1].", source, "?") == []
+    assert verify.unsupported("CH4 and PM2.5 were not reported.", "nothing", "?") == []
+    assert verify.unsupported("Scope 1 was 12,952 in FY24.", source, "?") == ["2024"]

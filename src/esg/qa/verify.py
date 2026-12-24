@@ -11,12 +11,17 @@ from __future__ import annotations
 import re
 
 from esg.numbers import grouped
+from esg.summarization.check import years
 
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# a number not glued to the letters before it: the digits of "CO2e", "PM2.5" or "[C1]" are part
+# of a name, not a value (nor is the rest of such a name read as a number of its own)
+NUMBER = re.compile(r"(?<![A-Za-z\d.,])\d[\d,]*(?:\.\d+)?")
 
 
 def plain_numbers(text: str) -> list[str]:
-    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(text)]
+    """The numbers `text` writes, without thousands separators, a fiscal-year label as its year
+    ("FY25" is 2025, as the summaries' check reads it, E31)."""
+    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(years(text))]
 
 
 def unsupported(answer: str, source: str, question: str) -> list[str]:
