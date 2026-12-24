@@ -154,6 +154,40 @@ def test_an_unparsed_answer_leaves_its_part_out() -> None:
     assert summary["topics"] == [] and stats["invalid_output"] == 1
 
 
+def test_an_answer_that_does_not_parse_is_asked_once_more_a_little_warmer() -> None:
+    """T186: a batch looping on spaces to its bound at temperature 0 answers at 0.3."""
+    note = {"notes": [{"topic": "climate", "text": "Scope 1 was 12,952 MT CO2e.", "page": 11}],
+            "targets": []}  # fmt: skip
+    section = {"state": [{"text": "Scope 1 was 12,952 MT CO2e in FY25.", "pages": [11]}],
+               "targets": []}  # fmt: skip
+    temperatures = []
+
+    def model(prompt, output, config):
+        temperatures.append((output.__name__, config["temperature"]))
+        if config["temperature"] == 0:
+            return None if output.__name__ == "Notes" else output.model_validate(section)
+        return output.model_validate(note)
+
+    summary, stats = stage.summarize(DOC, ELEMENTS, settings("map_reduce") | {"batch_words": 999},
+                                     model)  # fmt: skip
+    assert temperatures[:2] == [("Notes", 0), ("Notes", stage.RETRY_TEMPERATURE)]
+    assert stats["asked_warmer"] == 1 and stats["invalid_output"] == 0
+    assert summary["topics"][0]["state"][0]["text"] == "Scope 1 was 12,952 MT CO2e in FY25."
+    assert ("Section", stage.RETRY_TEMPERATURE) not in temperatures  # it parsed: not asked again
+
+
+def test_an_answer_that_never_parses_is_asked_with_each_seed_and_counted_once() -> None:
+    calls = []
+
+    def model(prompt, output, config):
+        calls.append((config["temperature"], config["seed"]))
+
+    summary, stats = stage.summarize(DOC, ELEMENTS, settings("whole"), model)
+    warm = stage.RETRY_TEMPERATURE
+    assert calls == [(0, 42), (warm, 43), (warm, 44)] and stats["invalid_output"] == 1
+    assert summary["topics"] == [] and stats["asked_warmer"] == 2
+
+
 def test_a_report_is_summarized_once_until_its_inputs_change(tmp_path, monkeypatch) -> None:
     clean = tmp_path / "clean"
     clean.mkdir()

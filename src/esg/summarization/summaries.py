@@ -9,6 +9,11 @@ base and target year, status, progress, pages). Two methods, compared in E11:
   the notes (reduce); a target stated on several pages is merged by code;
 - `whole`: one call reads the whole report and writes the summary.
 
+An answer that does not parse is asked again, a little above temperature 0, up to twice with
+new seeds (T186): a call that runs on to its token bound writing nothing but spaces inside its
+JSON loops the same way every time at temperature 0, and ends normally when asked again just
+above it.
+
 Code checks what the model wrote. A cited page must be one the model read (one cited by a note
 in map_reduce); a bullet left citing no page is dropped. Every number of a bullet or target must
 appear on a page it cites; those that do not are listed in its `unverified` (`check`). The
@@ -57,6 +62,12 @@ STATUS = ("achieved", "on_track", "not_met", "new", "not_stated")
 PAGE_REF = re.compile(r"\s*[(\[]\s*(?:p\.|pp\.|page)\s*\d+(?:\s*[,;–-]\s*(?:p\.\s*)?\d+)*\s*[)\]]")
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
+# T186: on nvidia_fy2021_csr, 4 of 12 page batches ran on to their token bound writing only spaces,
+# on both pinned providers; asked again at 0.3, all four answered in 800-1,900 tokens. Only a
+# failed call is asked warmer, so the answers that parse are those temperature 0 gives. A warmer
+# call can loop too (1 of 3 in a whole run), so a second one draws with another seed.
+RETRY_TEMPERATURE = 0.3
+RETRY_SEEDS = (43, 44)
 
 
 def config() -> dict[str, Any]:
@@ -284,9 +295,9 @@ def summarize(
 ) -> tuple[dict[str, Any], Counter]:
     """The summary of one report, {"topics": [...], "targets": [...]}, and the run's counts."""
     settings = settings or config()
-    ask = ask or llm.ask
-    pages = page_texts(elements)
     stats: Counter = Counter()
+    ask = warmer_on_failure(ask or llm.ask, stats)
+    pages = page_texts(elements)
     method = settings["method"]
     if method == "whole":
         topics, targets = summarize_whole(doc_id, pages, settings, ask, stats)
@@ -295,6 +306,22 @@ def summarize(
     else:
         raise ValueError(f"unknown summary method {method!r}")
     return {"doc_id": doc_id, "method": method, "topics": topics, "targets": targets}, stats
+
+
+def warmer_on_failure(ask: Ask, stats: Counter) -> Ask:
+    """`ask`, with an answer that does not parse asked again at RETRY_TEMPERATURE, once per seed
+    of RETRY_SEEDS until one parses."""
+
+    def asking(prompt: str, output: type[BaseModel], config: dict[str, Any]) -> Any:
+        answer = ask(prompt, output, config)
+        for seed in RETRY_SEEDS:
+            if answer is not None:
+                break
+            stats["asked_warmer"] += 1
+            answer = ask(prompt, output, config | {"temperature": RETRY_TEMPERATURE, "seed": seed})
+        return answer
+
+    return asking
 
 
 def common_fills(doc_id: str, settings: dict[str, Any]) -> dict[str, Any]:
