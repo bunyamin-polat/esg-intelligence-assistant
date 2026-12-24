@@ -147,16 +147,6 @@ Each choice was made by experiment against measured alternatives. The experiment
     <td></td>
     <td></td>
   </tr>
-  <tr>
-    <th align="left">Tried or measured, not kept</th>
-    <td align="center"><img src="docs/assets/stack/huggingface.svg" width="44" alt=""><br><sub>GLiNER, NuExtract</sub></td>
-    <td align="center"><img src="docs/assets/stack/cohere.svg" width="44" alt=""><br><sub>Cohere rerank</sub></td>
-    <td align="center"><img src="docs/assets/stack/lancedb.svg" width="44" alt=""><br><sub>LanceDB</sub></td>
-    <td align="center"><img src="docs/assets/stack/qdrant.svg" width="44" alt=""><br><sub>Qdrant</sub></td>
-    <td align="center"><img src="docs/assets/stack/airflow.svg" width="44" alt=""><br><sub>Airflow</sub></td>
-    <td align="center"><img src="docs/assets/stack/dvc.svg" width="44" alt=""><br><sub>DVC</sub></td>
-    <td></td>
-  </tr>
 </table>
 
 ## Good to know
