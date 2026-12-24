@@ -58,6 +58,12 @@ def answers_kept_apart(tmp_path_factory: pytest.TempPathFactory, monkeypatch) ->
 
 
 @pytest.fixture(autouse=True)
+def jury_kept_apart(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """Each test keeps the answers for the jury in its own file, never in data/app (esg.qa.jury)."""
+    monkeypatch.setattr("esg.qa.jury.PATH", tmp_path_factory.mktemp("jury") / "jury.sqlite")
+
+
+@pytest.fixture(autouse=True)
 def no_hosted_reranker(monkeypatch: pytest.MonkeyPatch) -> None:
     """Searches in tests use the first stage alone, whatever configs/models.yaml names, so no test
     calls a rerank API; tests of reranking name their reranker themselves."""

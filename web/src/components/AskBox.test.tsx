@@ -78,6 +78,68 @@ describe('AskBox', () => {
     expect(mark.conversation_id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
+  it('asks the jury about an answer and shows each juror’s claims with the reasons', async () => {
+    const juror = (faithfulness: 'supported' | 'partly', problem = '') => ({
+      faithfulness, relevancy: 'relevant', problem,
+      claims: [{ claim: 'Amazon emitted 15.37 MMT CO2e in 2025.', verdict: faithfulness === 'supported' ? 'supported' : 'not_supported', reason: 'F1 gives it.' }],
+    })
+    const verdict = {
+      answer_id: 'abc123', faithfulness: 'supported', relevancy: 'relevant', unanimous: false,
+      jurors: { 'gpt-6.2-sol': juror('supported'), 'gemini-4-hydrogen': juror('partly', 'The year is not in F1.') },
+      failed: { 'claude-sonnet-5.5': 'APITimeoutError: timed out' }, complete: false, cost_usd: 0.0234, seconds: 21.5,
+      cached: false,
+    }
+    const fetch = vi.fn().mockImplementation(async (url: string) =>
+      url === '/api/answers/abc123/jury'
+        ? new Response(JSON.stringify(verdict), { status: 200 })
+        : streamed({ ...ANSWER, answer_id: 'abc123' }))
+    vi.stubGlobal('fetch', fetch)
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the jury' }))
+    const jury = await screen.findByRole('region', { name: 'The jury' })
+    expect(fetch).toHaveBeenCalledWith('/api/answers/abc123/jury', expect.objectContaining({ method: 'POST' }))
+    expect(jury).toHaveTextContent('2 of 3 jurors · $0.023 · 21.5 s')
+    const gemini = screen.getByRole('region', { name: 'gemini-4-hydrogen' })
+    expect(gemini).toHaveTextContent('Partly supported')
+    expect(gemini).toHaveTextContent('The year is not in F1.')
+    expect(gemini).toHaveTextContent('✗Amazon emitted 15.37 MMT CO2e in 2025. F1 gives it.')
+    expect(screen.getByText('claude-sonnet-5.5 did not answer: APITimeoutError: timed out')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask the jury again' })).toBeInTheDocument()
+  })
+
+  it('says a verdict given before cost nothing, and why the jury could not be asked', async () => {
+    const kept = {
+      answer_id: 'abc123', faithfulness: 'partly', relevancy: 'partial', unanimous: true, failed: {}, complete: true,
+      jurors: { 'gpt-6.2-sol': { faithfulness: 'partly', relevancy: 'partial', problem: '', claims: [] } },
+      cost_usd: 0.03, seconds: 20, cached: true,
+    }
+    let refuse = true
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) => {
+      if (url !== '/api/answers/abc123/jury') return streamed({ ...ANSWER, answer_id: 'abc123' })
+      return refuse
+        ? new Response(JSON.stringify({ detail: 'Asking the jury needs OPENROUTER_API_KEY: add it to .env' }), { status: 409 })
+        : new Response(JSON.stringify(kept), { status: 200 })
+    }))
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the jury' }))
+    expect(await screen.findByText('Asking the jury needs OPENROUTER_API_KEY: add it to .env')).toBeInTheDocument()
+    refuse = false
+    await userEvent.click(screen.getByRole('button', { name: 'Ask the jury' }))
+    const jury = await screen.findByRole('region', { name: 'The jury' })
+    expect(jury).toHaveTextContent('Partly supportedPartly relevant1 of 1 jurors · asked before, at no cost')
+    expect(screen.queryByRole('button', { name: 'Ask the jury again' })).not.toBeInTheDocument()
+  })
+
+  it('offers no jury for an answer the server did not keep', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => streamed({ ...ANSWER, answer_id: null })))
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Who emits most?{Enter}')
+    expect(await screen.findByText(ANSWER.answer)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask the jury' })).not.toBeInTheDocument()
+  })
+
   it('asks an example question and shows an error from the API', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false, status: 409, statusText: 'Conflict', json: async () => ({ detail: 'x is not indexed yet' }) }))

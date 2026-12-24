@@ -21,6 +21,9 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/conversations/{id}          the turns the server keeps for a conversation
     POST /api/feedback                    a reader's mark on an answer: right or wrong, with a
                                           note (esg.qa.feedback)
+    POST /api/answers/{id}/jury           ask a jury of three model families whether an answer
+                                          holds, claim by claim (esg.qa.jury); asked again,
+                                          the verdict it gave, at no cost
     DELETE /api/reports/{doc_id}          take a report out: an upload as a whole, a catalogue
                                           report's build (it can be processed again)
     POST /api/uploads                     a PDF (body): is it in the library, which report is it
@@ -46,6 +49,7 @@ import csv
 import io
 import json
 import os
+import sqlite3
 from collections.abc import Iterator
 from datetime import date
 from functools import lru_cache
@@ -68,6 +72,7 @@ COVERAGE = {"environment only": ["E"], "E, S and G": ["E", "S", "G"]}
 MAX_SCALE = 4.0  # 288 dpi: the page viewer's sharpest zoom on a dense screen
 MAX_UPLOAD_BYTES = 150 * 1024 * 1024
 NO_KEY = "OPENROUTER_API_KEY is not set: add it to .env"
+NO_JURY_KEY = "Asking the jury needs OPENROUTER_API_KEY: add it to .env"
 
 
 def coverage(config: dict[str, Any]) -> list[str]:
@@ -99,6 +104,7 @@ class Settings:
         web_dist: Path | None = None,
         feedback: Path | None = None,
         judged: Path = paths.EVAL / "judged",
+        jury: Path | None = None,
     ) -> None:
         self.db_path = db_path
         self.chunk_dir = chunk_dir
@@ -110,6 +116,7 @@ class Settings:
         self.web_dist = Path(dist) if dist else None  # the built web app, if the API serves it
         self.feedback = feedback  # where the readers' marks go; None: data/app/feedback.sqlite
         self.judged = judged  # the jury's recorded judgements (eval/judged/)
+        self.jury = jury  # answers kept for the jury, its verdicts; None: data/app/jury.sqlite
 
     def reports(self) -> list[Report]:
         return load_reports(uploads=self.uploads / "manifest.csv")
@@ -320,12 +327,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         chunks, retriever = index_of(tuple(body.doc_ids), cfg(request).chunk_dir)
         return chunks, retriever, [Turn(t.question, t.answer) for t in body.history]
 
-    def answered(body: AskRequest, understood: Any, out: Any, chunks: Any) -> dict[str, Any]:
+    def answered(
+        request: Request, body: AskRequest, understood: Any, out: Any, chunks: Any
+    ) -> dict[str, Any]:
         asked = understood.question
         return answer_json(out, {c.chunk_id: c for c in chunks}) | {
             "understood_as": asked if asked.strip() != body.question.strip() else None,
             "off_topic": understood.kind == "off_topic",
+            "answer_id": for_jury(request, body, understood, out),
         }
+
+    def for_jury(request: Request, body: AskRequest, understood: Any, out: Any) -> str | None:
+        """Keep the answer with the text it was given, so the jury can be asked about it; None
+        for an answer with nothing to judge, or when it cannot be kept (the answer still goes)."""
+        from esg.qa import jury
+
+        context = getattr(out, "context_text", None)
+        if understood.kind == "off_topic" or not out.valid or not isinstance(context, str):
+            return None
+        system = "graph" if hasattr(out, "route") else "chain"
+        try:
+            return jury.keep(understood.question, out.answer, out.found, body.doc_ids, system,
+                             context, cfg(request).jury)  # fmt: skip
+        except (OSError, sqlite3.Error):
+            return None
 
     @app.post("/api/ask")
     def ask(request: Request, body: AskRequest) -> dict[str, Any]:
@@ -336,7 +361,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             body.question, body.doc_ids, history, chunks, retriever,
             conversation_id=body.conversation_id,
         )  # fmt: skip
-        return answered(body, understood, out, chunks)
+        return answered(request, body, understood, out, chunks)
 
     @app.post("/api/ask/stream")
     def ask_stream(request: Request, body: AskRequest) -> StreamingResponse:
@@ -355,7 +380,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if kind == "step":
                     event = {"type": "step", "step": value}
                 elif kind == "done":
-                    event = {"type": "answer"} | answered(body, *value, chunks)
+                    event = {"type": "answer"} | answered(request, body, *value, chunks)
                 else:
                     event = {"type": "error", "message": f"{type(value).__name__}: {value}"}
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
@@ -385,6 +410,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )  # fmt: skip
         path = cfg(request).feedback
         return {"id": marks.record(mark) if path is None else marks.record(mark, path)}
+
+    @app.post("/api/answers/{answer_id}/jury")
+    def ask_jury(request: Request, answer_id: str) -> dict[str, Any]:
+        """Ask the jury about an answer the app gave (esg.qa.jury); the verdict it gave before,
+        when it was asked already, at no cost."""
+        from esg.qa import jury
+
+        path = cfg(request).jury
+        found = jury.kept(answer_id, path)
+        if found is None:
+            raise HTTPException(404, "This answer is no longer kept: ask the question again")
+        kept_verdict = jury.verdict_of(found, path)
+        if kept_verdict is not None:
+            return kept_verdict
+        if not cfg(request).has_key():
+            raise HTTPException(409, NO_JURY_KEY)
+        return jury.judge(found, path=path)
 
     @app.delete("/api/reports/{doc_id}")
     def remove_report(request: Request, doc_id: str) -> dict[str, Any]:
