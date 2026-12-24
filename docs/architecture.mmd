@@ -47,8 +47,8 @@ flowchart TB
     subgraph ANS["<b>Answer</b>  ·  LangGraph  ·  at request time"]
         UND("fab:fa-qwen-icon <b>Understand</b><br/>follow-ups written out<br/>off-topic guard")
         ONE("far:fa-magnify <b>One report</b><br/>hybrid search → rerank-3<br/>→ answer with its pages")
-        MANY("fas:fa-langgraph <b>Several reports</b><br/>query graph · facts from SQL<br/>changes, rankings by code<br/>every number verified")
-        VER("far:fa-message-text-outline <b>Answer</b><br/>cited pages and table cells<br/>each step streamed to the app")
+        MANY("fas:fa-langgraph <b>Several reports</b><br/>query graph · facts from SQL<br/>changes and rankings by code")
+        VER("far:fa-check-decagram <b>Checked answer</b><br/>every number checked against<br/>its sources · cited pages, cells")
     end
 
     subgraph QUAL["<b>Quality</b>"]

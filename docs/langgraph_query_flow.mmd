@@ -19,7 +19,7 @@ flowchart TD
     OFF("far:fa-cancel <b>off_topic</b><br/>fixed reply, no sources")
     CACHED("far:fa-cached <b>cached</b><br/>the answer kept for this question<br/>data/app/answers.sqlite")
     RET1("far:fa-magnify <b>retrieve</b><br/>BM25 + Voyage → rerank-3<br/>passages within 1,500 words")
-    ANS1("fab:fa-qwen-icon <b>answer</b><br/>from the passages, with citations")
+    ANS1("fab:fa-qwen-icon <b>answer</b><br/>from the passages, with citations<br/>every number checked by code")
 
     subgraph QG["<b>query_graph</b>  ·  esg.qa.graph, run as a subgraph"]
         ROUTE("fab:fa-qwen-icon <b>route</b><br/>intent · metrics · companies · years")
