@@ -8,6 +8,7 @@ import pytest
 
 from esg.eval import corpus_retrieval as cr
 from esg.indexing.chunks import Chunk
+from esg.indexing.retrieval import mentioned_companies, mentioned_years, round_robin
 
 
 def _chunk(doc_id: str, idx: int, text: str, page: int = 1) -> Chunk:
@@ -25,18 +26,18 @@ def _chunk(doc_id: str, idx: int, text: str, page: int = 1) -> Chunk:
 def test_mentioned_companies_and_years_parse_question_cleanly() -> None:
     companies = ("amazon", "amd", "equinix", "micron", "nvidia")
     q = "Compare NVIDIA and Equinix targets in their FY2022 and FY25 reports."
-    assert cr.mentioned_companies(q, companies) == ["equinix", "nvidia"]
-    assert cr.mentioned_years(q, {2021, 2022, 2023, 2024, 2025}) == [2022, 2025]
+    assert mentioned_companies(q, companies) == ["equinix", "nvidia"]
+    assert mentioned_years(q, {2021, 2022, 2023, 2024, 2025}) == [2022, 2025]
 
     broad = "Which companies report Scope 1 emissions?"
-    assert cr.mentioned_companies(broad, companies) == []
+    assert mentioned_companies(broad, companies) == []
 
 
 def test_round_robin_interleaves_without_starvation_or_duplicates() -> None:
     a = ["a1", "a2", "a3"]
     b = ["b1", "a2", "b2"]
     c = ["c1"]
-    assert cr.round_robin([a, b, c], limit=6) == ["a1", "b1", "c1", "a2", "b2", "a3"]
+    assert round_robin([a, b, c], limit=6) == ["a1", "b1", "c1", "a2", "b2", "a3"]
 
 
 def test_rerank_candidates_reorders_and_appends_omitted() -> None:

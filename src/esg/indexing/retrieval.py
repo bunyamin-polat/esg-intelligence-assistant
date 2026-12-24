@@ -343,7 +343,8 @@ class StratifiedHybridRetriever:
 
     Embeds the question once, runs hybrid (company/year-prefixed BM25 + Chroma cosine) within each
     target `(company[, year])` bucket, and interleaves results round-robin so no verbose report
-    can starve another out of the 1,500-word context budget.
+    can starve another out of the 1,500-word context budget. E25 also measured it without the
+    company and year before each chunk (`header`) and without a bucket per year (`by_year`).
     """
 
     def __init__(
@@ -353,7 +354,11 @@ class StratifiedHybridRetriever:
         embedding: Any,
         meta: dict[str, tuple[str, int | None]] | None = None,
         bm25_weight: float = HEADER_BM25_WEIGHT,
+        header: bool = True,
+        by_year: bool = True,
     ) -> None:
+        self.header = header
+        self.by_year = by_year
         self.doc_ids = list(doc_ids)
         self.embedding = embedding
         self.meta = meta or doc_metadata(doc_ids)
@@ -374,7 +379,9 @@ class StratifiedHybridRetriever:
         key = tuple(sorted(docs))
         if key not in self._bm25:
             subset = [c for d in docs for c in self.chunks_by_doc[d]]
-            self._bm25[key] = BM25Retriever(prefix_chunks(subset, self.meta))
+            self._bm25[key] = BM25Retriever(
+                prefix_chunks(subset, self.meta) if self.header else subset
+            )
         return self._bm25[key]
 
     def _buckets(self, question: str) -> list[list[str]]:
@@ -382,7 +389,7 @@ class StratifiedHybridRetriever:
         buckets: list[list[str]] = []
         for co in targets:
             co_docs = self.docs_by_company[co]
-            if len(co_docs) > 1:
+            if self.by_year and len(co_docs) > 1:
                 years_avail = {self.meta[d][1] for d in co_docs if self.meta[d][1] is not None}
                 asked_years = mentioned_years(question, years_avail)
                 if asked_years:
