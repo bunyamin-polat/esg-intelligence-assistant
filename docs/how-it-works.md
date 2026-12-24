@@ -44,7 +44,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
 - **Ask (the start page):** a conversation with the reports in scope.
   - Example questions are worded for the companies in scope.
   - Each answer lists its sources as cards: the report, the page and what it says. A card opens the page with the cell or passage framed. Values the app converted, ranked or added sit under "How it was calculated".
-  - An answer across reports says whether every number was found in its sources (the query graph checks each one), and an answer about a metric links to it on the Compare chart.
+  - Each answer says whether every number was found in its sources, naming any that was not, and an answer about a metric links to it on the Compare chart.
   - With one report in scope, a panel shows the report, its key figures, the standards it names and the yearly values of the metric asked about last.
 - **A report:** tabs beside a conversation with that report.
   - **Overview:** its period, E/S/G coverage, four KPIs of the year with the change, four highlights from its summary, the standards it names and its targets in one line ("6 targets · 3 achieved · 2 new").
@@ -205,6 +205,10 @@ uv run python -m esg.eval.search --rerank none openrouter:mongodb/rerank-3  # th
 ## Question answering
 
 A question is answered from the passages the retriever finds. The model (Qwen3.8 27B, through OpenRouter) reads them labelled with their pages and returns the answer, the passages it used, and whether the report covers the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
+
+Code then checks every number of the answer (`esg.qa.verify`, shared with the query graph) against what the model read: the passages, the report's title and period, and the question. A fiscal-year label counts as its year ("FY25" is 2025, as in the summaries' check), and the digits of a name ("CO2e", "PM2.5") are not numbers. A number not found is named under the answer instead of the ✓.
+
+Measured on 244 real answers (T184: the pilot's gold questions as written and paraphrased, the 68 questions over all 25 reports, both ways, and the 17 questions across the five companies): no answer was flagged for a number its sources write. 15 of the 85 answers the pilot found were flagged, each for a number the model calculated itself, such as a change in percent ("a reduction of about 81.6%" from 70,343 to 12,952); all fifteen calculations were right, but none of those numbers is in the report. The query graph computes such changes by code, so its answers were not flagged.
 
 Measured on the 20 gold questions, against reading the whole report in one prompt:
 

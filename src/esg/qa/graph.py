@@ -24,7 +24,6 @@
 from __future__ import annotations
 
 import argparse
-import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -38,7 +37,6 @@ from esg import paths
 from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
-from esg.numbers import grouped
 from esg.qa.answer import (
     AnswerOutput,
     build_context,
@@ -47,10 +45,10 @@ from esg.qa.answer import (
     report_name,
     report_period,
 )
+from esg.qa.verify import unsupported
 from esg.storage.queries import company_series, written
 
 INTENTS = ("metric", "trend", "compare", "text")
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 
@@ -296,20 +294,7 @@ def across_reports(
 # --- verify -----------------------------------------------------------------------------------
 
 
-def plain_numbers(text: str) -> list[str]:
-    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(text)]
-
-
-def unsupported(answer: str, source: str, question: str) -> list[str]:
-    """The numbers of the answer that neither the facts and passages nor the question write."""
-    known = set(plain_numbers(source)) | set(plain_numbers(question)) | set(grouped(source))
-    known |= {n.rstrip("0").rstrip(".") for n in known if "." in n}
-    out = []
-    for n in plain_numbers(answer):
-        bare = n.rstrip("0").rstrip(".") if "." in n else n
-        if n not in known and bare not in known:
-            out.append(n)
-    return list(dict.fromkeys(out))
+# the check itself is esg.qa.verify.unsupported, shared with the chain
 
 
 # --- the graph --------------------------------------------------------------------------------

@@ -11,6 +11,8 @@ The answer comes from passages of the report, never from the model's memory:
 2. The prompt (configs/models.yaml `qa_answer`) gives the passages as "[C1] (p. 29) ...".
 3. The model returns a JSON object (answer, found, value, unit, citations). The citations are
    mapped back to chunk ids, so every answer points at pages, elements and cell boxes.
+4. Code checks every number of the answer against the passages, the reports' header and the
+   question (esg.qa.verify), as the query graph does; numbers not found mark it unverified.
 
 Over several reports, each passage also names its report ("[C3] (Amazon, 2025 Sustainability
 Report, p. 46)"), the prompt lists every report with its period, and the prompt is
@@ -29,6 +31,7 @@ from pydantic import BaseModel
 from esg import tracing
 from esg.extraction import llm
 from esg.indexing.chunks import Chunk, within_budget
+from esg.qa.verify import unsupported
 
 CONTEXTS = ("retrieved", "expand_tables", "full")
 POOL = 50  # chunks ranked before the budget is filled
@@ -54,6 +57,10 @@ class Answer:
     context_text: str  # the passages as the model read them
     seconds: float
     valid: bool = True  # False when the model's output did not parse
+    # set by code once every number of the answer is found in its sources (esg.qa.verify); an
+    # answer built any other way claims nothing
+    verified: bool = False
+    unverified: tuple[str, ...] = ()  # the numbers not found
 
 
 def expand_tables(ranked: Sequence[Chunk], chunks: Sequence[Chunk]) -> list[Chunk]:
@@ -139,16 +146,19 @@ def report_line(doc_id: str) -> str:
     )
 
 
+def reports_header(docs: Sequence[str]) -> str:
+    """The report or reports as the prompt names them, with their periods."""
+    if len(docs) == 1:
+        return report_line(docs[0])
+    return "\n".join(f"- {report_name(d)}: {report_period(d)}" for d in docs)
+
+
 def build_prompt(
     prompt_file: str, doc_id: str | Sequence[str], context_text: str, question: str
 ) -> str:
     text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
     docs = [doc_id] if isinstance(doc_id, str) else list(doc_id)
-    if len(docs) == 1:
-        reports = report_line(docs[0])
-    else:
-        reports = "\n".join(f"- {report_name(d)}: {report_period(d)}" for d in docs)
-    fills = {"report": reports, "context": context_text, "question": question}
+    fills = {"report": reports_header(docs), "context": context_text, "question": question}
     for key, value in fills.items():
         text = text.replace("{{" + key + "}}", value)
     return text
@@ -208,6 +218,9 @@ def answer_from_context(
     if out is None:
         return Answer(question, "", False, None, None, (), ids, context_text, seconds, valid=False)
     cited = [labels.get(c.strip().strip("[]")) for c in out.citations]
+    # every number against what the model read: the reports' header, the passages, the question
+    source = reports_header(docs) + "\n" + context_text
+    missing = unsupported(out.answer, source, question) if out.found else []
     return Answer(
         question=question,
         answer=out.answer,
@@ -218,4 +231,6 @@ def answer_from_context(
         context=ids,
         context_text=context_text,
         seconds=seconds,
+        verified=not missing,
+        unverified=tuple(missing),
     )

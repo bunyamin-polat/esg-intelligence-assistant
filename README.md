@@ -75,7 +75,8 @@ The `llm` line of [`configs/models.yaml`](configs/models.yaml) names the model o
 1. **Built once, offline.** `make pipeline` reads each report with Docling: text, tables and the position of every element on its page. KPIs, entities, a summary and a search index are then built from the clean report at the same time. The results go into SQLite and ChromaDB.
 2. **Answered at request time.** A question is first written out in full, so a follow-up stands on its own.
    - **One report:** a hybrid search (Voyage embeddings + BM25, then a reranker) finds the passages, and the model answers with their pages.
-   - **Several reports:** a LangGraph query graph takes the values from SQLite. Code computes changes, rankings and sums, and checks every number in the answer.
+   - **Several reports:** a LangGraph query graph takes the values from SQLite. Code computes changes, rankings and sums.
+   - **Every answer:** code checks each number it writes against the text the model was given, and names any it cannot find.
 3. **Checked by a jury.** Reference sets and quality checks come from three model families (GPT, Gemini, Claude), two of which must agree. None of them is of the app's own model family (Qwen).
 
 Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KPIs are read from the table cells by code. Across reports, the numbers come from the database and are computed by code; the model phrases and cites them. More in [How it works](docs/how-it-works.md) and the [query flow](docs/langgraph_query_flow.png).

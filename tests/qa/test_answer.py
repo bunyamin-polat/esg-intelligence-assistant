@@ -157,3 +157,34 @@ def test_a_cut_off_answer_is_asked_once_more(monkeypatch) -> None:
     monkeypatch.setattr(qa.llm, "ask", lambda prompt, output, config: output(**replies.pop(0)))
     a = qa.answer_question("q", "r", CHUNKS, FakeRetriever(["r:section:0"]), mode="retrieved")
     assert a.answer == "Yes. NVIDIA will keep matching 100%." and replies == []
+
+
+def test_every_number_of_an_answer_is_checked_against_what_the_model_read(monkeypatch) -> None:
+    """T184: the passages, the report's header (its fiscal year and period) and the question."""
+    retriever = FakeRetriever(["r:section:0"])
+    found = {"found": True, "citations": ["C1"]}
+    said = {
+        "Scope 1 was 12,952 MT CO2e in FY25.": (True, ()),
+        "In fiscal year 2025, which ended on 2025-01-26, Scope 1 was 12,952.": (True, ()),
+        "Scope 1 was 12,952, up 8.9% on 11,896.": (False, ("8.9", "11896")),
+    }
+    for text, (verified, missing) in said.items():
+        monkeypatch.setattr(qa.llm, "ask", fake_ask({}, found | {"answer": text}))
+        a = qa.answer_question("Scope 1 in FY25?", "nvidia_fy2025_sr", CHUNKS, retriever,
+                               mode="retrieved")  # fmt: skip
+        assert (a.verified, a.unverified) == (verified, missing), text
+    asked = {"answer": "Scope 1 was 12,952 in the 12 months.", "found": True}
+    monkeypatch.setattr(qa.llm, "ask", fake_ask({}, asked))
+    a = qa.answer_question("Scope 1 over 12 months?", "r", CHUNKS, retriever, mode="retrieved")
+    assert a.verified  # a number the question gives
+
+
+def test_an_answer_with_no_claim_or_no_check_is_not_shown_as_checked(monkeypatch) -> None:
+    nothing = {"answer": "Not in its 2,024 pages.", "found": False}
+    monkeypatch.setattr(qa.llm, "ask", fake_ask({}, nothing))
+    a = qa.answer_question("Offsets?", "r", CHUNKS, FakeRetriever([]), mode="retrieved")
+    assert a.unverified == ()  # nothing claimed: its numbers are not checked
+    monkeypatch.setattr(qa.llm, "ask", fake_ask({}, None))
+    a = qa.answer_question("q", "r", CHUNKS, FakeRetriever(["r:section:2"]), mode="retrieved")
+    assert not a.verified  # the output did not parse
+    assert not qa.Answer("q", "a", True, None, None, (), (), "", 0.0).verified  # built elsewhere
