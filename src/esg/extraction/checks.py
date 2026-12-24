@@ -1,7 +1,9 @@
 """Plausibility checks on the KPIs extracted from one report (Phase 3, step 7).
 
-A check never drops a value: it adds a flag that the app shows next to the value, so a person
-can look at the source cell. Flags:
+A check adds a flag that the app shows next to the value, so a person can look at the source
+cell. It drops one kind of value only: a share metric's value read with no unit and outside
+0-100 is not a share but an amount from a row beside the share's (`not_a_share`; T187:
+Alphabet's renewable electricity in MWh, read as its share in some runs). Flags:
 
 - unit_unknown: no unit of the metric's dimension was found, so the value cannot be compared
 - out_of_range: a share outside 0-100 %
@@ -49,9 +51,17 @@ def differ(a: float, b: float, tolerance: float = TOLERANCE) -> bool:
     return abs(a - b) > tolerance * max(abs(a), abs(b), 1e-9)
 
 
+def not_a_share(obs: Observation, schema: Schema) -> bool:
+    """A share metric's value with no unit read and outside 0-100: an amount, not a share. A
+    value with a percent unit outside the range stays, flagged `out_of_range`."""
+    low, high = RANGES.get(schema.metrics[obs.metric].dimension, (None, None))
+    return low is not None and obs.value_std is None and not low <= obs.value <= high
+
+
 def check(observations: list[Observation], schema: Schema) -> list[Observation]:
     """The observations of one report, each with the flags that apply to it, besides those it
-    got while its table was read."""
+    got while its table was read; a share that is not a share is left out."""
+    observations = [obs for obs in observations if not not_a_share(obs, schema)]
     flags: dict[int, set[str]] = defaultdict(set)
     facts: dict[Fact, list[int]] = defaultdict(list)
     for i, obs in enumerate(observations):

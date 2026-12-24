@@ -707,10 +707,10 @@ Alphabet's GHG table, the hardest of the gold sets, showed what thinking had don
 
 **Measured again (24.12).** A rebuild with unchanged code and KPI settings changed the outputs of 3 of 28 reports. Those three were extracted three more times each in one session, all on DeepInfra with thinking off, and compared with the stored output:
 - **Amazon FY2025 and Equinix FY2024** gave the stored output every time.
-- **Alphabet's renewable electricity table** flipped between two rows. Three runs read the share row (100%). The stored output and a fourth run read the row above it, total renewable electricity in MWh, as the share; those values carry `unit_unknown` and the app shows them with the warning.
+- **Alphabet's renewable electricity table** flipped between two rows. Three runs read the share row (100%). The stored output and a fourth run read the row above it, total renewable electricity in MWh, as the share; those values carried `unit_unknown` and were shown with the warning. A share read with no unit and outside 0–100 is now left out as not a share: in the stored outputs of all 28 reports this dropped exactly these five values, and no gold score changed.
 - **The 35 values of Alphabet's gold set** were right in every run.
 
-Pinned and without thinking, the mapper is stable on the tables the gold sets cover, but an ambiguous row outside them can still flip between runs.
+Pinned and without thinking, the mapper is stable on the tables the gold sets cover, but an ambiguous row outside them can still flip between runs; the checks keep such a flip from storing a wrong share.
 
 ## Follow-up questions (E22)
 

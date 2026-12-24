@@ -1,4 +1,6 @@
-from esg.extraction.checks import check
+from dataclasses import replace
+
+from esg.extraction.checks import check, not_a_share
 from esg.extraction.records import Observation
 from esg.extraction.schema import load_schema
 
@@ -41,7 +43,7 @@ def test_a_consistent_report_gets_no_flags() -> None:
     assert all(flags == () for flags in flags_of(found).values())
 
 
-def test_flags_never_drop_a_value() -> None:
+def test_a_doubtful_value_is_kept_with_its_flag() -> None:
     found = [obs("scope1", 2025, None), obs("renewable_electricity_share", 2025, 779316)]
     checked = check(found, SCHEMA)
     assert len(checked) == 2 and checked[1].value_std == 779316
@@ -84,3 +86,18 @@ def test_a_scope_2_method_is_stated_by_the_row_or_a_group_above_it() -> None:
     assert not method_not_stated("scope2_market", ["Total", "Scope 2 (market-based)"])
     assert not method_not_stated("scope2_location", ["GHG Emissions: Scope 2 (location-based)"])
     assert not method_not_stated("scope1", ["Scope 1"])  # one method only
+
+
+def test_a_share_read_with_no_unit_and_outside_0_to_100_is_dropped() -> None:
+    """T187: Alphabet's renewable electricity in MWh, read as the renewable share."""
+    amount = replace(obs("renewable_electricity_share", 2025, None), value=43586600.0)
+    unitless_share = replace(obs("renewable_electricity_share", 2024, None), value=76.0)
+    percent_out_of_range = obs("renewable_electricity_share", 2023, 120)
+    amount_not_a_share = replace(obs("scope1", 2025, None), value=43586600.0)
+    found = [amount, unitless_share, percent_out_of_range, amount_not_a_share]
+    assert [not_a_share(o, SCHEMA) for o in found] == [True, False, False, False]
+    assert flags_of(found) == {
+        ("renewable_electricity_share", 2024): ("unit_unknown",),
+        ("renewable_electricity_share", 2023): ("out_of_range",),
+        ("scope1", 2025): ("unit_unknown",),
+    }
