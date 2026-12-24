@@ -2,11 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Job, type Rates, type ReportListItem } from '../api'
 import { day, estimate, yearLabel } from '../lib/format'
+import { WAITING } from '../lib/jobs'
 import { forgetRates, useRates } from '../lib/rates'
 import { useScope } from '../lib/scope'
 import { useApi } from '../lib/useApi'
-
-const WAITING: Job['state'][] = ['queued', 'running']
 
 /** The catalogue by company: what is ready, and the reports to add. Adding a report puts it in
  * line: one not on disk yet is downloaded from its company's site, then built on this computer,
