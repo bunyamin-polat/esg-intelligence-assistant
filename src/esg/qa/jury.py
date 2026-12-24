@@ -10,7 +10,8 @@ prompts/qa_jury_v1.md is its qa_judge_v1 with the injection guard of T173.
 A verdict all three jurors gave is kept under a key of the prompt, the jurors, the question, the
 answer and its text, so asking about the same answer again costs nothing. One with a juror
 missing is not kept, so asking again fills it. An answer kept longer than KEEP_DAYS is dropped;
-delete the file to empty it.
+delete the file to empty it. `asked` lists the answers the jury was asked about, for the app's
+Evaluation page.
 """
 
 from __future__ import annotations
@@ -214,6 +215,36 @@ def verdict_of(found: Kept, path: Path | None = None) -> dict[str, Any] | None:
     if row is None:
         return None
     return json.loads(row[0]) | {"answer_id": found.id, "cached": True, "at": row[1]}
+
+
+def asked(path: Path | None = None) -> list[dict[str, Any]]:
+    """The app's answers the jury was asked about and still kept, newest first, each with its
+    verdict; an answer kept twice with the same text is listed once (for the Evaluation page)."""
+    role = settings()
+    with closing(connect(path)) as con:
+        rows = con.execute(
+            "select id, at, question, answer, found, doc_ids, system, context from answers"
+            " order by at desc"
+        ).fetchall()
+        verdicts = {k: (at, v) for k, at, v in con.execute("select key, at, verdict from verdicts")}
+    out, seen = [], set()
+    for id_, _, question, answer, found, doc_ids, system, context in rows:
+        kept_answer = Kept(id_, question, answer, bool(found), tuple(json.loads(doc_ids)), system,
+                           context)  # fmt: skip
+        k = key(kept_answer, role)
+        if k in seen or k not in verdicts:
+            continue
+        seen.add(k)
+        at, verdict = verdicts[k]
+        given = json.loads(verdict)
+        out.append({
+            "answer_id": id_, "at": at, "question": question, "answer": answer,
+            "doc_ids": list(kept_answer.doc_ids), "system": system,
+            "faithfulness": given.get("faithfulness"), "relevancy": given.get("relevancy"),
+            "unanimous": given.get("unanimous", False), "jurors": given.get("jurors", {}),
+            "cost_usd": given.get("cost_usd"),
+        })  # fmt: skip
+    return out
 
 
 def judge(found: Kept, ask: Ask | None = None, path: Path | None = None) -> dict[str, Any]:

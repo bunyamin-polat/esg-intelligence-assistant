@@ -1,15 +1,17 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import {
   api,
   type AnswerRun,
+  type AppJudged,
   type Judged,
   type JudgedAnswer,
   type JudgedBullet,
   type SummaryRun,
 } from '../api'
 import { JurorCard, Verdict } from '../components/Jury'
-import { pages } from '../lib/format'
+import { day, pages, shortName, yearLabel } from '../lib/format'
 import { doubted, modelName, split } from '../lib/judged'
+import { ScopeContext } from '../lib/scope'
 import { useApi } from '../lib/useApi'
 
 const SETS: Record<string, string> = {
@@ -17,7 +19,7 @@ const SETS: Record<string, string> = {
   esg5: 'Five companies, latest reports',
 }
 
-type Tab = 'answers' | 'summary'
+type Tab = 'answers' | 'summary' | 'app'
 type Show = 'all' | 'doubted' | 'split'
 
 const share = (x: number | undefined) => (x === undefined ? '–' : `${Math.round(x * 100)}%`)
@@ -30,8 +32,8 @@ export function EvaluationPage() {
   const [tab, setTab] = useState<Tab>('answers')
   if (judged.state === 'loading') return <p className="loading">Loading the judged answers…</p>
   if (judged.state === 'error') return <p className="error">{judged.message}</p>
-  const { answers, summary } = judged.data
-  const empty = answers.answers.length === 0 && summary.bullets.length === 0
+  const { answers, summary, app } = judged.data
+  const empty = answers.answers.length === 0 && summary.bullets.length === 0 && app.length === 0
   return (
     <main className="page">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -53,8 +55,13 @@ export function EvaluationPage() {
             <button type="button" role="tab" aria-selected={tab === 'summary'} onClick={() => setTab('summary')}>
               Summary bullets <span className="num count">{summary.bullets.length}</span>
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'app'} onClick={() => setTab('app')}>
+              Asked in the app <span className="num count">{app.length}</span>
+            </button>
           </div>
-          {tab === 'answers' ? <Answers judged={judged.data.answers} /> : <Bullets judged={judged.data.summary} />}
+          {tab === 'answers' && <Answers judged={answers} />}
+          {tab === 'summary' && <Bullets judged={summary} />}
+          {tab === 'app' && <AskedInTheApp answers={app} />}
         </>
       )}
     </main>
@@ -276,6 +283,64 @@ function BulletItem({ b, run }: { b: JudgedBullet; run: SummaryRun | undefined }
               ))}
             </div>
             {Object.keys(b.jurors).length < 3 && <p className="muted">One juror’s call failed; the verdict is the others’.</p>}
+          </div>
+        )}
+      </details>
+    </li>
+  )
+}
+
+/** The answers of this app someone put to the jury with "Ask the jury", newest first. */
+function AskedInTheApp({ answers }: { answers: AppJudged[] }) {
+  const scope = useContext(ScopeContext)
+  const names = new Map((scope?.reports ?? []).map((r) => [r.doc_id, `${shortName(r)} · ${yearLabel(r.fiscal_year)}`]))
+  if (answers.length === 0)
+    return (
+      <p className="muted">
+        No answer of this app has been put to the jury yet: press “Ask the jury” under an answer on Ask. Its verdict
+        then shows here, kept with the answer for 30 days.
+      </p>
+    )
+  return (
+    <ul className="judged" aria-label="Answers asked about in the app">
+      {answers.map((a) => (
+        <AppItem key={a.answer_id} a={a} names={names} />
+      ))}
+    </ul>
+  )
+}
+
+function AppItem({ a, names }: { a: AppJudged; names: Map<string, string> }) {
+  const [open, setOpen] = useState(false)
+  const reports = a.doc_ids.map((d) => names.get(d) ?? d).join(', ')
+  return (
+    <li>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <Verdict v={a.faithfulness} />
+          <span className="judgedq">{a.question}</span>
+          <span className="muted judgedrun">
+            {reports} · {day(a.at.slice(0, 10))}
+          </span>
+        </summary>
+        {open && (
+          <div className="judgedbody">
+            <div>
+              <div className="label">
+                Answer {a.relevancy && a.relevancy !== 'relevant' && <Verdict v={a.relevancy} />}
+              </div>
+              <p>{a.answer}</p>
+            </div>
+            <div className="jurors">
+              {Object.entries(a.jurors).map(([name, j]) => (
+                <JurorCard key={name} name={name} verdict={j.faithfulness} problem={j.problem} claims={j.claims} />
+              ))}
+            </div>
+            {a.cost_usd !== null && (
+              <p className="muted">
+                {a.unanimous ? 'All jurors agree' : 'The jurors split'} · ${a.cost_usd.toFixed(3)}
+              </p>
+            )}
           </div>
         )}
       </details>

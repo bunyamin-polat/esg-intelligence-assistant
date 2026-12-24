@@ -38,7 +38,7 @@ Jury     3 of 3 supported (GPT · Gemini · Claude) · $0.04
 - **Read any report the same way.** Each report gets a summary on one template: the year's KPIs, eight topics (climate to governance), its targets with their status, and the standards it names.
 - **Ten core KPIs from the tables.** Scope 1, 2 and 3, energy, renewable share, water and waste. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
 - **Build the library you need.** Pick companies from a catalogue of 25 reports (NVIDIA, AMD, Micron, Equinix, Amazon, FY2021–2025), or upload any company's PDF.
-- **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers and 257 judged summary bullets.
+- **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers, 257 judged summary bullets and every answer you put to the jury.
 - **Your models, your key.** Runs through OpenRouter by default, offline through Ollama, or on an OpenAI-compatible server of your own.
 
 ## Quickstart

@@ -148,3 +148,19 @@ def test_the_cost_of_a_verdict_is_what_the_calls_added(tmp_path: Path, monkeypat
     monkeypatch.setattr(llm, "USAGE", llm.USAGE.copy())
     verdict = jury.judge(found, ask=costly, path=tmp_path / "jury.sqlite")
     assert verdict["cost_usd"] == pytest.approx(0.03)
+
+
+def test_the_answers_asked_about_are_listed_newest_first_once_each(tmp_path: Path) -> None:
+    path = tmp_path / "jury.sqlite"
+    first = kept_answer(path)
+    jury.judge(first, ask=Jurors({j: judgment("supported") for j in
+                                  ("gpt-6.2-sol", "gemini-4-hydrogen", "claude-sonnet-5.5")}),
+               path=path)  # fmt: skip
+    kept_answer(path)  # the same answer kept again: its verdict is listed once
+    kept_answer(path, answer="An answer nobody asked the jury about.")
+    (listed,) = jury.asked(path)
+    assert listed["question"] == first.question and listed["answer"] == first.answer
+    assert (listed["faithfulness"], listed["relevancy"]) == ("supported", "relevant")
+    assert listed["doc_ids"] == [NVIDIA] and set(listed["jurors"]) == {
+        "gpt-6.2-sol", "gemini-4-hydrogen", "claude-sonnet-5.5"}  # fmt: skip
+    assert jury.asked(tmp_path / "empty.sqlite") == []

@@ -319,9 +319,25 @@ export interface JudgedBullet {
   jurors: Record<string, { verdict: Faithfulness; problem: string }>
 }
 
+/** An answer of the app the jury was asked about ("Ask the jury"), with its verdict. */
+export interface AppJudged {
+  answer_id: string
+  at: string // when the jury gave its verdict
+  question: string // as understood
+  answer: string
+  doc_ids: string[]
+  system: 'chain' | 'graph'
+  faithfulness: Faithfulness | null
+  relevancy: Relevancy | null
+  unanimous: boolean
+  jurors: Record<string, { faithfulness: Faithfulness; relevancy: Relevancy; problem: string; claims: Claim[] }>
+  cost_usd: number | null
+}
+
 export interface Judged {
   answers: { runs: AnswerRun[]; answers: JudgedAnswer[] }
   summary: { runs: SummaryRun[]; bullets: JudgedBullet[] }
+  app: AppJudged[] // newest first
 }
 
 async function send<T>(url: string, init?: RequestInit): Promise<T> {

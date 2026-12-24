@@ -2,7 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Judged, JudgedAnswer } from '../api'
+import type { AppJudged, Judged, JudgedAnswer, ReportListItem } from '../api'
+import { ScopeContext } from '../lib/scope'
 import { doubted, modelName, split } from '../lib/judged'
 import { EvaluationPage } from './EvaluationPage'
 
@@ -51,6 +52,14 @@ const JUDGED: Judged = {
         verdict: 'partly', jurors: { 'gpt-6.2-sol': { verdict: 'partly', problem: 'The page gives no base year.' } } },
     ],
   },
+  app: [],
+}
+
+const ASKED: AppJudged = {
+  answer_id: 'abc123', at: '2026-12-24T01:23:45+00:00', question: 'Which company emitted the most Scope 1?',
+  answer: 'Amazon, at 15,370,000 tCO2e in FY2025.', doc_ids: ['amazon_fy2025_sr', 'nvidia_fy2025_sr'],
+  system: 'graph', faithfulness: 'supported', relevancy: 'relevant', unanimous: true, cost_usd: 0.044,
+  jurors: { 'claude-sonnet-5.5': juror('supported', '', 'F1 ranks Amazon first.') },
 }
 
 function stubApi(body: unknown) {
@@ -125,8 +134,39 @@ describe('EvaluationPage', () => {
     expect(bullets.getByText(/water · pp\. 31, 39/)).toBeInTheDocument()
   })
 
+  it('lists the answers of the app put to the jury, with the reports by name', async () => {
+    stubApi({ ...JUDGED, app: [ASKED] })
+    const report = (docId: string, name: string, year: number) =>
+      ({ doc_id: docId, company_name: name, fiscal_year: year }) as ReportListItem
+    const scope = {
+      state: 'ready' as const, message: '', docIds: [], toggle: () => {}, reload: () => {},
+      reports: [report('amazon_fy2025_sr', 'Amazon', 2025), report('nvidia_fy2025_sr', 'NVIDIA', 2025)],
+    }
+    render(
+      <MemoryRouter>
+        <ScopeContext.Provider value={scope}>
+          <EvaluationPage />
+        </ScopeContext.Provider>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('tab', { name: /Asked in the app\s*1/ }))
+    const list = within(screen.getByRole('list', { name: 'Answers asked about in the app' }))
+    expect(list.getByText(/Amazon · 2025, NVIDIA · 2025 · 24 Dec 2026/)).toBeInTheDocument()
+    await userEvent.click(list.getByText(ASKED.question))
+    expect(screen.getByText(ASKED.answer)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'claude-sonnet-5.5' })).toHaveTextContent('F1 ranks Amazon first.')
+    expect(screen.getByText('All jurors agree · $0.044')).toBeInTheDocument()
+  })
+
+  it('says how to fill the app tab while it is empty', async () => {
+    stubApi(JUDGED)
+    renderPage()
+    await userEvent.click(await screen.findByRole('tab', { name: /Asked in the app\s*0/ }))
+    expect(screen.getByText(/No answer of this app has been put to the jury yet/)).toBeInTheDocument()
+  })
+
   it('says so when no judged runs are recorded', async () => {
-    stubApi({ answers: { runs: [], answers: [] }, summary: { runs: [], bullets: [] } })
+    stubApi({ answers: { runs: [], answers: [] }, summary: { runs: [], bullets: [] }, app: [] })
     renderPage()
     expect(await screen.findByText(/No judged runs are recorded/)).toBeInTheDocument()
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()

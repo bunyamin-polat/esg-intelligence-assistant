@@ -38,6 +38,8 @@ def test_the_jury_is_asked_once_and_its_verdict_kept(tmp_path: Path, monkeypatch
     again = client.post(f"/api/answers/{answer_id}/jury").json()
     assert again["cached"] and again["jurors"] == first["jurors"]
     assert judged.calls == 3  # type: ignore[attr-defined]
+    (listed,) = client.get("/api/judged").json()["app"]  # on the Evaluation page
+    assert listed["answer_id"] == answer_id and listed["faithfulness"] == "supported"
 
 
 def test_an_unknown_answer_or_a_missing_key_is_refused(tmp_path: Path, monkeypatch) -> None:
