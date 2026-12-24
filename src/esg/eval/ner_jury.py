@@ -241,17 +241,13 @@ def build_silver_doc(
         by_page[e["page"]].append(e)
 
     labels_text = "\n".join(f"- {k}: {v}" for k, v in ner_config()["labels"].items())
-    template = (llm.PROMPTS / JURY_PROMPT).read_text(encoding="utf-8")
     tasks = [(page, by_page[page], model) for page in pages if page in by_page for model in jury]
 
     def one(task: tuple[int, list[dict[str, Any]], str]) -> tuple[str, list[Mention]]:
         _, group, model = task
         text = "\n\n".join(e["text"] for e in group)
-        prompt = (
-            template.replace("{{company}}", company_name(doc_id))
-            .replace("{{labels}}", labels_text)
-            .replace("{{text}}", text)
-        )
+        company = company_name(doc_id)
+        prompt = llm.fill(JURY_PROMPT, company=company, labels=labels_text, text=text)
         cfg = jury_config(model) | {"num_predict": 2048}
         reply = ask_fn(prompt, llm_output_model(), cfg)
         if reply is None:

@@ -137,10 +137,7 @@ def image_prompt(doc_id: str, page: int, image: str, schema: Schema) -> list[Any
     """The jury's message for one page: the instructions and an image of the page."""
     from langchain_core.messages import HumanMessage
 
-    text = (llm.PROMPTS / IMAGE_PROMPT).read_text(encoding="utf-8")
-    for key, value in {"metrics": mapper.metric_lines(schema), "report": doc_id,
-                       "page": str(page)}.items():  # fmt: skip
-        text = text.replace("{{" + key + "}}", value)
+    text = llm.fill(IMAGE_PROMPT, metrics=mapper.metric_lines(schema), report=doc_id, page=page)
     picture = {"type": "image_url", "image_url": {"url": image}}
     return [HumanMessage(content=[{"type": "text", "text": text}, picture])]
 
@@ -210,17 +207,14 @@ def build_prompt(
     schema: Schema,
     prompt_name: str = PROMPT,
 ) -> str:
-    text = (llm.PROMPTS / prompt_name).read_text(encoding="utf-8")
-    fills = {
-        "metrics": mapper.metric_lines(schema),
-        "report": doc_id,
-        "page": str(page),
-        "tables": format_tables(tables),
-        "notes": notes,
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
-    return text
+    return llm.fill(
+        prompt_name,
+        metrics=mapper.metric_lines(schema),
+        report=doc_id,
+        page=page,
+        tables=format_tables(tables),
+        notes=notes,
+    )
 
 
 def validate_reply(

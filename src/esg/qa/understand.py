@@ -125,15 +125,13 @@ def read(
 ) -> Understood:
     config = config or llm.model_config("qa_understand")
     ask = ask or llm.ask
-    text = (llm.PROMPTS / config["prompt"]).read_text(encoding="utf-8")
-    fills = {
-        "reports": reports_text(doc_ids),
-        "kpis": kpis_text(),
-        "history": history_text(history),
-        "question": question.strip(),
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
+    text = llm.fill(
+        config["prompt"],
+        reports=reports_text(doc_ids),
+        kpis=kpis_text(),
+        history=history_text(history),
+        question=question.strip(),
+    )
     try:
         reply = ask(text, Reading, config)
     except Exception as e:  # a failed call must not stop the question from being answered

@@ -174,8 +174,7 @@ def rerank_candidates(
         words = c.text.split()
         snippet = " ".join(words[:SNIPPET_WORDS]) + ("..." if len(words) > SNIPPET_WORDS else "")
         lines.append(f"[{i}] ({tag}, p. {pages}) {snippet}")
-    prompt = (llm.PROMPTS / PROMPT).read_text(encoding="utf-8")
-    prompt = prompt.replace("{{question}}", question).replace("{{candidates}}", "\n".join(lines))
+    prompt = llm.fill(PROMPT, question=question, candidates="\n".join(lines))
     reply = ask_fn(prompt, RerankOutput, cfg)
     if reply is None or not reply.ranked:
         return list(candidates)

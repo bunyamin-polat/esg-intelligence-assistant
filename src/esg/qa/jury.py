@@ -112,21 +112,18 @@ def header(doc_ids: Sequence[str], system: str) -> str:
 
 
 def build_prompt(kept: Kept, role: Mapping[str, Any]) -> str:
-    text = (llm.PROMPTS / role["prompt"]).read_text(encoding="utf-8")
     context = kept.context.strip()
     limit = int(role.get("max_context_chars", 24000))
     if len(context) > limit:
         context = context[:limit] + "\n... [truncated]"
     context = f"### Reports in scope\n{header(kept.doc_ids, kept.system)}\n\n{context}"
-    fills = {
-        "question": kept.question,
-        "found": "true" if kept.found else "false",
-        "answer": kept.answer.strip() or "(empty)",
-        "context": context,
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
-    return text
+    return llm.fill(
+        role["prompt"],
+        question=kept.question,
+        found="true" if kept.found else "false",
+        answer=kept.answer.strip() or "(empty)",
+        context=context,
+    )
 
 
 def connect(path: Path | None) -> sqlite3.Connection:

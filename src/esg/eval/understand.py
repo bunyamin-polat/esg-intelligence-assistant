@@ -59,15 +59,13 @@ def same(a: str, b: str) -> bool:
 
 
 def judge(case: dict[str, Any], written: str, juror: str, ask: Ask) -> Verdict | None:
-    text = (llm.PROMPTS / JUDGE_PROMPT).read_text(encoding="utf-8")
-    fills = {
-        "reports": understand.reports_text(case["scope"]),
-        "history": understand.history_text(history_of(case)),
-        "question": " ".join(case["question"].split()),
-        "rewritten": written,
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
+    text = llm.fill(
+        JUDGE_PROMPT,
+        reports=understand.reports_text(case["scope"]),
+        history=understand.history_text(history_of(case)),
+        question=" ".join(case["question"].split()),
+        rewritten=written,
+    )
     return ask(text, Verdict, jury_config(juror))
 
 

@@ -78,11 +78,8 @@ def evidence_text(where: Sequence[str], cache: dict[str, list[dict]]) -> str:
 
 
 def judge(q: dict[str, Any], text: str, juror: str, ask: Ask) -> Verdict | None:
-    prompt = (llm.PROMPTS / PROMPT).read_text(encoding="utf-8")
-    fills = {"question": q["question"], "facts": "\n".join(f"- {f}" for f in facts_of(q)),
-             "pages": text}  # fmt: skip
-    for key, value in fills.items():
-        prompt = prompt.replace("{{" + key + "}}", value)
+    facts = "\n".join(f"- {f}" for f in facts_of(q))
+    prompt = llm.fill(PROMPT, question=q["question"], facts=facts, pages=text)
     return ask(prompt, Verdict, jury_config(juror))
 
 

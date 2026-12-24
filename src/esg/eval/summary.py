@@ -139,7 +139,7 @@ def list_targets(doc_id: str, model: str, ask: Ask, settings: dict[str, Any]) ->
     """One juror's targets of a whole report, checked like the stage's (pages it read)."""
     pages = stage.page_texts(read_elements(doc_id))
     keys = tuple(settings["topics"])
-    prompt = stage.fill(
+    prompt = llm.fill(
         "targets_jury_v1.md",
         company=company_name(doc_id),
         report=stage.report_label(doc_id),
@@ -233,7 +233,7 @@ def judge(
         group = [b for b in out if b["topic"] == topic]
         ids = tuple(f"B{i}" for i in range(1, len(group) + 1))
         cited = sorted({p for b in group for p in b["pages"]})
-        prompt = stage.fill(
+        prompt = llm.fill(
             "summary_judge_v1.md",
             company=company_name(doc_id),
             bullets="\n".join(
