@@ -4,8 +4,8 @@
   Ctrl+F for every word. The simplest baseline.
 - bm25: BM25 ranking: a word counts more when it is rare in the report, and long chunks do
   not win just by being long.
-- embedding: the question and the chunks as vectors from an embedding model (Ollama), stored
-  and searched in ChromaDB by cosine similarity. Finds paraphrases that share no word.
+- embedding: the question and the chunks as vectors from an embedding model, stored and
+  searched in ChromaDB by cosine similarity. Finds paraphrases that share no word.
 - hybrid: BM25 and embedding rankings merged with reciprocal rank fusion (RRF).
 
 Words are lowercased, English stopwords dropped and the rest stemmed ("emissions" and

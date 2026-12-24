@@ -22,7 +22,7 @@ no evidence and are scored with the answers, not here.
 Run with `make eval-retrieval`, or for a subset:
 `python -m esg.eval.retrieval --chunking element --retriever bm25 hybrid`. Every chunking,
 retriever and embedding model is one MLflow run in the experiment `retrieval`. The embedding and
-hybrid retrievers need Ollama with the embedding models.
+hybrid retrievers call the embedding model configs/models.yaml names (Ollama for a local one).
 """
 
 from __future__ import annotations

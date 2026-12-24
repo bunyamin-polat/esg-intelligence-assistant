@@ -17,7 +17,7 @@ LLM judge:
   told apart: evidence missing (retrieval) or evidence there (generation)
 
 Run with `make eval-qa`, or for a subset: `python -m esg.eval.answers --context retrieved full`.
-Each context mode and wording is one MLflow run in the experiment `qa`. Needs Ollama and the
+Each context mode and wording is one MLflow run in the experiment `qa`. Needs the
 index stage's output.
 """
 

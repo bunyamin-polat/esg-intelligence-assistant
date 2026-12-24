@@ -10,7 +10,8 @@ abbreviation ("Responsible Business Alliance (RBA)") becomes one entity with an 
 - `data/processed/entities/<doc_id>.meta.json`, last: fingerprints of the inputs, counts, duration
 
 A report is skipped when its meta records the same clean output, settings, prompt and code.
-The LLM runs locally through Ollama.
+The LLM runs through OpenRouter by default (configs/models.yaml); with a local model, Ollama has
+to be running.
 """
 
 from __future__ import annotations
@@ -159,14 +160,6 @@ def write_outputs(doc_id: str, found: list[Entity], meta: dict, out_dir: Path = 
     lines = "".join(json.dumps(asdict(e), ensure_ascii=False) + "\n" for e in found)
     write_atomic(out_dir / f"{doc_id}.jsonl", lines)
     write_atomic(out_dir / f"{doc_id}.meta.json", json.dumps(meta, indent=2) + "\n")  # last
-
-
-def read_entities(doc_id: str, out_dir: Path = OUT_DIR) -> list[dict[str, Any]]:
-    path = out_dir / f"{doc_id}.jsonl"
-    if not path.exists():
-        return []
-    with path.open(encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
 
 
 def main(

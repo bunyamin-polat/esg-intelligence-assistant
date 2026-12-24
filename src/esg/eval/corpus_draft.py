@@ -228,12 +228,6 @@ def table_text(doc_id: str, element_id: str, cache: dict) -> str:
     return element["text"] if element else "(not found)"
 
 
-def claims(q: dict[str, Any]) -> list[str]:
-    """The values a question's answer rests on, as `company, metric, year: value unit`."""
-    return [part.strip() for part in q["answer"].split(":", 1)[-1].rstrip(".").split(";")
-            if part.strip()]  # fmt: skip
-
-
 def verify(path: Path) -> tuple[dict, list[str]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cache: dict = {}

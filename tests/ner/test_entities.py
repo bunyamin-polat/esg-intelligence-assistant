@@ -65,7 +65,8 @@ def test_a_report_gives_its_entities(tmp_path) -> None:
     assert isinstance(meta["usage"], dict)  # the calls' tokens, cost, seconds and retries
     out = tmp_path / "entities"
     stage.write_outputs("nvidia_fy2025_sr", found, meta, out)
-    assert stage.read_entities("nvidia_fy2025_sr", out)[1]["name"] == "GRI"
+    written = (out / "nvidia_fy2025_sr.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(written[1])["name"] == "GRI"
     assert stage.is_up_to_date("nvidia_fy2025_sr", out, clean)
     (clean / "nvidia_fy2025_sr.jsonl").write_text(lines + "\n", encoding="utf-8")
     assert not stage.is_up_to_date("nvidia_fy2025_sr", out, clean)

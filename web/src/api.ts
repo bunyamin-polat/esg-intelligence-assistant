@@ -408,9 +408,7 @@ export const api = {
     docIds.forEach((d) => query.append('docs', d))
     return get<Metric[]>(`/api/metrics${docIds.length ? `?${query}` : ''}`)
   },
-  ask: (question: string, docIds: string[], history: Turn[] = []) =>
-    post<Answer>('/api/ask', { question, doc_ids: docIds, history }),
-  /** The same answer as `ask`, with each step's name sent to `onStep` as it ends. */
+  /** The answer to a question, with each step's name sent to `onStep` as it ends. */
   askStream: (
     question: string,
     docIds: string[],

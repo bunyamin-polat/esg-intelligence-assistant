@@ -9,7 +9,6 @@ an entity, KPI or citation with its boxes framed.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -39,7 +38,7 @@ TYPE_COLORS: dict[str, tuple[int, int, int]] = {
 FILL_ALPHA = {"table": 45, "figure": 35}  # large areas lighter, so their text stays readable
 DEFAULT_ALPHA = 80
 HIGHLIGHT = (220, 38, 38)
-PAD = 3.0  # points around an element, for drawing and for clicks
+PAD = 3.0  # points around an element
 
 
 @dataclass(frozen=True)
@@ -90,41 +89,6 @@ def draw_highlights(image: Image.Image, boxes: list[Box], scale: float = 2.0) ->
     return Image.alpha_composite(canvas, overlay).convert("RGB")
 
 
-def element_at(items: list[dict[str, Any]], page_no: int, x: float, y: float) -> dict | None:
-    """The smallest element (or figure) whose box on `page_no` contains the point, in PDF
-    points, top-left origin. The smallest wins, so a text inside a figure beats the figure."""
-    hits = []
-    for item in items:
-        for box in item.get("boxes", []):
-            left, top, right, bottom = box["bbox"]
-            if box["page"] == page_no and (
-                left - PAD <= x <= right + PAD and top - PAD <= y <= bottom + PAD
-            ):
-                hits.append(((right - left) * (bottom - top), item))
-    return min(hits, key=lambda hit: hit[0])[1] if hits else None
-
-
-def display_text(element: dict[str, Any]) -> str:
-    """Element text for people: no Markdown marks, and a table as its name and size."""
-    kind, text = element["type"], element["text"]
-    if kind == "table":
-        name = element.get("title") or " › ".join(element["section_path"][-1:]) or "Table"
-        return f"Table: {name} ({element['n_rows']} × {element['n_cols']})"
-    if kind in ("title", "section_header"):
-        return text.lstrip("#").strip()
-    if kind == "list_item":  # the type column already says it is a list item
-        return re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", text)
-    return text
-
-
-def available_docs(clean_dir: Path = CLEAN_DIR) -> list[str]:
-    return sorted(
-        p.name.removesuffix(".jsonl")
-        for p in clean_dir.glob("*.jsonl")
-        if not p.name.endswith(".figures.jsonl")
-    )
-
-
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
@@ -137,18 +101,3 @@ def read_clean(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict], li
     elements = read_jsonl(clean_dir / f"{doc_id}.jsonl")
     figures = read_jsonl(clean_dir / f"{doc_id}.figures.jsonl")
     return elements, figures
-
-
-def table_rows(cells: list[dict[str, Any]]) -> list[list[str]]:
-    """Cell records of a clean table as rows of text; a spanning cell fills every slot."""
-    if not cells:
-        return []
-    n_rows = max(c["row"] + c.get("row_span", 1) for c in cells)
-    n_cols = max(c["col"] + c.get("col_span", 1) for c in cells)
-    grid = [[""] * n_cols for _ in range(n_rows)]
-    for c in cells:
-        for r in range(c["row"], c["row"] + c.get("row_span", 1)):
-            for col in range(c["col"], c["col"] + c.get("col_span", 1)):
-                grid[r][col] = c["text"]
-    kept = sorted({c["row"] for c in cells})  # rows dropped by clean have no cells
-    return [grid[r] for r in kept]
