@@ -103,6 +103,7 @@ def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict]
     elements = read_elements(doc_id, clean_dir)
     written = values.number_format(table_cells(elements))
     found = llm.extract(llm.MAPPER, doc_id, elements, schema, stats) if written.readable else []
+    stats["not_a_share"] = sum(checks.not_a_share(obs, schema) for obs in found)
     checked = checks.check(found, schema)
     config = llm.model_config()
     meta = {
