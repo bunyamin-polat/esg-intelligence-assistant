@@ -138,6 +138,21 @@ export interface Answer {
   citations: Citation[]
   understood_as?: string | null // the question as it was answered, when it was written out
   off_topic?: boolean // not about the reports: answered without looking anything up
+  answer_id?: string | null // kept with the text it was given, so the jury can be asked about it
+}
+
+/** What the jury of three model families said about an answer of the app (esg.qa.jury). */
+export interface JuryVerdict {
+  answer_id: string
+  faithfulness: Faithfulness | null // two of three jurors; null when fewer than two answered
+  relevancy: Relevancy | null
+  unanimous: boolean
+  jurors: Record<string, { faithfulness: Faithfulness; relevancy: Relevancy; problem: string; claims: Claim[] }>
+  failed: Record<string, string> // jurors whose call failed, and why
+  complete: boolean
+  cost_usd: number
+  seconds: number
+  cached: boolean // given before: asking again costs nothing
 }
 
 /** What building a report takes, measured on the reports built: a page's 10th to 90th
@@ -411,6 +426,8 @@ export const api = {
   estimates: () => get<Rates | null>('/api/estimates'),
   /** The answers and summary bullets the jury judged in the evaluation runs. */
   judged: () => get<Judged>('/api/judged'),
+  /** Ask the jury about an answer; the verdict it gave before, at no cost, when it was asked. */
+  askJury: (answerId: string) => post<JuryVerdict>(`/api/answers/${answerId}/jury`),
   compare: (metric: string, docIds: string[]) => {
     const query = new URLSearchParams({ metric })
     docIds.forEach((d) => query.append('docs', d))

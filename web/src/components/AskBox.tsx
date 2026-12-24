@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, type Answer, type Citation } from '../api'
+import { api, type Answer, type Citation, type JuryVerdict } from '../api'
 import { turns } from '../lib/conversation'
 import { doing } from '../lib/progress'
+import { JurorCard, Verdict } from './Jury'
 import { PageDrawer, type PageRef } from './PageDrawer'
 
 export interface Asked {
@@ -252,6 +253,7 @@ function AnswerCard({
             </details>
           )}
           <MarkAnswer asked={asked} conversation={conversation} />
+          <AskJury answer={a} />
         </>
       )}
     </article>
@@ -318,6 +320,78 @@ function MarkAnswer({ asked, conversation }: { asked: Asked; conversation: strin
         Wrong
       </button>
       {state === 'failed' && <span className="error">Not kept; try again.</span>}
+    </p>
+  )
+}
+
+/** Ask the jury: three models of other families (GPT, Gemini, Claude) check each claim of the
+ * answer against the text it was given; a verdict holds when two agree (esg.qa.jury). The server
+ * keeps the verdict, so asking about the same answer again costs nothing. */
+function AskJury({ answer }: { answer: Answer }) {
+  const [state, setState] = useState<'idle' | 'asking' | 'done' | 'failed'>('idle')
+  const [verdict, setVerdict] = useState<JuryVerdict | null>(null)
+  const [error, setError] = useState('')
+  const answerId = answer.answer_id
+  if (!answerId) return null
+  const ask = async () => {
+    setState('asking')
+    try {
+      setVerdict(await api.askJury(answerId))
+      setState('done')
+    } catch (e) {
+      setError((e as Error).message)
+      setState('failed')
+    }
+  }
+  if (state === 'asking')
+    return (
+      <p className="mark muted" role="status">
+        The jury is reading the answer and its sources…
+      </p>
+    )
+  if (state === 'done' && verdict) {
+    const jurors = Object.entries(verdict.jurors)
+    const failed = Object.entries(verdict.failed)
+    const asked = jurors.length + failed.length
+    return (
+      <section className="jury" aria-label="The jury">
+        <div className="juryhead">
+          <strong>The jury</strong>
+          <Verdict v={verdict.faithfulness} />
+          {verdict.relevancy && verdict.relevancy !== 'relevant' && <Verdict v={verdict.relevancy} />}
+          <span className="muted">
+            {jurors.length} of {asked} jurors{verdict.unanimous && jurors.length > 1 ? ', all agree' : ''} ·{' '}
+            {verdict.cached ? 'asked before, at no cost' : `$${verdict.cost_usd.toFixed(3)} · ${verdict.seconds} s`}
+          </span>
+        </div>
+        <div className="jurors">
+          {jurors.map(([name, j]) => (
+            <JurorCard key={name} name={name} verdict={j.faithfulness} problem={j.problem} claims={j.claims} />
+          ))}
+        </div>
+        {failed.map(([name, why]) => (
+          <p key={name} className="warn">
+            {name} did not answer: {why}
+          </p>
+        ))}
+        {!verdict.complete && (
+          <button type="button" className="linkbtn" onClick={() => void ask()}>
+            Ask the jury again
+          </button>
+        )}
+      </section>
+    )
+  }
+  return (
+    <p className="mark">
+      <button type="button" className="linkbtn" onClick={() => void ask()}>
+        Ask the jury
+      </button>
+      <span className="muted">
+        GPT, Gemini and Claude check each claim against the sources the answer was given; about $0.03–0.04 on your
+        key
+      </span>
+      {state === 'failed' && <span className="error">{error}</span>}
     </p>
   )
 }

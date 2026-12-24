@@ -441,3 +441,5 @@ button.chip:hover { border-color: var(--accent); }
 .claims li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; }
 .claims .ok { color: var(--better); font-weight: 600; }
 .claims .no { color: var(--worse); font-weight: 600; }
+.jury { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--rule-strong); padding-top: 12px; margin-top: 4px; }
+.juryhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }

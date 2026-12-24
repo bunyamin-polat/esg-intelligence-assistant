@@ -2,12 +2,12 @@ import { useState } from 'react'
 import {
   api,
   type AnswerRun,
-  type Claim,
   type Judged,
   type JudgedAnswer,
   type JudgedBullet,
   type SummaryRun,
 } from '../api'
+import { JurorCard, Verdict } from '../components/Jury'
 import { pages } from '../lib/format'
 import { doubted, modelName, split } from '../lib/judged'
 import { useApi } from '../lib/useApi'
@@ -15,14 +15,6 @@ import { useApi } from '../lib/useApi'
 const SETS: Record<string, string> = {
   pilot: 'NVIDIA FY2025 report',
   esg5: 'Five companies, latest reports',
-}
-const VERDICT: Record<string, string> = {
-  supported: 'Supported',
-  partly: 'Partly supported',
-  not_supported: 'Not supported',
-  relevant: 'Relevant',
-  partial: 'Partly relevant',
-  irrelevant: 'Not relevant',
 }
 
 type Tab = 'answers' | 'summary'
@@ -158,11 +150,6 @@ function RunRow({ r, count, selected, onPick }: { r: AnswerRun; count: number; s
   )
 }
 
-function Verdict({ v }: { v: string | null }) {
-  if (!v) return <span className="status not_stated">Not judged</span>
-  return <span className={`status ${v}`}>{VERDICT[v] ?? v}</span>
-}
-
 function AnswerItem({ a, run }: { a: JudgedAnswer; run: AnswerRun | undefined }) {
   const [open, setOpen] = useState(false)
   return (
@@ -191,39 +178,13 @@ function AnswerItem({ a, run }: { a: JudgedAnswer; run: AnswerRun | undefined })
             </div>
             <div className="jurors">
               {Object.entries(a.jurors).map(([name, j]) => (
-                <section key={name} className="juror" aria-label={name}>
-                  <div className="jurorhead">
-                    <strong>{name}</strong>
-                    <Verdict v={j.faithfulness} />
-                  </div>
-                  {j.problem && <p className="muted">{j.problem}</p>}
-                  <Claims claims={j.claims} />
-                </section>
+                <JurorCard key={name} name={name} verdict={j.faithfulness} problem={j.problem} claims={j.claims} />
               ))}
             </div>
           </div>
         )}
       </details>
     </li>
-  )
-}
-
-function Claims({ claims }: { claims: Claim[] }) {
-  if (claims.length === 0) return null
-  return (
-    <ol className="claims">
-      {claims.map((c, i) => (
-        <li key={i}>
-          <span className={c.verdict === 'supported' ? 'ok' : 'no'} aria-label={VERDICT[c.verdict]}>
-            {c.verdict === 'supported' ? '✓' : '✗'}
-          </span>
-          <span>
-            {c.claim}
-            {c.reason && <span className="muted"> {c.reason}</span>}
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }
 
@@ -311,13 +272,7 @@ function BulletItem({ b, run }: { b: JudgedBullet; run: SummaryRun | undefined }
           <div className="judgedbody">
             <div className="jurors">
               {Object.entries(b.jurors).map(([name, j]) => (
-                <section key={name} className="juror" aria-label={name}>
-                  <div className="jurorhead">
-                    <strong>{name}</strong>
-                    <Verdict v={j.verdict} />
-                  </div>
-                  {j.problem && <p className="muted">{j.problem}</p>}
-                </section>
+                <JurorCard key={name} name={name} verdict={j.verdict} problem={j.problem} />
               ))}
             </div>
             {Object.keys(b.jurors).length < 3 && <p className="muted">One juror’s call failed; the verdict is the others’.</p>}
