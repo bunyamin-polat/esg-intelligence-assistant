@@ -16,8 +16,9 @@ from esg.storage.queries import metric_series
 DOCS = ["nvidia_fy2025_sr", "amazon_fy2025_sr"]
 
 
-def kpi(doc_id, year, value, unit, value_std, cell, page=29, flags=(), footnote=None):
-    return Observation(doc_id=doc_id, metric="scope1", fiscal_year=year, value=value, unit=unit,
+def kpi(doc_id, year, value, unit, value_std, cell, page=29, flags=(), footnote=None,
+        metric="scope1"):  # fmt: skip
+    return Observation(doc_id=doc_id, metric=metric, fiscal_year=year, value=value, unit=unit,
                        value_std=value_std, page=page, element_id="#/tables/11", row=3,
                        col=2026 - year, bbox=None, cell_text=cell, label="Scope 1",
                        method="llm_mapper", flags=flags, footnote=footnote)  # fmt: skip
@@ -67,6 +68,23 @@ def test_a_comparison_gets_values_changes_a_ranking_and_a_sum(db: Path) -> None:
     assert "Amazon 15,370,000 tCO2e (2025) > NVIDIA 12,952 tCO2e (2025)" in texts[6]
     assert "15,382,952 tCO2e (15.38 million)" in texts[7]
     assert "Amazon +1.6% (2024 to 2025)" in texts[8]
+
+
+def test_shares_change_in_points_and_are_never_added_up(tmp_path: Path) -> None:
+    share = "renewable_electricity_share"
+    (tmp_path / "kpi").mkdir()
+    for doc, (before, now) in zip(DOCS, [(50, 58), (90, 100)], strict=True):
+        rows = [kpi(doc, 2024, before, "%", before, f"{before}%", metric=share),
+                kpi(doc, 2025, now, "%", now, str(now), metric=share)]  # fmt: skip
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
+        (tmp_path / "kpi" / f"{doc}.jsonl").write_text(lines)
+    path = tmp_path / "esg.db"
+    build(path, tmp_path / "kpi", tmp_path / "entities", tmp_path / "summaries")
+    texts = [f.text for f in graph.gather_facts(COMPARE | {"metrics": [share]}, DOCS, path)]
+    assert "NVIDIA 2024: 50% ·" in texts[0] and "NVIDIA 2025: 58 % ·" in texts[1]
+    assert "2024 to 2025: +8.0 percentage points (50% to 58 %)" in texts[2]
+    assert "Amazon +10.0 percentage points (2024 to 2025) > NVIDIA +8.0" in texts[-1]
+    assert not any("Sum of" in t or "% %" in t for t in texts)
 
 
 def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
