@@ -39,7 +39,7 @@ from importlib.metadata import version
 from typing import Any
 
 from esg import paths, viewer
-from esg.eval.gate import failures, limits
+from esg.eval import gate
 from esg.eval.qa import GOLD_DIR, ORIGINS, QAGold, Question, load_gold
 from esg.extraction.llm import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
@@ -242,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
         help="only questions of these origins (hand · kpi_gold · jury); the gate uses hand",
     )  # fmt: skip
     args = parser.parse_args(argv)
-    problems: list[str] = []
+    code = 0
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     print(f"{'doc':18} {'chunking':8} {'tables':9} {'retriever':9} {'embedding model':19}"
           + "".join(f"{LABELS[c]:>12}" for c in COLUMNS) + "   build s")  # fmt: skip
@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                 rows = run(gold, chunks, retriever, args.wording)
                 means = aggregate(rows)
                 if args.check:
-                    problems += failures(means, limits("retrieval", args.wording))
+                    code |= gate.verdict("retrieval", args.wording, means)
                 print(
                     f"{doc_id:18} {strategy:8} {tables:9} {name:9} {model or '-':19}"
                     + "".join(f"{means[c]:12.3f}" for c in COLUMNS)
@@ -287,12 +287,7 @@ def main(argv: list[str] | None = None) -> int:
                         "origins": ",".join(args.origin),
                     }
                     log_to_mlflow(params, means | {"build_seconds": seconds}, rows)
-    if problems:
-        print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
-        return 1
-    if args.check:
-        print("quality gate passed")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

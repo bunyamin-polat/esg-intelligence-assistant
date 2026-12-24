@@ -31,7 +31,7 @@ from typing import Any
 import httpx
 
 from esg import paths
-from esg.extraction import checks, llm, pdf_tables, records, tables, values
+from esg.extraction import checks, llm, pdf_tables, records, rules, tables, values
 from esg.extraction import schema as kpi_schema
 from esg.extraction.schema import load_schema
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
@@ -46,7 +46,7 @@ def sha256(path: Path) -> str:
 
 
 # The code that turns a clean report into KPI values: a change to it redoes the reports.
-CODE = [llm, tables, pdf_tables, values, checks, kpi_schema, records]
+CODE = [llm, tables, pdf_tables, values, checks, kpi_schema, records, rules]
 
 
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:

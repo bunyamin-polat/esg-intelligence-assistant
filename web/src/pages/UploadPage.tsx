@@ -2,6 +2,7 @@ import { useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Coverage, type Inspection, type Job, type ReportListItem, type UploadDetails } from '../api'
 import { duration, shortName, yearLabel } from '../lib/format'
+import { WAITING } from '../lib/jobs'
 import { useRates } from '../lib/rates'
 import { useScope } from '../lib/scope'
 
@@ -271,7 +272,7 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
         const j = await api.job(docId)
         if (!live) return
         setJob(j)
-        if (j.state === 'running') timer = setTimeout(poll, pollMs)
+        if (WAITING.includes(j.state)) timer = setTimeout(poll, pollMs)
         else reload()
       } catch (e) {
         if (live) setError((e as Error).message)
@@ -292,6 +293,7 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
       <p>
         <b>{name}</b>{' '}
         <span className="muted">
+          {job.state === 'queued' && '· waits in line: one report is built at a time'}
           {job.state === 'running' && `· ${minutes(job.seconds)} so far`}
           {job.state === 'done' && `· built in ${minutes(job.seconds)}`}
         </span>
@@ -307,7 +309,7 @@ function Progress({ docId, pollMs }: { docId: string; pollMs: number }) {
           </li>
         ))}
       </ol>
-      {job.state === 'running' && (
+      {WAITING.includes(job.state) && (
         <p className="muted" style={{ fontSize: 13 }}>
           {report?.pages ? `Its ${report.pages} pages take ${duration(report.pages, rates)}. ` : ''}You can leave this page:
           the report appears in the library when it is built.

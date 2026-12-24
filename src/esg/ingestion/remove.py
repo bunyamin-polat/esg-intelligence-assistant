@@ -80,11 +80,15 @@ def drop_company(company_file: Path, company: str, uploads_left: Sequence[Any]) 
     """Forget a company an upload brought, once no upload of it is left."""
     if not company_file.is_file() or any(r.company == company for r in uploads_left):
         return False
-    companies = yaml.safe_load(company_file.read_text(encoding="utf-8")) or {}
+    data = yaml.safe_load(company_file.read_text(encoding="utf-8")) or {}
+    companies = data.get("companies") or {}
     if company not in companies:
         return False
     del companies[company]
-    write_atomic(company_file, yaml.safe_dump(companies, sort_keys=False, allow_unicode=True))
+    write_atomic(
+        company_file,
+        yaml.safe_dump(data | {"companies": companies}, sort_keys=False, allow_unicode=True),
+    )
     return True
 
 

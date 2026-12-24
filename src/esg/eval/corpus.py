@@ -33,6 +33,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from esg import paths
+from esg.eval import gate
 from esg.eval.answers import CHANGE_TOLERANCE, TOLERANCE, numbers_in, supported
 from esg.eval.qa import Origin
 from esg.extraction import llm
@@ -242,9 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         "--check", action="store_true", help="fail below configs/eval_thresholds.yaml (qa_corpus)"
     )
     args = parser.parse_args(argv)
-    from esg.eval.gate import failures, limits
-
-    problems: list[str] = []
+    code = 0
     gold = load_corpus(args.set)
     chunks = load_chunks(gold.scope)
     missing = sorted(set(gold.scope) - {c.doc_id for c in chunks})
@@ -271,19 +270,14 @@ def main(argv: list[str] | None = None) -> int:
                 means = aggregate(rows)
                 print("  " + " · ".join(f"{k} {v:.3f}" for k, v in means.items()), flush=True)
                 if args.check:
-                    problems += failures(means, limits("qa_corpus", wording))
+                    code |= gate.verdict("qa_corpus", wording, means)
                 if not args.no_mlflow:
                     params = {"system": name, "set": gold.name, "wording": wording,
                               "scope": ",".join(gold.scope), "model": settings["model"],
                               "prompt": prompts, "n_questions": len(rows),
                               "run": i + 1}  # fmt: skip
                     log_to_mlflow(params, means | llm.usage_metrics(), rows)
-    if problems:
-        print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
-        return 1
-    if args.check:
-        print("quality gate passed")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

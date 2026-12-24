@@ -4,6 +4,7 @@ extractor."""
 import json
 
 from esg.ner import entities as stage
+from esg.ner import spans
 from esg.ner.extractors import Mention, Result
 
 TEXT = "We joined the Responsible Business Alliance (RBA) in 2007. The RBA audits suppliers."
@@ -32,6 +33,10 @@ def test_an_abbreviation_in_brackets_joins_its_full_name() -> None:
 
 def test_tables_are_not_read() -> None:
     assert [e["element_id"] for e in stage.in_scope(ELEMENTS)] == ["#/texts/1", "#/texts/2"]
+
+
+def test_the_code_fingerprint_covers_how_names_are_found() -> None:
+    assert spans in stage.CODE
 
 
 class FakeExtractor:

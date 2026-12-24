@@ -49,6 +49,19 @@ def test_the_fingerprint_follows_the_index_and_the_database(tmp_path) -> None:
     )
 
 
+def test_the_fingerprint_follows_the_number_check_and_the_search(monkeypatch) -> None:
+    seen: list[str] = []
+
+    def fingerprint(*modules) -> str:
+        seen.extend(m.__name__ for m in modules)
+        return "code"
+
+    monkeypatch.setattr("esg.stages.code_fingerprint", fingerprint)
+    cache.fingerprint([NVIDIA])
+    assert {"esg.qa.verify", "esg.numbers", "esg.summarization.check", "esg.indexing.retrieval",
+            "esg.indexing.rerank", "esg.indexing.index"} <= set(seen)  # fmt: skip
+
+
 def test_a_question_asked_again_is_answered_from_the_cache(monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))

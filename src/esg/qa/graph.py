@@ -130,6 +130,11 @@ def number(value: float) -> str:
     return f"{value:,.0f}" if abs(value) >= 100 or float(value).is_integer() else f"{value:,.2f}"
 
 
+def with_unit(text: str, unit: str | None) -> str:
+    """A value as written with its unit, once: "58%" already holds it."""
+    return text if not unit or text.endswith(unit) else f"{text} {unit}"
+
+
 # --- route ------------------------------------------------------------------------------------
 
 
@@ -173,7 +178,7 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
     same_unit = unit.replace(" ", "") == (row["unit_std"] or "").replace(" ", "")
     if same_unit:
         unit = row["unit_std"]
-    text = f"{name}, {label(doc_id)} {year_label(doc_id, year)}: {written(row)} {unit}".strip()
+    text = f"{name}, {label(doc_id)} {year_label(doc_id, year)}: {with_unit(written(row), unit)}"
     if row["value_std"] is not None and not same_unit:
         text += f" (= {number(row['value_std'])} {row['unit_std']})"
     text += f" · {report_name(doc_id)}, p. {row['page']}"
@@ -189,10 +194,18 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
 
 
 def change(series: dict[int, dict], a: int, b: int) -> float | None:
+    """The change between two years: in percentage points for a share, as the app's pages show
+    it, else in % of the first value."""
     start, end = series[a]["value_std"], series[b]["value_std"]
-    if start in (None, 0) or end is None:
+    if start is None or end is None:
         return None
-    return (end - start) / abs(start) * 100
+    if series[b]["unit_std"] == "%":
+        return end - start
+    return (end - start) / abs(start) * 100 if start else None
+
+
+def change_text(value: float, unit: str | None) -> str:
+    return f"{value:+.1f} percentage points" if unit == "%" else f"{value:+.1f}%"
 
 
 def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
@@ -244,13 +257,13 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                 if pct is not None:
                     changes[key] = (years[0], years[-1], pct)
                     a, b = series[years[0]], series[years[-1]]
-                    values = f"{written(a)} to {written(b)} {b['unit_std'] or ''}".strip()
+                    values = f"{written(a)} to {with_unit(written(b), b['unit_std'])}"
                     own = (b["unit"] or "").replace(" ", "")
                     if a["unit"] == b["unit"] and own and own != b["unit_std"]:
                         values = f"{written(a)} to {written(b)} {b['unit']}"
                     text = (f"Change in {name}, {label(key)} {year_label(key, years[0])} to"
-                            f" {year_label(key, years[-1])}: {pct:+.1f}% ({values})"
-                            " · computed by code")  # fmt: skip
+                            f" {year_label(key, years[-1])}: {change_text(pct, b['unit_std'])}"
+                            f" ({values}) · computed by code")  # fmt: skip
                     facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text))
         facts += across_reports(name, metric, focus, changes)
     return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row, f.boxes)
@@ -277,15 +290,19 @@ def across_reports(
                            for d, (y, r) in ranked)  # fmt: skip
         out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
                         f" asked, in {unit}: {order} · computed by code"))  # fmt: skip
-        total = sum(r["value_std"] for _, r in focus.values())
-        who = ", ".join(label(d) for d in focus)
-        millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""
-        out.append(Fact(f"sum:{metric}", f"Sum of {name} over {who}: {number(total)} {unit}"
-                        f"{millions} · computed by code"))  # fmt: skip
+        if unit != "%":  # shares of different totals do not add up
+            total = sum(r["value_std"] for _, r in focus.values())
+            who = ", ".join(label(d) for d in focus)
+            millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""
+            out.append(Fact(f"sum:{metric}", f"Sum of {name} over {who}: {number(total)} {unit}"
+                            f"{millions} · computed by code"))  # fmt: skip
     if len(changes) > 1:
         ranked = sorted(changes.items(), key=lambda kv: -kv[1][2])
-        order = " > ".join(f"{label(d)} {pct:+.1f}% ({year_label(d, a)} to {year_label(d, b)})"
-                           for d, (a, b, pct) in ranked)  # fmt: skip
+        schema = load_schema()
+        unit = schema.dimensions[schema.metrics[metric].dimension].unit
+        order = " > ".join(f"{label(d)} {change_text(by, unit)}"
+                           f" ({year_label(d, a)} to {year_label(d, b)})"
+                           for d, (a, b, by) in ranked)  # fmt: skip
         out.append(Fact(f"change_ranking:{metric}",
                         f"Ranking by change in {name}: {order} · computed by code"))  # fmt: skip
     return out

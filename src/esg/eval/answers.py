@@ -33,7 +33,7 @@ from importlib.metadata import version
 from typing import Any
 
 from esg import paths
-from esg.eval.gate import failures, limits
+from esg.eval import gate
 from esg.eval.qa import GOLD_DIR, ORIGINS, Question, load_gold
 from esg.eval.retrieval import aggregate, holds
 from esg.extraction import llm
@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.understand:
         ask = understood_first(ask)
         config = config | {"understand": llm.model_config("qa_understand")["prompt"]}
-    problems: list[str] = []
+    code = 0
     docs = args.docs or sorted(p.stem for p in GOLD_DIR.glob("*.yaml"))
     for doc_id in docs:
         gold = load_gold(doc_id, origins=tuple(args.origin))
@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
                 rows = run(gold, chunks, retriever, mode, wording, ask=ask)
                 means = aggregate(rows)
                 if args.check:
-                    problems += failures(means, limits("qa", wording))
+                    code |= gate.verdict("qa", wording, means)
                 print("  " + " · ".join(f"{LABELS[c]} {means.get(c, 0.0):.3f}" for c in COLUMNS))
                 if not args.no_mlflow:
                     params = {
@@ -275,12 +275,7 @@ def main(argv: list[str] | None = None) -> int:
                     metrics = means | {"invalid": float(sum(not r["valid"] for r in rows))}
                     metrics |= llm.usage_metrics()
                     log_to_mlflow(params, metrics, rows)
-    if problems:
-        print("quality gate failed: " + "; ".join(problems), file=sys.stderr)
-        return 1
-    if args.check:
-        print("quality gate passed")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

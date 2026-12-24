@@ -87,6 +87,19 @@ describe('UploadPage', () => {
     expect(within(progress).getByText(/built in 5.2 min/)).toBeInTheDocument()
   })
 
+  it('keeps following a report that waits in line', async () => {
+    const states: Job['state'][] = ['queued', 'queued', 'running', 'done']
+    let polls = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        url.startsWith('/api/jobs/') ? job('acme_fy2024_upload', states[Math.min(polls++, 3)]) : REPORTS,
+    })))
+    renderAt('/upload?job=acme_fy2024_upload')
+    expect(await screen.findByText(/waits in line/)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Open the report' })).toBeInTheDocument()
+  })
+
   it('processes a catalogued report the upload turns out to be', async () => {
     const fetch = stubApi({ ...NEW, duplicate: REPORTS[1] })
     renderAt('/upload')

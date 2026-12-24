@@ -5,7 +5,7 @@ import yaml
 
 from esg.ingestion import remove as rm
 from esg.ingestion import upload
-from esg.ingestion.manifest import load_manifest, parse_report
+from esg.ingestion.manifest import load_companies, load_manifest, parse_report
 from esg.ingestion.register import read_registry, write_registry
 
 ACME = ["acme_fy2024_upload", "acme_fy2023_upload"]
@@ -50,7 +50,9 @@ def library(tmp_path: Path) -> dict:
     (raw / "official").mkdir()
     (raw / "official" / "nvidia_fy2025_sr.pdf").write_bytes(b"%PDF-1.4")
     companies = tmp_path / "uploads" / "companies.yaml"
-    companies.write_text(yaml.safe_dump({"acme": {"name": "Acme AG", "aliases": []}}))
+    companies.write_text(
+        yaml.safe_dump({"companies": {"acme": {"name": "Acme AG", "aliases": []}}})
+    )
     registry = tmp_path / "registry.csv"
     write_registry([{"doc_id": d, "sha256": d} for d in [*ACME, "nvidia_fy2025_sr"]], registry)
     store = Store({d: [f"{d}:section:0", f"{d}:section:1"] for d in [*ACME, "nvidia_fy2025_sr"]})
@@ -78,11 +80,11 @@ def test_an_upload_goes_as_a_whole_and_its_company_with_the_last_one(library) ->
     assert [r["doc_id"] for r in read_registry(library["registry"])] == [
         "acme_fy2023_upload", "nvidia_fy2025_sr",
     ]  # fmt: skip
-    assert "acme" in yaml.safe_load(library["companies"].read_text())  # one upload is left
+    assert "acme" in load_companies(uploads=library["companies"])  # one upload is left
     assert library["rebuilt"] == [1]
 
     rm.remove("acme_fy2023_upload", **library["args"])
-    assert yaml.safe_load(library["companies"].read_text()) == {}
+    assert "acme" not in load_companies(uploads=library["companies"])
 
 
 def test_a_catalogue_report_loses_its_build_but_stays_in_the_catalogue(library) -> None:

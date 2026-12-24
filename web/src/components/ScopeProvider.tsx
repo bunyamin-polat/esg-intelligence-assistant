@@ -21,7 +21,9 @@ export function ScopeProvider({ children }: { children: ReactNode }) {
   }, [reports])
   const [picked, setPicked] = useState<string[] | null>(null)
   const reload = useCallback(() => setVersion((v) => v + 1), [])
-  const docIds = picked ?? newest
+  // A ticked report may have been removed since: only those still in the library count.
+  const kept = picked?.filter((d) => ready.includes(d)) ?? []
+  const docIds = kept.length > 0 ? kept : newest
   const toggle = (docId: string) => {
     if (!ready.includes(docId)) return
     const next = docIds.includes(docId) ? docIds.filter((d) => d !== docId) : [...docIds, docId]

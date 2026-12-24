@@ -28,13 +28,15 @@ from typing import Any
 from esg import paths
 from esg.extraction import llm
 from esg.extraction.kpi import ollama_running, read_elements
-from esg.ner import extractors, names
+from esg.ner import extractors, names, spans
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
 from esg.parsing.parse import select_docs, write_atomic
 from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.PROCESSED / "entities"
+# The code that turns a clean report into entities, with this module: a change redoes them.
+CODE = [extractors, names, spans]
 ABBREVIATION_GAP = re.compile(r"\s*\(\s*$")
 
 
@@ -114,7 +116,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),
         "prompt": sha256(paths.ROOT / "prompts" / settings["models"]["llm"]["prompt"]),
-        "code": code_fingerprint(extractors, names, sys.modules[__name__]),
+        "code": code_fingerprint(*CODE, sys.modules[__name__]),
     }
 
 
