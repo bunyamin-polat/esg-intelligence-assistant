@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from esg.extraction import llm
+from esg import llm
 
 CONFIG = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 512}
 
@@ -283,3 +283,10 @@ def test_an_answer_asked_again_goes_to_the_next_pinned_provider(monkeypatch) -> 
     assert llm.ask("prompt", object, {"providers": ["a", "b"]}) == "the answer"
     assert asked == [["a", "b"], ["b", "a"]]
     assert llm.next_provider({"providers": ["a"]}) == {"providers": ["a"]}
+
+
+def test_a_prompt_is_filled_in_one_pass(monkeypatch, tmp_path) -> None:
+    (tmp_path / "p.md").write_text("{{passage}} | {{question}} | {{kept}}", encoding="utf-8")
+    monkeypatch.setattr(llm, "PROMPTS", tmp_path)
+    filled = llm.fill("p.md", passage="a report writing {{question}}", question="Scope 1?")
+    assert filled == "a report writing {{question}} | Scope 1? | {{kept}}"

@@ -2,8 +2,9 @@ from dataclasses import replace
 
 import pytest
 
+from esg import llm
 from esg.eval.kpi import Gold, gold_docs, load_gold, method_options, method_params, score
-from esg.extraction import llm, rules
+from esg.extraction import mapper, rules
 from esg.extraction.records import Observation
 from esg.extraction.schema import load_schema
 
@@ -128,10 +129,10 @@ def test_flags_are_counted_on_errors_and_on_correct_facts() -> None:
 
 
 def test_an_llm_run_records_the_model_it_used() -> None:
-    default = method_options(llm.MAPPER, None, False, False)
-    chosen = method_options(llm.MAPPER, None, False, False, model="gpt-oss:20b")
+    default = method_options(mapper.MAPPER, None, False, False)
+    chosen = method_options(mapper.MAPPER, None, False, False, model="gpt-oss:20b")
     assert default["model"] == llm.model_config()["model"]
-    assert method_params(llm.MAPPER, chosen)["model"] == "gpt-oss:20b"
+    assert method_params(mapper.MAPPER, chosen)["model"] == "gpt-oss:20b"
     assert method_options(rules.METHOD, None, False, False, model="gpt-oss:20b") == {}
 
 

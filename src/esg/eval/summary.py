@@ -24,16 +24,14 @@ import os
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, create_model
 
-from esg import paths
-from esg.eval import gate
-from esg.extraction import llm
+from esg import llm, paths
+from esg.eval import gate, runs
 from esg.extraction.kpi import read_elements
 from esg.ner.extractors import company_name
 from esg.summarization import summaries as stage
@@ -140,7 +138,7 @@ def list_targets(doc_id: str, model: str, ask: Ask, settings: dict[str, Any]) ->
     """One juror's targets of a whole report, checked like the stage's (pages it read)."""
     pages = stage.page_texts(read_elements(doc_id))
     keys = tuple(settings["topics"])
-    prompt = stage.fill(
+    prompt = llm.fill(
         "targets_jury_v1.md",
         company=company_name(doc_id),
         report=stage.report_label(doc_id),
@@ -234,7 +232,7 @@ def judge(
         group = [b for b in out if b["topic"] == topic]
         ids = tuple(f"B{i}" for i in range(1, len(group) + 1))
         cited = sorted({p for b in group for p in b["pages"]})
-        prompt = stage.fill(
+        prompt = llm.fill(
             "summary_judge_v1.md",
             company=company_name(doc_id),
             bullets="\n".join(
@@ -288,18 +286,9 @@ def score(summary: dict, judged: list[dict] | None, silver: dict | None) -> dict
     return metrics
 
 
-def log_to_mlflow(params: dict, metrics: dict, summary: dict, judged: list[dict] | None) -> None:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
-    with mlflow.start_run(run_name=f"{params['method']} · {params['model']}"):
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict(summary, "summary.json")
-        if judged:
-            mlflow.log_dict({"bullets": judged}, "verdicts.json")
+def log_to_mlflow(params: dict, metrics: dict, summary: dict, judged: list[dict] | None) -> str:
+    files = {"summary.json": summary} | ({"verdicts.json": {"bullets": judged}} if judged else {})
+    return runs.log(EXPERIMENT, f"{params['method']} · {params['model']}", params, metrics, files)
 
 
 def main(argv: list[str] | None = None) -> int:

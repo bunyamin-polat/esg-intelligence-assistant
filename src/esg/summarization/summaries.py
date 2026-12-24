@@ -43,8 +43,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, create_model
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ingestion.manifest import load_reports
 from esg.ner.extractors import company_name
@@ -56,7 +55,6 @@ from esg.summarization.check import TARGET_TEXT, numbers, unverified
 
 OUT_DIR = paths.PROCESSED / "summaries"
 CONFIG = paths.ROOT / "configs" / "summary.yaml"
-PROMPTS = paths.ROOT / "prompts"
 READ = ("section_header", "text", "list_item", "table", "caption", "footnote")  # not figure text
 STATUS = ("achieved", "on_track", "not_met", "new", "not_stated")
 PAGE_REF = re.compile(r"\s*[(\[]\s*(?:p\.|pp\.|page)\s*\d+(?:\s*[,;–-]\s*(?:p\.\s*)?\d+)*\s*[)\]]")
@@ -120,13 +118,6 @@ def report_label(doc_id: str) -> str:
                 f" {r.period_start.isoformat()} to {r.period_end.isoformat()}"
             )
     return "the report"
-
-
-def fill(prompt_file: str, **fills: Any) -> str:
-    text = (PROMPTS / prompt_file).read_text(encoding="utf-8")
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", str(value))
-    return text
 
 
 def topic_list(topics: dict[str, dict]) -> str:
@@ -350,7 +341,7 @@ def summarize_whole(
     doc_id: str, pages: dict[int, str], settings: dict[str, Any], ask: Ask, stats: Counter
 ) -> tuple[list[dict], list[dict]]:
     keys = tuple(settings["topics"])
-    prompt = fill(
+    prompt = llm.fill(
         settings["prompts"]["whole"], **common_fills(doc_id, settings), pages=render(pages, pages)
     )
     answer = ask(prompt, whole_model(keys), run_config(settings, whole=True))
@@ -388,7 +379,7 @@ def summarize_map_reduce(
     groups = list(batches(pages, settings["batch_words"]))
 
     def read(batch: list[int]) -> Any:
-        prompt = fill(settings["prompts"]["map"], **fills, pages=render(pages, batch))
+        prompt = llm.fill(settings["prompts"]["map"], **fills, pages=render(pages, batch))
         return ask(prompt, map_model(keys), run_config(settings))
 
     workers = llm.parallel_calls("summarize")
@@ -450,7 +441,7 @@ def reduce_topic(
         + f" (p. {', '.join(map(str, t['pages']))})"
         for t in targets
     ]
-    prompt = fill(
+    prompt = llm.fill(
         settings["prompts"]["reduce"],
         **common_fills(doc_id, settings),
         title=topic["title"],
@@ -480,7 +471,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     """Fingerprints of everything the model's summary depends on. The number check has its
     own (`check.fingerprint`)."""
     settings = config()
-    prompts = [PROMPTS / name for name in settings["prompts"].values()]
+    prompts = [llm.PROMPTS / name for name in settings["prompts"].values()]
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest(),

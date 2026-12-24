@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from esg.extraction import llm
+from esg import llm
 from esg.qa import jury
 
 NVIDIA = "nvidia_fy2025_sr"

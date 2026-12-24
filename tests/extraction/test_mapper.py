@@ -6,12 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from esg.extraction import llm
+from esg import llm
+from esg.extraction import mapper
 from esg.extraction.schema import load_schema
 from esg.extraction.tables import Grid, layout
 
 SCHEMA = load_schema()
-ROWS = llm.output_model(tuple(SCHEMA.metrics))
+ROWS = mapper.output_model(tuple(SCHEMA.metrics))
 
 
 def table(rows: list[list[str]]) -> dict:
@@ -54,7 +55,7 @@ def canned(monkeypatch: pytest.MonkeyPatch, answer) -> list[str]:
 
 
 def test_table_text_numbers_rows_and_columns_and_shows_a_spanning_cell_once() -> None:
-    text = llm.table_text(Grid.from_table(ALPHABET_LIKE))
+    text = mapper.table_text(Grid.from_table(ALPHABET_LIKE))
     assert text.splitlines()[:3] == [
         "row 0: c0: GHG emissions 194, 195 | c1: Unit | c2: 2024 | c3: 2025",
         "row 1: c0: Operational emissions",
@@ -64,7 +65,7 @@ def test_table_text_numbers_rows_and_columns_and_shows_a_spanning_cell_once() ->
 
 def test_the_prompt_holds_the_metrics_and_the_table(monkeypatch: pytest.MonkeyPatch) -> None:
     prompts = canned(monkeypatch, ROWS(rows=[]))
-    llm.extract(llm.MAPPER, "alphabet_fy2025_er", [ALPHABET_LIKE], SCHEMA)
+    mapper.extract(mapper.MAPPER, "alphabet_fy2025_er", [ALPHABET_LIKE], SCHEMA)
     [prompt] = prompts
     assert "{{" not in prompt
     assert "- scope3: Scope 3 emissions" in prompt
@@ -89,7 +90,7 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
     )  # fmt: skip
     canned(monkeypatch, answer)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats)
+    found = mapper.extract(mapper.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats)
     assert [(o.metric, o.fiscal_year, o.value_std, o.boundary) for o in found] == [
         ("scope1", 2024, 71700, "ghg_protocol"),
         ("scope1", 2025, 86100, "ghg_protocol"),
@@ -105,7 +106,7 @@ def test_mapper_reads_values_of_checked_rows(monkeypatch: pytest.MonkeyPatch) ->
 def test_an_answer_that_does_not_parse_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
     canned(monkeypatch, None)
     stats: Counter = Counter()
-    assert llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats) == []
+    assert mapper.extract(mapper.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, stats) == []
     assert stats["invalid_output"] == 1
 
 
@@ -128,7 +129,7 @@ def test_a_unit_the_table_does_not_write_is_no_unit(monkeypatch: pytest.MonkeyPa
                "metric": "renewable_electricity_share", "unit": "%", "boundary": "ghg_protocol"}]
     )  # fmt: skip  # NVIDIA p. 30: a MWh row mapped to a share, with a "%" the row lacks
     canned(monkeypatch, answer)
-    found = llm.extract(llm.MAPPER, "r", [energy], SCHEMA)
+    found = mapper.extract(mapper.MAPPER, "r", [energy], SCHEMA)
     assert [(o.value, o.unit, o.value_std) for o in found] == [
         (779316, None, None),
         (419980, None, None),
@@ -156,10 +157,10 @@ BOTH_ROWS = ROWS(
 def test_one_row_per_metric_keeps_the_row_with_a_schema_label(monkeypatch) -> None:
     canned(monkeypatch, BOTH_ROWS)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, stats, one_row=True)
+    found = mapper.extract(mapper.MAPPER, "r", [ENERGY], SCHEMA, stats, one_row=True)
     assert [(o.label, o.value) for o in found] == [("Energy used", 821200), ("Energy used", 598254)]
     assert stats["rejected_duplicate"] == 1
-    all_rows = llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, one_row=False)
+    all_rows = mapper.extract(mapper.MAPPER, "r", [ENERGY], SCHEMA, one_row=False)
     assert {o.label for o in all_rows} == {"Fuels purchased", "Energy used"}
 
 
@@ -167,7 +168,7 @@ def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch, 
     prompts = canned(monkeypatch, ROWS(rows=[]))
     (tmp_path / "mine.md").write_text("My own prompt for {{company}}.")
     monkeypatch.setattr(llm, "PROMPTS", tmp_path)
-    llm.extract(llm.MAPPER, "r", [ENERGY], SCHEMA, prompt="mine.md")
+    mapper.extract(mapper.MAPPER, "r", [ENERGY], SCHEMA, prompt="mine.md")
     assert prompts[0].startswith("My own prompt for")
 
 
@@ -181,7 +182,7 @@ def test_one_row_per_metric_never_keeps_a_group_row_without_values(monkeypatch) 
         ]
     )  # fmt: skip  # like Alphabet p. 90: a group row with a schema label but no values
     canned(monkeypatch, answer)
-    found = llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, one_row=True)
+    found = mapper.extract(mapper.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, one_row=True)
     assert [(o.row, o.value) for o in found] == [(4, 3584000), (4, 4023000)]
 
 
@@ -204,7 +205,7 @@ def test_of_rows_mapped_to_one_metric_the_one_under_its_named_group_wins(monkeyp
         ]
     )  # fmt: skip
     canned(monkeypatch, answer)
-    found = llm.extract(llm.MAPPER, "r", [categories_first], SCHEMA, one_row=True)
+    found = mapper.extract(mapper.MAPPER, "r", [categories_first], SCHEMA, one_row=True)
     assert [(o.row, o.value) for o in found] == [(4, 12967000), (4, 15946000)]
 
 
@@ -227,12 +228,12 @@ def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> 
         ]
     )  # fmt: skip
     canned(monkeypatch, answer)
-    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA)
+    found = mapper.extract(mapper.MAPPER, "r", [amazon_like], SCHEMA)
     flagged = {(o.row, o.flags) for o in found}
     assert flagged == {(2, ("method_not_stated",)), (4, ("method_not_stated",))}
     # a row under a group that names the method is not flagged
     answer.rows[1].metric = "scope2_market"
-    found = llm.extract(llm.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
+    found = mapper.extract(mapper.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
     assert {(o.row, o.flags) for o in found} == {(2, ("method_not_stated",)), (4, ())}
 
 
@@ -259,7 +260,7 @@ SCOPES = ROWS(
 def test_a_total_row_that_adds_up_scope_1_and_2_is_their_total(monkeypatch) -> None:
     canned(monkeypatch, SCOPES)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [MICRON_LIKE], SCHEMA, stats)
+    found = mapper.extract(mapper.MAPPER, "r", [MICRON_LIKE], SCHEMA, stats)
     totals = sorted((o.fiscal_year, o.value) for o in found if o.metric == "scope1_2_market")
     assert totals == [(2023, 6836634), (2024, 6576978), (2025, 6101940)]
     assert stats["total_by_sum"] == 3
@@ -277,7 +278,7 @@ def test_a_total_that_does_not_add_up_is_left_out(monkeypatch) -> None:
         ]
     )  # fmt: skip
     canned(monkeypatch, SCOPES)
-    found = llm.extract(llm.MAPPER, "r", [with_scope3], SCHEMA)
+    found = mapper.extract(mapper.MAPPER, "r", [with_scope3], SCHEMA)
     assert not [o for o in found if o.metric == "scope1_2_market"]
 
 
@@ -294,7 +295,7 @@ def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
         ["Energy consumed that was supplied from grid electricity (%)", "40", "38"],
     ]
     nestle = "Energy consumed that is renewable energy (%)"
-    assert llm.share_of_all_energy(*share_row(all_energy, nestle))
+    assert mapper.share_of_all_energy(*share_row(all_energy, nestle))
     electricity = [
         ["Metric", "2022", "2023"],
         ["Electricity Consumption", "7,750", "8,170"],
@@ -302,19 +303,19 @@ def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
         ["% Renewable Energy", "96%", "96%"],
         ["Energy Intensity", "1.077", "1.007"],
     ]
-    assert not llm.share_of_all_energy(*share_row(electricity, "% Renewable Energy"))
+    assert not mapper.share_of_all_energy(*share_row(electricity, "% Renewable Energy"))
     named = [
         ["", "2024", "2025"],
         ["Total energy used", "800", "821"],
         ["Renewable electricity percentage", "76", "100"],
     ]
-    assert not llm.share_of_all_energy(*share_row(named, "Renewable electricity percentage"))
+    assert not mapper.share_of_all_energy(*share_row(named, "Renewable electricity percentage"))
 
 
 def test_an_electricity_row_is_not_all_the_energy_used() -> None:
-    assert llm.electricity_only("Electricity Consumption")
-    assert not llm.electricity_only("Total energy consumption")
-    assert not llm.electricity_only("Energy use (electricity and fuels)")
+    assert mapper.electricity_only("Electricity Consumption")
+    assert not mapper.electricity_only("Total energy consumption")
+    assert not mapper.electricity_only("Energy use (electricity and fuels)")
 
 
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:
@@ -330,7 +331,7 @@ def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -
     )  # fmt: skip
     canned(monkeypatch, answer)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [merged], SCHEMA, stats)
+    found = mapper.extract(mapper.MAPPER, "r", [merged], SCHEMA, stats)
     assert [(o.fiscal_year, o.value) for o in found] == [(2025, 86100)]
     assert stats["cells_not_read"] == 1
 
@@ -343,8 +344,8 @@ def test_the_model_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch) -> Non
         return ROWS(rows=[])
 
     monkeypatch.setattr(llm, "ask", fake_ask)
-    llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA)
-    llm.extract(llm.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, model="qwen3:4b-instruct")
+    mapper.extract(mapper.MAPPER, "r", [ALPHABET_LIKE], SCHEMA)
+    mapper.extract(mapper.MAPPER, "r", [ALPHABET_LIKE], SCHEMA, model="qwen3:4b-instruct")
     assert models == [llm.model_config()["model"], "qwen3:4b-instruct"]
 
 
@@ -357,7 +358,7 @@ def test_tables_read_in_parallel_give_the_same_observations(monkeypatch) -> None
     def run(workers: str) -> list:
         monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", workers)
         stats: Counter = Counter()
-        found = llm.extract(llm.MAPPER, "r", tables, SCHEMA, stats)
+        found = mapper.extract(mapper.MAPPER, "r", tables, SCHEMA, stats)
         assert stats["llm_calls"] == 3
         return [(o.page, o.fiscal_year, o.value_std) for o in found]
 
@@ -379,7 +380,7 @@ def test_the_kpi_stage_asks_its_tables_at_once_with_its_timeout(monkeypatch, tmp
 
     monkeypatch.setattr(llm, "ask", fake_ask)
     tables = [ALPHABET_LIKE | {"page": page} for page in (90, 91, 92)]
-    llm.extract(llm.MAPPER, "r", tables, SCHEMA)
+    mapper.extract(mapper.MAPPER, "r", tables, SCHEMA)
     assert timeouts == [120, 120, 120]
 
 
@@ -399,9 +400,9 @@ def test_a_value_glued_to_its_footnote_is_read_as_the_pdf_sets_it(monkeypatch) -
     answer = ROWS(rows=[{"row": 1, "label": "Scope 1", "metric": "scope1", "unit": "",
                          "boundary": "ghg_protocol"}])  # fmt: skip
     monkeypatch.setattr(llm, "ask", lambda prompt, output, config: answer)
-    monkeypatch.setattr(llm, "pdf_of", lambda doc_id: Path("x.pdf"))
+    monkeypatch.setattr(mapper, "pdf_of", lambda doc_id: Path("x.pdf"))
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [glued], SCHEMA, stats, pdf_fallback=True)
+    found = mapper.extract(mapper.MAPPER, "r", [glued], SCHEMA, stats, pdf_fallback=True)
     assert [(o.fiscal_year, o.value, o.footnote, o.value_std) for o in found] == [
         (2022, 3.27, "1", 3_270_000),
         (2023, 3.16, None, 3_160_000),
@@ -415,7 +416,7 @@ def test_a_cell_the_pdf_reads_with_other_characters_is_kept(monkeypatch) -> None
     cell = {"row": 1, "col": 2, "text": "3.271", "bbox": [1.0, 2.0, 3.0, 4.0]}
     monkeypatch.setattr(pdf_tables, "cell_text", lambda path, page, box: "3.27 1 305-1")
     stats: Counter = Counter()
-    assert llm.as_set(cell, {"page": 79}, Path("x.pdf"), stats) is cell  # a neighbour caught
+    assert mapper.as_set(cell, {"page": 79}, Path("x.pdf"), stats) is cell  # a neighbour caught
 
 
 def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> None:
@@ -439,7 +440,7 @@ def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> No
     ])  # fmt: skip
     canned(monkeypatch, answer)
     stats: Counter = Counter()
-    found = llm.extract(llm.MAPPER, "r", [two], SCHEMA, stats)
+    found = mapper.extract(mapper.MAPPER, "r", [two], SCHEMA, stats)
     assert [(o.metric, o.fiscal_year, o.value, o.unit) for o in found] == [
         ("energy_consumption", 2023, 100, "MWh"),
         ("energy_consumption", 2024, 110, "MWh"),
@@ -465,12 +466,12 @@ def test_several_answers_to_one_table_keep_the_rows_most_give() -> None:
     one = answer((3, "scope1"), (6, "scope2_market"))
     two = answer((3, "scope1"))
     three = answer((3, "scope1"), (6, "scope2_location"))
-    kept = llm.majority([one, two, three], ROWS)
+    kept = mapper.majority([one, two, three], ROWS)
     assert [(m.row, m.metric) for m in kept.rows] == [(3, "scope1")]  # row 6: no majority
-    assert llm.majority([one, None, one], ROWS).rows == one.rows  # 2 of 3
-    assert llm.majority([one, None, None], ROWS).rows == []  # one answer of three is no majority
-    assert llm.majority([None, None, None], ROWS) is None
-    assert llm.majority([two], ROWS) is two
+    assert mapper.majority([one, None, one], ROWS).rows == one.rows  # 2 of 3
+    assert mapper.majority([one, None, None], ROWS).rows == []  # one answer of three is no majority
+    assert mapper.majority([None, None, None], ROWS) is None
+    assert mapper.majority([two], ROWS) is two
 
 
 def test_a_catalogued_report_without_its_pdf_fails_rather_than_losing_rebuilt_tables(
@@ -480,8 +481,8 @@ def test_a_catalogued_report_without_its_pdf_fails_rather_than_losing_rebuilt_ta
 
     monkeypatch.setattr(paths, "RAW", tmp_path)  # no PDF on disk
     with pytest.raises(FileNotFoundError, match="nvidia_fy2025_sr: its PDF is not on disk"):
-        llm.pdf_of("nvidia_fy2025_sr")
-    assert llm.pdf_of("acme_fy2024_x") is None  # not in the catalogue: nothing to rebuild from
+        mapper.pdf_of("nvidia_fy2025_sr")
+    assert mapper.pdf_of("acme_fy2024_x") is None  # not in the catalogue: nothing to rebuild from
     (tmp_path / "official").mkdir()
     (tmp_path / "official" / "nvidia_fy2025_sr.pdf").write_bytes(b"%PDF-")
-    assert llm.pdf_of("nvidia_fy2025_sr") == tmp_path / "official" / "nvidia_fy2025_sr.pdf"
+    assert mapper.pdf_of("nvidia_fy2025_sr") == tmp_path / "official" / "nvidia_fy2025_sr.pdf"

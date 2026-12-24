@@ -28,8 +28,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from esg import tracing
-from esg.extraction import llm
+from esg import llm, tracing
 from esg.indexing.chunks import Chunk
 
 SETTINGS = llm.model_config("retrieval_rerank")

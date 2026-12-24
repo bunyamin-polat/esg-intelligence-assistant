@@ -1,6 +1,6 @@
 """One model for every LLM role, and where a model runs (T179)."""
 
-from esg.extraction import llm
+from esg import llm
 from esg.indexing import retrieval
 from esg.ner import extractors
 from esg.summarization import summaries

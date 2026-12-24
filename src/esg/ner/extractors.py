@@ -59,7 +59,7 @@ class Result:
 @cache
 def config() -> dict[str, Any]:
     """configs/ner.yaml with the LLM's model resolved (`llm`: configs/models.yaml's model)."""
-    from esg.extraction.llm import resolve
+    from esg.llm import resolve
 
     settings = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     model = settings["models"]["llm"]
@@ -173,13 +173,8 @@ class LLMExtractor:
         self.normalize = normalize
         # a second call per page describes the entities the first one found (E15)
         self.context = settings.get("context", False) if context is None else context
-        self.context_prompt = (
-            (paths.ROOT / "prompts" / settings["context_prompt"]).read_text(encoding="utf-8")
-            if self.context
-            else ""
-        )
-        self.prompt = (paths.ROOT / "prompts" / self.prompt_file).read_text(encoding="utf-8")
-        from esg.extraction.llm import with_call_settings  # imported here: LLM runs only
+        self.context_prompt_file = settings["context_prompt"] if self.context else ""
+        from esg.llm import with_call_settings  # imported here: LLM runs only
 
         actual_model = model or settings["name"]
         same_model = actual_model == settings["name"]
@@ -210,12 +205,10 @@ class LLMExtractor:
         self.run_config = with_call_settings(cfg, "entities")
 
     def build_prompt(self, doc_id: str, text: str) -> str:
+        from esg.llm import fill
+
         labels = "\n".join(f"- {name}: {desc}" for name, desc in config()["labels"].items())
-        fills = {"company": company_name(doc_id), "labels": labels, "text": text}
-        prompt = self.prompt
-        for key, value in fills.items():
-            prompt = prompt.replace("{{" + key + "}}", value)
-        return prompt
+        return fill(self.prompt_file, company=company_name(doc_id), labels=labels, text=text)
 
     def units(self, elements: Sequence[dict]) -> list[list[dict]]:
         """The groups of elements the model reads at once, in reading order."""
@@ -234,7 +227,7 @@ class LLMExtractor:
     def extract(self, doc_id: str, elements: Sequence[dict]) -> Result:
         """The pages (or elements) are read in parallel (`llm.in_parallel`) and their results
         joined in reading order, so the first page that describes an entity still wins."""
-        from esg.extraction.llm import in_parallel, parallel_calls
+        from esg.llm import in_parallel, parallel_calls
 
         result = Result()
         groups = self.units(elements)
@@ -248,7 +241,7 @@ class LLMExtractor:
 
     def read(self, doc_id: str, group: Sequence[dict]) -> Result:
         """The entities of one page (or element), with their context."""
-        from esg.extraction.llm import ask
+        from esg.llm import ask
 
         part = Result()
         text = "\n\n".join(e["text"] for e in group)
@@ -265,19 +258,14 @@ class LLMExtractor:
     def describe(self, doc_id: str, text: str, found: Sequence[Mention], result: Result) -> None:
         """The context of each entity found on a page, from a second call that sees the page
         and the list; the first page that says something about an entity wins."""
-        from esg.extraction.llm import ask
+        from esg.llm import ask, fill
 
         labels = {}
         for m in found:
             labels.setdefault(m.text, m.label)
         listing = "\n".join(f"- {name} ({label})" for name, label in labels.items())
-        prompt = self.context_prompt
-        for key, value in {
-            "company": company_name(doc_id),
-            "entities": listing,
-            "text": text,
-        }.items():
-            prompt = prompt.replace("{{" + key + "}}", value)
+        company = company_name(doc_id)
+        prompt = fill(self.context_prompt_file, company=company, entities=listing, text=text)
         answer = ask(prompt, context_output_model(tuple(labels)), self.run_config)
         if answer is None:
             result.stats["invalid_context"] += 1

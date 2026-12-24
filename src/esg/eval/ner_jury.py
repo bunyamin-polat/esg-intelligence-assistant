@@ -20,22 +20,20 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
-import os
 import sys
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from datetime import date
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval import ner as ner_eval
+from esg.eval import runs
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.ner.extractors import (
     SCOPE,
     LLMExtractor,
@@ -129,20 +127,6 @@ def agree_mentions(
     return kept, vote_hist
 
 
-def _log_mlflow(
-    experiment: str, run_name: str, params: dict[str, Any], metrics: dict[str, float]
-) -> str:
-    import mlflow
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(experiment)
-    with mlflow.start_run(run_name=run_name) as run:
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        return run.info.run_id
-
-
 # --- Part A: Repeat stability -----------------------------------------------------------------
 
 
@@ -204,7 +188,7 @@ def run_stability(
             flush=True,
         )
         if not no_mlflow:
-            _log_mlflow(
+            runs.log(
                 "ner_stability",
                 f"{doc_id} · {name}",
                 {
@@ -242,17 +226,13 @@ def build_silver_doc(
         by_page[e["page"]].append(e)
 
     labels_text = "\n".join(f"- {k}: {v}" for k, v in ner_config()["labels"].items())
-    template = (llm.PROMPTS / JURY_PROMPT).read_text(encoding="utf-8")
     tasks = [(page, by_page[page], model) for page in pages if page in by_page for model in jury]
 
     def one(task: tuple[int, list[dict[str, Any]], str]) -> tuple[str, list[Mention]]:
         _, group, model = task
         text = "\n\n".join(e["text"] for e in group)
-        prompt = (
-            template.replace("{{company}}", company_name(doc_id))
-            .replace("{{labels}}", labels_text)
-            .replace("{{text}}", text)
-        )
+        company = company_name(doc_id)
+        prompt = llm.fill(JURY_PROMPT, company=company, labels=labels_text, text=text)
         cfg = jury_config(model) | {"num_predict": 2048}
         reply = ask_fn(prompt, llm_output_model(), cfg)
         if reply is None:
@@ -447,7 +427,7 @@ def run_compare(
             flush=True,
         )
         if not no_mlflow:
-            _log_mlflow(
+            runs.log(
                 "ner_jury",
                 label,
                 {"candidate": label, "docs": ",".join(docs), "pages": total_pages},

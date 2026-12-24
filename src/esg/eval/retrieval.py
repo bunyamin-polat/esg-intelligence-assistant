@@ -30,18 +30,16 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
-import os
 import sys
 import time
 from collections import defaultdict
 from collections.abc import Sequence
-from importlib.metadata import version
 from typing import Any
 
-from esg import paths, viewer
-from esg.eval import gate
+from esg import viewer
+from esg.eval import gate, runs
 from esg.eval.qa import GOLD_DIR, ORIGINS, QAGold, Question, load_gold
-from esg.extraction.llm import pdf_of
+from esg.extraction.mapper import pdf_of
 from esg.indexing.chunks import STRATEGIES, TABLES, Chunk, chunk_elements, within_budget
 from esg.indexing.retrieval import (
     BM25_WEIGHT,
@@ -197,18 +195,9 @@ def retrievers(
 
 
 def log_to_mlflow(params: dict[str, Any], metrics: dict[str, float], rows: list[dict]) -> str:
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(EXPERIMENT)
     keys = ("retriever", "embedding_model", "chunking", "tables", "wording")
     name = " · ".join(str(params[k]) for k in keys)
-    with mlflow.start_run(run_name=name) as run:
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"questions": rows}, "questions.json")
-        return run.info.run_id
+    return runs.log(EXPERIMENT, name, params, metrics, {"questions.json": {"questions": rows}})
 
 
 def main(argv: list[str] | None = None) -> int:

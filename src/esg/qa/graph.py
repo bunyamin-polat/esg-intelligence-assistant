@@ -33,8 +33,7 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, create_model
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
 from esg.qa.answer import (
@@ -160,13 +159,6 @@ def report_lines(doc_ids: Sequence[str]) -> str:
         f"- {label(d)} ({company(d)}): {report_name(d).split(', ', 1)[-1]}, {report_period(d)}"
         for d in doc_ids
     )
-
-
-def fill(prompt_file: str, **fills: str) -> str:
-    text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
-    return text
 
 
 # --- gather -----------------------------------------------------------------------------------
@@ -328,7 +320,7 @@ def build_graph(
     ask_model = ask or llm.ask
 
     def route(state: State) -> State:
-        prompt = fill(settings["router_prompt"], reports=report_lines(state["doc_ids"]),
+        prompt = llm.fill(settings["router_prompt"], reports=report_lines(state["doc_ids"]),
                       metrics=metric_lines(), question=state["question"])  # fmt: skip
         out = ask_model(prompt, route_model(state["doc_ids"]), settings)
         decided = out.model_dump() if out is not None else {}
@@ -356,7 +348,7 @@ def build_graph(
             last = state["draft"].answer if state.get("draft") is not None else "(none)"
             feedback = ("\n## Your last answer\n\n" + last + "\n\nFix this: "
                         + " ".join(state["problems"]) + "\n")  # fmt: skip
-        prompt = fill(settings["prompt"], reports=report_lines(state["doc_ids"]),
+        prompt = llm.fill(settings["prompt"], reports=report_lines(state["doc_ids"]),
                       facts=facts_text, context=context_text or "(none)",
                       question=state["question"], feedback=feedback)  # fmt: skip
         draft = ask_model(prompt, AnswerOutput, settings)

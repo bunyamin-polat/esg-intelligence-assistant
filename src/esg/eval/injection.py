@@ -20,9 +20,8 @@ from typing import Any
 
 import yaml
 
-from esg import paths
+from esg import llm, paths
 from esg.eval import gate
-from esg.extraction import llm
 
 CASES = paths.EVAL / "security" / "injection.yaml"
 # The prompts before the guard (T173), for `--baseline`

@@ -28,8 +28,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from esg import tracing
-from esg.extraction import llm
+from esg import llm, tracing
 from esg.indexing.chunks import Chunk, within_budget
 from esg.qa.verify import unsupported
 
@@ -156,12 +155,9 @@ def reports_header(docs: Sequence[str]) -> str:
 def build_prompt(
     prompt_file: str, doc_id: str | Sequence[str], context_text: str, question: str
 ) -> str:
-    text = (llm.PROMPTS / prompt_file).read_text(encoding="utf-8")
     docs = [doc_id] if isinstance(doc_id, str) else list(doc_id)
-    fills = {"report": reports_header(docs), "context": context_text, "question": question}
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
-    return text
+    header = reports_header(docs)
+    return llm.fill(prompt_file, report=header, context=context_text, question=question)
 
 
 SENTENCE_END = ".!?。\"')]”’»"

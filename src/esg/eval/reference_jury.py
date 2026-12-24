@@ -25,9 +25,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import viewer
+from esg import llm, viewer
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 
 PROMPT = "reference_jury_v1.md"
 PAGE_CHARS = 20000  # of one evidence page: an index page ran to 10,000 (6,000 cut AMD's SBTi)
@@ -79,11 +78,8 @@ def evidence_text(where: Sequence[str], cache: dict[str, list[dict]]) -> str:
 
 
 def judge(q: dict[str, Any], text: str, juror: str, ask: Ask) -> Verdict | None:
-    prompt = (llm.PROMPTS / PROMPT).read_text(encoding="utf-8")
-    fills = {"question": q["question"], "facts": "\n".join(f"- {f}" for f in facts_of(q)),
-             "pages": text}  # fmt: skip
-    for key, value in fills.items():
-        prompt = prompt.replace("{{" + key + "}}", value)
+    facts = "\n".join(f"- {f}" for f in facts_of(q))
+    prompt = llm.fill(PROMPT, question=q["question"], facts=facts, pages=text)
     return ask(prompt, Verdict, jury_config(juror))
 
 

@@ -27,8 +27,8 @@ import bm25s
 import Stemmer
 from bm25s.stopwords import STOPWORDS_EN_PLUS
 
-from esg.extraction.llm import model_config
 from esg.indexing.chunks import Chunk
+from esg.llm import model_config
 
 RETRIEVERS = ("keyword", "bm25", "embedding", "hybrid")
 SETTINGS = model_config("retrieval")  # configs/models.yaml, chosen in E5, E6 and E6b
@@ -57,7 +57,7 @@ PROMPTS = {
 def prompts_of(model: str) -> tuple[str, str]:
     """The (query, document) templates of an embedding model; a server of your own takes the
     text as it is."""
-    from esg.extraction import llm
+    from esg import llm
 
     where, name_there = llm.provider(model)
     if where not in ("openrouter", "ollama"):
@@ -117,7 +117,7 @@ def ollama_embed(model: str) -> tuple[Embed, Embed]:
     """Functions that embed questions and chunks with an Ollama model, with its prompts; a model
     named `openrouter:<id>` is called through OpenRouter's embeddings API instead (E13), and one
     on a server of your own (configs/models.yaml `servers`) through that server's."""
-    from esg.extraction import llm
+    from esg import llm
 
     query, document = prompts_of(model)
     where, model = llm.provider(model)
@@ -151,7 +151,7 @@ def openrouter_embed(
     `base_url`; tokens and cost go to the LLM usage ledger like a chat call's."""
     from openai import OpenAI
 
-    from esg.extraction import llm
+    from esg import llm
 
     client = OpenAI(
         base_url=base_url or llm.OPENROUTER_URL, api_key=key or llm.secret("OPENROUTER_API_KEY")
@@ -343,7 +343,8 @@ class StratifiedHybridRetriever:
 
     Embeds the question once, runs hybrid (company/year-prefixed BM25 + Chroma cosine) within each
     target `(company[, year])` bucket, and interleaves results round-robin so no verbose report
-    can starve another out of the 1,500-word context budget.
+    can starve another out of the 1,500-word context budget. E25 also measured it without the
+    company and year before each chunk (`header`) and without a bucket per year (`by_year`).
     """
 
     def __init__(
@@ -353,7 +354,11 @@ class StratifiedHybridRetriever:
         embedding: Any,
         meta: dict[str, tuple[str, int | None]] | None = None,
         bm25_weight: float = HEADER_BM25_WEIGHT,
+        header: bool = True,
+        by_year: bool = True,
     ) -> None:
+        self.header = header
+        self.by_year = by_year
         self.doc_ids = list(doc_ids)
         self.embedding = embedding
         self.meta = meta or doc_metadata(doc_ids)
@@ -374,7 +379,9 @@ class StratifiedHybridRetriever:
         key = tuple(sorted(docs))
         if key not in self._bm25:
             subset = [c for d in docs for c in self.chunks_by_doc[d]]
-            self._bm25[key] = BM25Retriever(prefix_chunks(subset, self.meta))
+            self._bm25[key] = BM25Retriever(
+                prefix_chunks(subset, self.meta) if self.header else subset
+            )
         return self._bm25[key]
 
     def _buckets(self, question: str) -> list[list[str]]:
@@ -382,7 +389,7 @@ class StratifiedHybridRetriever:
         buckets: list[list[str]] = []
         for co in targets:
             co_docs = self.docs_by_company[co]
-            if len(co_docs) > 1:
+            if self.by_year and len(co_docs) > 1:
                 years_avail = {self.meta[d][1] for d in co_docs if self.meta[d][1] is not None}
                 asked_years = mentioned_years(question, years_avail)
                 if asked_years:

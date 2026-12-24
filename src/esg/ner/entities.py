@@ -26,8 +26,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.ner import extractors, names, spans
 from esg.ner.extractors import SCOPE, LLMExtractor, Mention, config

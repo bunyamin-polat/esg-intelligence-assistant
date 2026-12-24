@@ -18,7 +18,7 @@ import threading
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
-from esg.extraction import llm
+from esg import llm
 
 
 def uses_graph(doc_ids: Sequence[str], settings: dict[str, Any] | None = None) -> bool:

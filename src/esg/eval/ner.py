@@ -18,6 +18,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from esg import paths
+from esg.eval import runs
 from esg.ner.extractors import SCOPE
 from esg.ner.spans import locate, occurrences
 
@@ -139,27 +140,6 @@ def summary(mentions: dict[str, Counter]) -> dict[str, float]:
     return out
 
 
-def log_to_mlflow(
-    params: dict[str, Any],
-    metrics: dict[str, float],
-    rows: list[dict],
-    experiment: str = EXPERIMENT,
-) -> str:
-    import os
-    from importlib.metadata import version
-
-    import mlflow  # slow to import; only needed when a run is logged
-
-    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-    mlflow.set_experiment(experiment)
-    with mlflow.start_run(run_name=params["extractor"]) as run:
-        mlflow.log_params(params | {"package_version": version("esg-intelligence-assistant")})
-        mlflow.log_metrics(metrics)
-        mlflow.log_dict({"predictions": rows}, "predictions.json")
-        return run.info.run_id
-
-
 def main(argv: list[str] | None = None) -> int:
     """Score extractors on every NER gold file (experiments E7, E8): `python -m esg.eval.ner`."""
     import argparse
@@ -167,9 +147,8 @@ def main(argv: list[str] | None = None) -> int:
     import time
     from dataclasses import asdict
 
-    from esg import viewer
+    from esg import llm, viewer
     from esg.eval import gate
-    from esg.extraction import llm
     from esg.ner.extractors import EXTRACTORS, UNITS, make_extractor
 
     parser = argparse.ArgumentParser(description="Score entity extractors (E7, E8).")
@@ -267,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
                     "unit": extractor.unit,
                     "normalize": extractor.normalize,
                 }
-            log_to_mlflow(params, metrics, rows)
+            runs.log(EXPERIMENT, name, params, metrics, {"predictions.json": {"predictions": rows}})
         if args.check:
             code |= gate.verdict("ner", name.split()[0], metrics)
     return code

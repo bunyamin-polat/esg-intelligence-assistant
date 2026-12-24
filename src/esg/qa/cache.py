@@ -29,8 +29,7 @@ from typing import Any
 
 import yaml
 
-from esg import paths
-from esg.extraction import llm
+from esg import llm, paths
 
 PATH = paths.DATA / "app" / "answers.sqlite"
 ROLES = ("qa_answer", "qa_understand", "qa_graph")

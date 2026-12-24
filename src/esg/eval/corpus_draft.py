@@ -26,10 +26,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval.corpus import CORPUS_DIR, CorpusGold
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.extraction.schema import load_schema
 from esg.ingestion.manifest import display_name
 from esg.storage import queries
@@ -231,7 +230,6 @@ def table_text(doc_id: str, element_id: str, cache: dict) -> str:
 def verify(path: Path) -> tuple[dict, list[str]]:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     cache: dict = {}
-    prompt = (llm.PROMPTS / PROMPT).read_text(encoding="utf-8")
     kept, lines = [], [f"# Jury check of {path.name}, {date.today().isoformat()}", ""]
     for q in data["questions"]:
         if q["type"] == "unanswerable":
@@ -242,7 +240,7 @@ def verify(path: Path) -> tuple[dict, list[str]]:
             for group in q["evidence"]
             for p in group
         )
-        text = prompt.replace("{{tables}}", tables).replace("{{answer}}", q["answer"])
+        text = llm.fill(PROMPT, tables=tables, answer=q["answer"])
         votes: dict[str, int] = defaultdict(int)
         lines.append(f"## {q['id']}: {q['question']}")
         for juror in JURY:

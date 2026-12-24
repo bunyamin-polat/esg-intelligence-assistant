@@ -16,7 +16,6 @@ The last two are checked by code. Logged to MLflow (experiment qa-understand).
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import time
 from collections import defaultdict
@@ -27,10 +26,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths
-from esg.eval import gate
+from esg import llm, paths
+from esg.eval import gate, runs
 from esg.eval.summary import JURY, jury_config, short
-from esg.extraction import llm
 from esg.qa import understand
 from esg.qa.understand import Turn, Understood
 
@@ -60,15 +58,13 @@ def same(a: str, b: str) -> bool:
 
 
 def judge(case: dict[str, Any], written: str, juror: str, ask: Ask) -> Verdict | None:
-    text = (llm.PROMPTS / JUDGE_PROMPT).read_text(encoding="utf-8")
-    fills = {
-        "reports": understand.reports_text(case["scope"]),
-        "history": understand.history_text(history_of(case)),
-        "question": " ".join(case["question"].split()),
-        "rewritten": written,
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
+    text = llm.fill(
+        JUDGE_PROMPT,
+        reports=understand.reports_text(case["scope"]),
+        history=understand.history_text(history_of(case)),
+        question=" ".join(case["question"].split()),
+        rewritten=written,
+    )
     return ask(text, Verdict, jury_config(juror))
 
 
@@ -122,18 +118,11 @@ def main(argv: list[str] | None = None) -> int:
     usage = llm.usage_metrics()
     print(" · ".join(f"{kind} {sum(oks)}/{len(oks)}" for kind, oks in results.items()))
     print(f"{seconds:.0f} s, ${usage.get('usage_cost_usd', 0):.3f} (model and jury)")
+    rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
     if not args.no_mlflow:
-        import mlflow  # imported here: only logged runs need it
-
-        default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-        mlflow.set_experiment(EXPERIMENT)
-        with mlflow.start_run(run_name=config["prompt"]):
-            mlflow.log_params({f"model_{k}": v for k, v in config.items()} | {"cases": len(cases)})
-            rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
-            mlflow.log_metrics(rates | usage)
+        params = {f"model_{k}": v for k, v in config.items()} | {"cases": len(cases)}
+        runs.log(EXPERIMENT, config["prompt"], params, rates | usage)
     if args.check:
-        rates = {f"{kind}_right": sum(oks) / len(oks) for kind, oks in results.items()}
         return gate.verdict("understand", "code" if args.code_only else "all", rates)
     return 0
 

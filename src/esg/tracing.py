@@ -29,18 +29,23 @@ def wanted() -> bool:
     return os.environ.get("ESG_TRACING", "").lower() not in ("", "0", "false", "no")
 
 
+def store(experiment: str) -> Any:
+    """The `mlflow` module set to `experiment` in the project's store (or MLFLOW_TRACKING_URI)."""
+    import mlflow  # slow to import; only when something is traced or logged
+
+    default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
+    mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
+    mlflow.set_experiment(experiment)
+    return mlflow
+
+
 def enable(experiment: str = EXPERIMENT) -> None:
     """Send traces to the project's MLflow store (or MLFLOW_TRACKING_URI), once per process."""
     global _on
     with _lock:
         if _on:
             return
-        import mlflow  # slow to import; only when tracing
-
-        default = f"sqlite:///{paths.ROOT / 'mlflow.db'}"
-        mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", default))
-        mlflow.set_experiment(experiment)
-        mlflow.langchain.autolog()  # model calls, chains and the LangGraph nodes
+        store(experiment).langchain.autolog()  # model calls, chains and the LangGraph nodes
         _on = True
 
 

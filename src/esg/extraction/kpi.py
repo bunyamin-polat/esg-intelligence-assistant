@@ -30,8 +30,8 @@ from typing import Any
 
 import httpx
 
-from esg import paths
-from esg.extraction import checks, llm, pdf_tables, records, rules, tables, values
+from esg import llm, paths
+from esg.extraction import checks, mapper, pdf_tables, records, rules, tables, values
 from esg.extraction import schema as kpi_schema
 from esg.extraction.schema import load_schema
 from esg.parsing.clean import OUT_DIR as CLEAN_DIR
@@ -46,7 +46,7 @@ def sha256(path: Path) -> str:
 
 
 # The code that turns a clean report into KPI values: a change to it redoes the reports.
-CODE = [llm, tables, pdf_tables, values, checks, kpi_schema, records, rules]
+CODE = [mapper, tables, pdf_tables, values, checks, kpi_schema, records, rules]
 
 
 def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
@@ -57,7 +57,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "schema": sha256(paths.KPI_SCHEMA),
-        "prompt": sha256(llm.PROMPTS / llm.prompt_file(llm.MAPPER, config)),
+        "prompt": sha256(llm.PROMPTS / mapper.prompt_file(mapper.MAPPER, config)),
         "settings": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
         "code": code_fingerprint(*CODE, sys.modules[__name__]),
     }
@@ -102,16 +102,18 @@ def extract_report(doc_id: str, clean_dir: Path = CLEAN_DIR) -> tuple[list[dict]
     llm.USAGE.clear()
     elements = read_elements(doc_id, clean_dir)
     written = values.number_format(table_cells(elements))
-    found = llm.extract(llm.MAPPER, doc_id, elements, schema, stats) if written.readable else []
+    found = (
+        mapper.extract(mapper.MAPPER, doc_id, elements, schema, stats) if written.readable else []
+    )
     stats["not_a_share"] = sum(checks.not_a_share(obs, schema) for obs in found)
     checked = checks.check(found, schema)
     config = llm.model_config()
     meta = {
         "doc_id": doc_id,
         "inputs": inputs(doc_id, clean_dir),
-        "method": llm.MAPPER,
+        "method": mapper.MAPPER,
         "model": config["model"],
-        "prompt": llm.prompt_file(llm.MAPPER, config),
+        "prompt": mapper.prompt_file(mapper.MAPPER, config),
         "n_observations": len(checked),
         "flags": dict(Counter(f for obs in checked for f in obs.flags)),
         "stats": dict(stats),

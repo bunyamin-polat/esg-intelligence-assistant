@@ -35,7 +35,7 @@ def test_the_llm_extractor_keeps_only_names_the_text_has(monkeypatch) -> None:
             {"text": "RE100", "label": "organization"},  # not in the text
         ]
     )
-    monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: reply)
+    monkeypatch.setattr("esg.llm.ask", lambda prompt, output, config: reply)
     extractor = ex.LLMExtractor(unit="element", context=False)
     assert "NVIDIA" in extractor.build_prompt("nvidia_fy2025_sr", "text")
     assert "Google" in extractor.build_prompt("alphabet_fy2025_er", "text")
@@ -54,7 +54,7 @@ def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch)
     reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "organization"}])
     prompts = []
     monkeypatch.setattr(
-        "esg.extraction.llm.ask", lambda prompt, output, config: prompts.append(prompt) or reply
+        "esg.llm.ask", lambda prompt, output, config: prompts.append(prompt) or reply
     )
     elements = [element("We joined the RBA.", 1), element("The RBA audits suppliers.", 2)]
     elements.append(element("RBA again, on page 2.", 3) | {"page": 2})
@@ -66,7 +66,7 @@ def test_a_page_is_read_at_once_and_its_names_found_in_each_element(monkeypatch)
 
 
 def test_a_failed_llm_answer_is_counted(monkeypatch) -> None:
-    monkeypatch.setattr("esg.extraction.llm.ask", lambda prompt, output, config: None)
+    monkeypatch.setattr("esg.llm.ask", lambda prompt, output, config: None)
     result = ex.LLMExtractor(context=False).extract("nvidia_fy2025_sr", [element(TEXT)])
     assert result.mentions == [] and result.stats["invalid_output"] == 1
 
@@ -113,7 +113,7 @@ def test_a_second_call_describes_the_entities_the_first_found(monkeypatch) -> No
         described = {"text": "RBA", "context": "industry coalition NVIDIA is a member of"}
         return output(entities=[described, {"text": "ISO 14001", "context": ""}])
 
-    monkeypatch.setattr("esg.extraction.llm.ask", ask)
+    monkeypatch.setattr("esg.llm.ask", ask)
     result = ex.LLMExtractor(unit="page", context=True).extract("nvidia_fy2025_sr", [element(TEXT)])
     assert calls == ["Extraction", "Contexts"]
     assert result.contexts == {("organization", "RBA"): "industry coalition NVIDIA is a member of"}
@@ -122,9 +122,7 @@ def test_a_second_call_describes_the_entities_the_first_found(monkeypatch) -> No
 def test_no_context_call_without_the_option(monkeypatch) -> None:
     calls = []
     reply = ex.llm_output_model()(entities=[{"text": "RBA", "label": "organization"}])
-    monkeypatch.setattr(
-        "esg.extraction.llm.ask", lambda p, output, c: calls.append(output.__name__) or reply
-    )
+    monkeypatch.setattr("esg.llm.ask", lambda p, output, c: calls.append(output.__name__) or reply)
     ex.LLMExtractor(unit="page", context=False).extract("nvidia_fy2025_sr", [element(TEXT)])
     assert calls == ["Extraction"]
 
@@ -147,7 +145,7 @@ def test_pages_read_in_parallel_give_the_same_entities_in_reading_order(monkeypa
                   if line.startswith("- ") and line.endswith(")")]  # fmt: skip
         return output(entities=[{"text": n, "context": f"named on its page: {n}"} for n in listed])
 
-    monkeypatch.setattr("esg.extraction.llm.ask", ask)
+    monkeypatch.setattr("esg.llm.ask", ask)
 
     def run(workers: str) -> tuple:
         monkeypatch.setenv("ESG_LLM_PARALLEL_CALLS", workers)

@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from esg.extraction import llm
+from esg import llm
 from esg.indexing import rerank
 from esg.indexing.chunks import Chunk
 

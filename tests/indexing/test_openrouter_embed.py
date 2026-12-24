@@ -3,7 +3,7 @@ client is stubbed."""
 
 from types import SimpleNamespace
 
-from esg.extraction import llm
+from esg import llm
 from esg.indexing import retrieval
 
 

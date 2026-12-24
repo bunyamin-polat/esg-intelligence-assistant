@@ -37,9 +37,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel
 
-from esg import paths, viewer
+from esg import llm, paths, viewer
 from esg.eval import reference_jury
-from esg.extraction import llm
 from esg.indexing import index
 from esg.indexing.chunks import Chunk, n_words
 from esg.ingestion.manifest import display_name, load_reports
@@ -82,17 +81,14 @@ def candidates(chunks: list[Chunk], kind: str, rng: random.Random) -> list[Chunk
 
 
 def prompt(chunk: Chunk, report: Any) -> str:
-    text = (llm.PROMPTS / PROMPT).read_text(encoding="utf-8")
-    fills = {
-        "company": display_name(report.company),
-        "title": report.report_title,
-        "year": str(report.coverage_fiscal_year),
-        "page": ", ".join(map(str, chunk.pages)),
-        "passage": chunk.text,
-    }
-    for key, value in fills.items():
-        text = text.replace("{{" + key + "}}", value)
-    return text
+    return llm.fill(
+        PROMPT,
+        company=display_name(report.company),
+        title=report.report_title,
+        year=report.coverage_fiscal_year,
+        page=", ".join(map(str, chunk.pages)),
+        passage=chunk.text,
+    )
 
 
 def checked(draft: Draft | None, chunk: Chunk) -> bool:
