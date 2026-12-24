@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from esg.api import app as api
+from esg.api import library
 
 DETAILS = {
     "company_name": "Acme AG", "fiscal_year": 2024, "period_start": "2024-01-01",
@@ -129,7 +130,7 @@ def test_building_a_report_empties_the_cached_indexes(monkeypatch) -> None:
 
     cleared = []
     monkeypatch.setattr(esg.pipeline, "run_document", lambda doc_id, on_stage, gates: None)
-    monkeypatch.setattr(api.index_of, "cache_clear", lambda: cleared.append(True))
+    monkeypatch.setattr(library.index_of, "cache_clear", lambda: cleared.append(True))
     api.Settings().run_document("nvidia_fy2022_upload", False, lambda name, state: None)
     assert cleared == [True]  # the next question builds the index again, with the new report
 
