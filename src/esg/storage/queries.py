@@ -30,19 +30,6 @@ def connect(db_path: Path = paths.DB) -> sqlite3.Connection:
     return con
 
 
-def reports_with_kpis(db_path: Path = paths.DB) -> list[dict[str, Any]]:
-    """Reports that have at least one KPI, with their company and period, newest first. Check
-    values (role `check`) do not count as KPIs."""
-    with closing(connect(db_path)) as con:  # `with con` alone would not close it
-        rows = con.execute(
-            """SELECT d.*, COUNT(o.id) AS n_kpis
-            FROM documents d JOIN metric_observations o USING (doc_id)
-            WHERE o.role = 'kpi'
-            GROUP BY d.doc_id ORDER BY d.coverage_fiscal_year DESC, d.company"""
-        ).fetchall()
-    return [dict(r) for r in rows]
-
-
 def observations(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
     """A report's KPIs in table order (page, row, column), JSON fields decoded, each with its
     `warnings` for people: the check flags, and a value reported together with other metrics."""

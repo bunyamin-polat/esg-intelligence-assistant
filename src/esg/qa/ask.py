@@ -26,28 +26,6 @@ def uses_graph(doc_ids: Sequence[str], settings: dict[str, Any] | None = None) -
     return len(doc_ids) > 1 or settings.get("use_for") == "every_question"
 
 
-def answer(
-    question: str,
-    doc_ids: Sequence[str],
-    chunks: Sequence[Any] | None = None,
-    retriever: Any = None,
-) -> Any:
-    """The answer to `question` over the reports in `doc_ids`, with its citations: an
-    esg.qa.answer.Answer, or an esg.qa.graph.GraphAnswer with the facts it read."""
-    from esg.indexing.index import load_chunks, load_retriever
-
-    docs = list(doc_ids)
-    chunks = chunks if chunks is not None else load_chunks(docs)
-    retriever = retriever if retriever is not None else load_retriever(docs)
-    if uses_graph(docs):
-        from esg.qa import graph
-
-        return graph.answer_question(question, docs, chunks, retriever)
-    from esg.qa.answer import answer_question
-
-    return answer_question(question, docs[0], chunks, retriever)
-
-
 def answer_in_conversation(
     question: str,
     doc_ids: Sequence[str],

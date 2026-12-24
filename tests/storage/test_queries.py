@@ -14,7 +14,6 @@ from esg.storage.queries import (
     FLAG_TEXT,
     connect,
     observations,
-    reports_with_kpis,
     warnings,
 )
 
@@ -38,7 +37,7 @@ def observation(year: int, value: float, row: int) -> Observation:
     )
 
 
-def test_reads_the_reports_with_kpis_and_their_observations(tmp_path: Path) -> None:
+def test_reads_a_reports_observations(tmp_path: Path) -> None:
     kpi_dir = tmp_path / "kpi"
     kpi_dir.mkdir()
     found = check([observation(2025, 40000, 3), observation(2024, 11896, 3)], load_schema())
@@ -47,12 +46,6 @@ def test_reads_the_reports_with_kpis_and_their_observations(tmp_path: Path) -> N
     db = tmp_path / "esg.db"
     build(db, kpi_dir)
 
-    [report] = reports_with_kpis(db)
-    assert (report["doc_id"], report["company"], report["n_kpis"]) == (
-        "nvidia_fy2025_sr",
-        "nvidia",
-        2,
-    )
     rows = observations(db, "nvidia_fy2025_sr")
     assert [(r["fiscal_year"], r["value"]) for r in rows] == [(2025, 40000), (2024, 11896)]
     assert rows[0]["bbox"] == [300.0, 120.0, 340.0, 130.0]
@@ -91,7 +84,7 @@ def test_every_read_closes_its_connection(tmp_path: Path, monkeypatch) -> None:
         return opened[-1]
 
     monkeypatch.setattr(queries, "connect", tracked)
-    queries.reports_with_kpis(db)
+    queries.report_counts(db)
     queries.observations(db, "nvidia_fy2025_sr")
     assert len(opened) == 2
     for con in opened:
