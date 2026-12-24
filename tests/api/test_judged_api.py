@@ -18,6 +18,7 @@ def test_the_recorded_judgements_are_served_as_written(tmp_path: Path) -> None:
     body = client.get("/api/judged").json()
     assert body["answers"] == answers
     assert body["summary"] == {"runs": [], "bullets": []}  # its file is missing
+    assert body["app"] == []  # no answer was put to the jury in the app
 
 
 def test_without_a_record_the_lists_are_empty(tmp_path: Path) -> None:
@@ -25,4 +26,5 @@ def test_without_a_record_the_lists_are_empty(tmp_path: Path) -> None:
     assert client.get("/api/judged").json() == {
         "answers": {"runs": [], "answers": []},
         "summary": {"runs": [], "bullets": []},
+        "app": [],
     }

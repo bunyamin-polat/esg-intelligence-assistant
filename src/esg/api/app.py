@@ -37,7 +37,8 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/estimates                   a build's seconds and cost a page, measured on the
                                           reports built (esg.estimates); null for too few
     GET  /api/judged                      the answers and summary bullets the jury judged in
-                                          the evaluation runs (esg.eval.judged)
+                                          the evaluation runs (esg.eval.judged), and the app's
+                                          answers it was asked about (`app`, esg.qa.jury)
 
 With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
 the Docker image; in development Vite serves it and forwards /api here.
@@ -517,10 +518,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/judged")
     def judged(request: Request) -> dict[str, Any]:
-        """The answers and summary bullets a jury of three model families judged."""
+        """The answers and summary bullets a jury of three model families judged, and the app's
+        answers it was asked about (none when the store cannot be read)."""
         from esg.eval import judged as recorded
+        from esg.qa import jury
 
-        return recorded.load(cfg(request).judged)
+        try:
+            app_answers = jury.asked(cfg(request).jury)
+        except (OSError, sqlite3.Error):
+            app_answers = []
+        return recorded.load(cfg(request).judged) | {"app": app_answers}
 
     @app.get("/api/status")
     def status(request: Request) -> dict[str, bool]:
