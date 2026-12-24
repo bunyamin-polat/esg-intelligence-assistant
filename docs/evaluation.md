@@ -705,6 +705,13 @@ Alphabet's GHG table, the hardest of the gold sets, showed what thinking had don
 - **Scope 2 with no method named.** Amazon's table gives one Scope 2 row and its methods page says it is market-based. The mapper now reads such a row as market-based every time; code flags any Scope 2 value whose row, group rows and table title name no method (`method_not_stated`), and the app shows the warning.
 - **Still wrong:** on Nestlé's summary table, "Energy consumed that is renewable energy (%)" is read as the renewable electricity share. The same report gives the electricity share on another page, so both values carry `conflicting_values`. A prompt rule on shares of energy and electricity was tried and dropped: it made that table vary (3 of 5 runs) and still missed Equinix's "% Renewable Energy", which its table shows to be a share of electricity.
 
+**Measured again (24.12).** A rebuild with unchanged code and KPI settings changed the outputs of 3 of 28 reports. Those three were extracted three more times each in one session, all on DeepInfra with thinking off, and compared with the stored output:
+- **Amazon FY2025 and Equinix FY2024** gave the stored output every time.
+- **Alphabet's renewable electricity table** flipped between two rows. Three runs read the share row (100%). The stored output and a fourth run read the row above it, total renewable electricity in MWh, as the share; those values carry `unit_unknown` and the app shows them with the warning.
+- **The 35 values of Alphabet's gold set** were right in every run.
+
+Pinned and without thinking, the mapper is stable on the tables the gold sets cover, but an ambiguous row outside them can still flip between runs.
+
 ## Follow-up questions (E22)
 
 Each question is answered on its own: retrieval looks for its words and the query graph routes it by the company, KPI and year it names. In a conversation, "and the year before?" names none of them, and the answer was "The report does not say". A step before answering (`esg.qa.followup`) now writes such a question out from the conversation's last three turns: the same model, thinking off, one short call when there is a conversation. A question that already stands on its own comes back as it is, and so does any question when the model gives no answer. The app shows the question as it was understood.

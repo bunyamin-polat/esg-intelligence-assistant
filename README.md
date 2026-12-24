@@ -154,6 +154,7 @@ Each choice was made by experiment against measured alternatives. The experiment
 
 - **English reports, US number format.** KPI tables are read as "12,952" and "1,234.5". A report that writes "1.234,5" gets no KPIs rather than wrong ones, and its page says why. Scanned pages without a text layer are not read (no OCR).
 - **Values as reported.** The figures are what each company reports about itself, shown with the report and page they come from, not verified facts.
+- **Calculated numbers.** An answer over one report may work out a change itself ("down about 81.6%"). That number is not written in the report, so the answer shows it under ⚠ as not found in its sources, even when the calculation is right. Across reports, code computes changes, rankings and sums.
 - **Memory.** Docling needs 9–13 GB on a report's heaviest pages, so the app builds one report at a time.
 - **The reports** stay the property of their publishers. The app downloads them from the companies' own sites ([`data/manifest.csv`](data/manifest.csv)), and this repository does not redistribute them.
 
