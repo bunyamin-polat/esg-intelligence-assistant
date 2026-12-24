@@ -60,6 +60,7 @@ The app opens on the **Reports** page. Pick the companies or reports you want. E
 
 ```bash
 make docker-build && make docker-run   # the app in one image, ./data mounted, .env passed
+docker compose up --build              # the app and the MLflow UI (http://localhost:5001), in containers
 make api                               # backend only, endpoints at http://localhost:8000/api/docs
 make web                               # the web app with hot reload on http://localhost:5173 (npm ci --prefix web once)
 ```

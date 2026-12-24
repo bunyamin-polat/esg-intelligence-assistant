@@ -1,0 +1,47 @@
+# The app and the MLflow UI, each in a container (Docker must be running):
+#
+#   docker compose up --build   # app on http://localhost:8000, MLflow on http://localhost:5001
+#
+# Both run the image the Dockerfile builds, so MLflow is the version uv.lock pins. Data, model
+# downloads and secrets stay outside the image: ./data and .env as with `make docker-run`, and
+# the project folder for MLflow. With ESG_TRACING=1 in .env, every question's steps are traced to
+# the MLflow service.
+name: esg-assistant
+
+services:
+  app:
+    build: .
+    image: esg-assistant
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      ESG_TRACING: ${ESG_TRACING:-}  # from the shell or .env
+    volumes:
+      - ./data:/app/data
+      - esg-models:/models
+    depends_on:
+      - mlflow
+
+  mlflow:
+    build: .
+    image: esg-assistant
+    # The project is mounted at its own path, because mlflow.db records each run's artifacts by
+    # their absolute path on this computer. The app reaches the service as "mlflow:5000", which
+    # MLflow allows only when named (it guards against DNS rebinding).
+    working_dir: ${PWD}
+    command: >-
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:///${PWD}/mlflow.db
+      --default-artifact-root ${PWD}/mlruns
+      --allowed-hosts mlflow:5000,localhost:5001,127.0.0.1:5001
+    ports:
+      - "5001:5000"
+    volumes:
+      - .:${PWD}
+
+volumes:
+  esg-models:

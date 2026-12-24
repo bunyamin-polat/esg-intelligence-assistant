@@ -97,6 +97,15 @@ make docker-build  # Docker must be running
 make docker-run    # app on http://localhost:8000, with ./data mounted, .env passed and models cached in a volume
 ```
 
+`compose.yaml` runs the app and the MLflow UI side by side, both from that image, so MLflow is the version `uv.lock` pins:
+
+```bash
+docker compose up --build  # app on http://localhost:8000, MLflow on http://localhost:5001
+```
+
+- **MLflow:** it reads the project's `mlflow.db`. The project folder is mounted at its own path, because the store records each run's artifacts by their absolute path.
+- **Tracing:** with `ESG_TRACING=1` in `.env` or the shell, the app traces every question to the MLflow service (`MLFLOW_TRACKING_URI=http://mlflow:5000`). MLflow accepts the app's requests because the service names its host (`--allowed-hosts`); by default it allows only localhost.
+
 CI builds the image on every push and checks that the app and the pipeline's stages import in it.
 
 ## KPI extraction
