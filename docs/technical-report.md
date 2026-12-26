@@ -7,13 +7,13 @@
 Corporate sustainability reports run to a hundred pages or more, mix narrative with tables and
 charts, follow different fiscal calendars and name the same metric in different ways. The ESG
 Intelligence Assistant turns such reports into a verifiable knowledge base. It reads each report
-with Docling, extracts ten core environmental KPIs, the entities it names and a summary on one
-template, and answers questions in plain language. Every value and every answer points back to
+with Docling, extracts thirteen core KPIs (ten environmental, two social, one on governance), the
+entities it names and a summary on one template, and answers questions in plain language. Every value and every answer points back to
 its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E32). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E33). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -130,7 +130,7 @@ modules for one document through a queue that builds one report at a time. The m
 needs on long reports is the reason for that limit.
 
 **Storage.** Each stage writes its own JSONL or JSON outputs under `data/processed/`, and only
-`build_db` writes `data/db/esg.db`. After the last build the database holds 28 documents, 610
+`build_db` writes `data/db/esg.db`. After the last build the database holds 28 documents, 742
 metric observations, 9,137 entities, 28 summaries and 519 targets. The search index is an embedded
 ChromaDB store with BM25 beside it.
 
@@ -158,11 +158,13 @@ settings nor reading page ranges lowered it (T174).
 
 ### 4.2 KPI extraction
 
-Ten core metrics are read from report tables:
+Thirteen core metrics are read from report tables:
 - Scope 1, Scope 2 market-based and location-based, and Scope 3;
 - energy use and the renewable electricity share;
 - water withdrawal and consumption;
-- waste generated and its diversion rate.
+- waste generated and its diversion rate;
+- the recordable injury rate and women in the workforce (social), and women on the board
+  (governance).
 
 Each table goes through three steps:
 
@@ -199,6 +201,10 @@ listed its values, and a value entered the set when two of three agreed.
   - a Scope 1 + 2 total whose label does not say so but whose values are the sum.
 - After the rules, F1 was 0.981, every gold value was found, and no value was wrong. The sets that
   showed the errors are no longer held out, so 0.918 is the estimate for an unseen report.
+
+**Social and governance metrics (E33).** Three metrics that several reports give in tables were added
+last. On 51 values the jury listed, the mapper scored F1 0.84 blind with no wrong value, and 0.98
+after general rules for what it missed.
 
 Reports from outside the corpus were uploaded to make the reading rules general, and each problem
 was fixed by a rule rather than a company-specific entry. Examples:
