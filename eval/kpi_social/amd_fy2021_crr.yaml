@@ -1,0 +1,75 @@
+# Held-out KPI reference set for amd_fy2021_crr (pages [82, 85]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See amd_fy2021_crr.jury.md for full per-juror votes.
+doc_id: amd_fy2021_crr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see amd_fy2021_crr.jury.md.'
+split: test
+pages:
+- 82
+- 85
+footnotes: {}
+observations:
+- metric: women_workforce_share
+  fiscal_year: 2017
+  value: 24
+  unit: '%'
+  page: 82
+  label: Female
+- metric: women_workforce_share
+  fiscal_year: 2018
+  value: 24
+  unit: '%'
+  page: 82
+  label: Female
+- metric: women_workforce_share
+  fiscal_year: 2019
+  value: 24
+  unit: '%'
+  page: 82
+  label: Female
+- metric: women_workforce_share
+  fiscal_year: 2020
+  value: 24
+  unit: '%'
+  page: 82
+  label: Female
+- metric: women_workforce_share
+  fiscal_year: 2021
+  value: 24
+  unit: '%'
+  page: 82
+  label: Female
+- metric: injury_rate
+  fiscal_year: 2017
+  value: 0.06
+  unit: per 200,000 work hours
+  page: 85
+  label: Global Recordable Injury and Illness Case Rate (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2018
+  value: 0.06
+  unit: per 200,000 work hours
+  page: 85
+  label: Global Recordable Injury and Illness Case Rate (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2019
+  value: 0.02
+  unit: per 200,000 work hours
+  page: 85
+  label: Global Recordable Injury and Illness Case Rate (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2020
+  value: 0.04
+  unit: per 200,000 work hours
+  page: 85
+  label: Global Recordable Injury and Illness Case Rate (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2021
+  value: 0.04
+  unit: per 200,000 work hours
+  page: 85
+  label: Global Recordable Injury and Illness Case Rate (per 200,000 work hours)

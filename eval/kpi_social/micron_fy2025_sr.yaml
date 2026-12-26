@@ -1,0 +1,62 @@
+# Held-out KPI reference set for micron_fy2025_sr (pages [96]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See micron_fy2025_sr.jury.md for full per-juror votes.
+doc_id: micron_fy2025_sr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see micron_fy2025_sr.jury.md.'
+split: test
+pages:
+- 96
+footnotes: {}
+observations:
+- metric: women_board_share
+  fiscal_year: 2022
+  value: 50
+  unit: '%'
+  page: 96
+  label: Board of directors
+- metric: women_board_share
+  fiscal_year: 2023
+  value: 50
+  unit: '%'
+  page: 96
+  label: Board of directors
+- metric: women_board_share
+  fiscal_year: 2024
+  value: 44
+  unit: '%'
+  page: 96
+  label: Board of directors
+- metric: women_board_share
+  fiscal_year: 2025
+  value: 50
+  unit: '%'
+  page: 96
+  label: Board of directors
+- metric: women_workforce_share
+  fiscal_year: 2022
+  value: 31
+  unit: '%'
+  page: 96
+  label: Head count by gender
+- metric: women_workforce_share
+  fiscal_year: 2023
+  value: 31
+  unit: '%'
+  page: 96
+  label: Head count by gender
+- metric: women_workforce_share
+  fiscal_year: 2024
+  value: 31
+  unit: '%'
+  page: 96
+  label: Head count by gender
+- metric: women_workforce_share
+  fiscal_year: 2025
+  value: 30
+  unit: '%'
+  page: 96
+  label: Head count by gender

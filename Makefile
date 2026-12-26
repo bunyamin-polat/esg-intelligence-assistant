@@ -42,6 +42,7 @@ eval-qa:  ## Answer the QA gold questions and score the answers (needs the index
 
 eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and questions; fails below configs/eval_thresholds.yaml (~10 min, ~$0.2)
 	uv run python -m esg.eval.kpi --method llm_mapper --split all --check
+	uv run python -m esg.eval.kpi --method llm_mapper --split all --set social --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording question --origin hand --check
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --origin hand --check
 	uv run python -m esg.eval.search --set reports25 --rerank app --check

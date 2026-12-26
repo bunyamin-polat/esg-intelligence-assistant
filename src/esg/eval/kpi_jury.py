@@ -14,6 +14,9 @@ Code verifies every emitted observation:
 - its numeric value is printed on the page: in the PDF's own text layer (`image`) or in one of
   Docling's table cells (`tables`); no derived or fabricated numbers.
 
+The social and governance metrics have a prompt and a folder of their own (E33):
+`--prompt kpi_jury_social_v1.md --out-dir eval/kpi_social`.
+
 An observation enters the held-out YAML (`eval/kpi/<doc_id>.yaml`) when at least two of the three
 jurors agree on `(metric, fiscal_year)` and on the standardized value (`kpi.same`). Full per-juror
 votes and dropped items are recorded beside the YAML in `<doc_id>.jury.md`.
@@ -46,6 +49,7 @@ from esg.extraction.values import parse_value
 
 PROMPT = "kpi_jury_v1.md"  # tables
 IMAGE_PROMPT = "kpi_jury_v2.md"  # an image of the page
+SOCIAL_PROMPT = "kpi_jury_social_v1.md"  # an image, for the social and governance metrics
 MAX_SIDE = 1800  # pixels: a page at 144 dpi went past one juror's image limit (30,000 patches)
 NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 MAX_NOTES_CHARS = 4000
@@ -133,11 +137,13 @@ def page_text(pdf_path: Path, page: int) -> str:
             pdf.close()
 
 
-def image_prompt(doc_id: str, page: int, image: str, schema: Schema) -> list[Any]:
+def image_prompt(
+    doc_id: str, page: int, image: str, schema: Schema, prompt: str = IMAGE_PROMPT
+) -> list[Any]:
     """The jury's message for one page: the instructions and an image of the page."""
     from langchain_core.messages import HumanMessage
 
-    text = llm.fill(IMAGE_PROMPT, metrics=mapper.metric_lines(schema), report=doc_id, page=page)
+    text = llm.fill(prompt, metrics=mapper.metric_lines(schema), report=doc_id, page=page)
     picture = {"type": "image_url", "image_url": {"url": image}}
     return [HumanMessage(content=[{"type": "text", "text": text}, picture])]
 
@@ -434,6 +440,7 @@ def run_jury(
     workers: int = 6,
     source: str = "tables",
     pdf_path: Path | None = None,
+    image_prompt_file: str = IMAGE_PROMPT,
 ) -> tuple[list[Consensus], list[str]]:
     """Ask every juror independently about every requested page and take `min_votes` consensus.
     With `source="image"`, jurors see an image of each page of `pdf_path`."""
@@ -444,7 +451,8 @@ def run_jury(
             if pdf_path is None:
                 raise ValueError(f"{doc_id}: the PDF is needed to read its pages as images")
             numbers = text_layer_numbers(page_text(pdf_path, page))
-            prompt: Any = image_prompt(doc_id, page, page_image(pdf_path, page), schema)
+            image = page_image(pdf_path, page)
+            prompt: Any = image_prompt(doc_id, page, image, schema, image_prompt_file)
             page_data[page] = (numbers, prompt)
             continue
         tables = page_tables(elements, page)
@@ -485,6 +493,10 @@ def main(argv: list[str] | None = None) -> int:
         "--source", choices=["image", "tables"], default="image",
         help="what the jurors read: an image of each page, or Docling's tables (the first sets)",
     )  # fmt: skip
+    parser.add_argument(
+        "--prompt", default=IMAGE_PROMPT,
+        help=f"with images: a prompt file in prompts/, such as {SOCIAL_PROMPT} (E33)",
+    )  # fmt: skip
     args = parser.parse_args(argv)
 
     elements, _ = viewer.read_clean(args.doc)
@@ -500,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     llm.USAGE.clear()
     consensus, rejected = run_jury(
         args.doc, args.pages, elements, schema, workers=args.workers,
-        source=args.source, pdf_path=pdf_path,
+        source=args.source, pdf_path=pdf_path, image_prompt_file=args.prompt,
     )  # fmt: skip
     gold_dict = to_gold_dict(args.doc, args.pages, consensus, split=args.split, source=args.source)
     audit_md = audit_markdown(args.doc, args.pages, consensus, rejected)

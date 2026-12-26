@@ -1,0 +1,32 @@
+# Held-out KPI reference set for amd_fy2025_crr (pages [99]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See amd_fy2025_crr.jury.md for full per-juror votes.
+doc_id: amd_fy2025_crr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see amd_fy2025_crr.jury.md.'
+split: test
+pages:
+- 99
+footnotes: {}
+observations:
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.04
+  unit: per 200,000 work hours
+  page: 99
+  label: Rate of Global Recordable Injury and Illness Cases (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.03
+  unit: per 200,000 work hours
+  page: 99
+  label: Rate of Global Recordable Injury and Illness Cases (per 200,000 work hours)
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.06
+  unit: per 200,000 work hours
+  page: 99
+  label: Rate of Global Recordable Injury and Illness Cases (per 200,000 work hours)
