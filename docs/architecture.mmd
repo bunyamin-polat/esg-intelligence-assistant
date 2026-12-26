@@ -35,7 +35,7 @@ flowchart TB
     end
 
     subgraph KB["<b>Knowledge base</b>"]
-        DB[("fas:fa-sqlite <b>SQLite</b><br/>KPIs · entities<br/>summaries · targets")]
+        DB[("fas:fa-sqlite <b>SQLite</b><br/>E, S and G KPIs · entities<br/>summaries · targets")]
         VEC[("fab:fa-chroma <b>ChromaDB</b><br/>chunks + vectors")]
     end
 
@@ -46,8 +46,8 @@ flowchart TB
 
     subgraph ANS["<b>Answer</b>  ·  LangGraph  ·  at request time"]
         UND("fab:fa-qwen-icon <b>Understand</b><br/>follow-ups written out<br/>off-topic guard")
-        ONE("far:fa-magnify <b>One report</b><br/>hybrid search → rerank-3<br/>→ answer with its pages")
-        MANY("fas:fa-langgraph <b>Several reports</b><br/>query graph · facts from SQL<br/>changes and rankings by code")
+        ONE("far:fa-magnify <b>Passages</b><br/>hybrid search<br/>→ rerank-3")
+        MANY("fas:fa-langgraph <b>Values and targets</b><br/>query graph · facts from SQL<br/>changes and rankings by code")
         VER("far:fa-check-decagram <b>Checked answer</b><br/>every number checked against<br/>its sources · cited pages, cells")
     end
 
@@ -68,7 +68,6 @@ flowchart TB
     UND --> ONE
     UND --> MANY
     VEC --> ONE
-    VEC --> MANY
     DB --> MANY
     ONE --> VER
     MANY --> VER

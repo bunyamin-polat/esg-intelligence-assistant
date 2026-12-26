@@ -215,13 +215,17 @@ uv run python -m esg.eval.search --rerank none openrouter:mongodb/rerank-3  # th
 
 ## Question answering
 
-A question is answered from the passages the retriever finds. The model (Qwen3.8 27B, through OpenRouter) reads them labelled with their pages and returns the answer, the passages it used, and whether the report covers the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
+A question is answered by a query graph (LangGraph, `esg.qa.graph`) from two lookups that run at the same time: the values and targets of the database it needs, and the passages the retriever finds. The model (Qwen3.8 27B, through OpenRouter) reads both labelled with their pages and returns the answer, the facts and passages it used, and whether the reports cover the question at all. Every answer therefore cites pages and table cells, and when the passages do not hold the answer it says the report does not say, rather than guess.
 
-Code then checks every number of the answer (`esg.qa.verify`, shared with the query graph) against what the model read: the passages, the report's title and period, and the question. A fiscal-year label counts as its year ("FY25" is 2025, as in the summaries' check), and the digits of a name ("CO2e", "PM2.5") are not numbers. A number not found is named under the answer instead of the ✓.
+Code then checks every number of the answer (`esg.qa.verify`) against what the model read: the facts and passages, the reports' titles and periods, and the question. The page numbers of the passages and the days of a period are no source for a value: an invented "81 %" does not pass because its passage stands on page 81. A fiscal-year label counts as its year ("FY25" is 2025, as in the summaries' check), and the digits of a name ("CO2e", "PM2.5") are not numbers. A number not found is named under the answer instead of the ✓.
 
-Measured on 244 real answers (T184: the pilot's gold questions as written and paraphrased, the 68 questions over all 25 reports, both ways, and the 17 questions across the five companies): no answer was flagged for a number its sources write. 15 of the 85 answers the pilot found were flagged, each for a number the model calculated itself, such as a change in percent ("a reduction of about 81.6%" from 70,343 to 12,952); all fifteen calculations were right, but none of those numbers is in the report. The query graph computes such changes by code, so its answers were not flagged.
+Measured on 244 real answers (T184: the pilot's gold questions as written and paraphrased, the 68 questions over all 25 reports, both ways, and the 17 questions across the five companies): no answer was flagged for a number its sources write. 15 of the 85 answers the pilot found were flagged, each for a number the model calculated itself, such as a change in percent ("a reduction of about 81.6%" from 70,343 to 12,952); all fifteen calculations were right, but none of those numbers is in the report. The query graph computes such changes by code, so its answers were not flagged. Since E35 it answers questions over one report too: on the pilot's 50 questions, 2 % of the answers are flagged instead of 18 %, as many are right, and an answer takes about 1.5 s longer.
 
-Measured on the 20 gold questions, against reading the whole report in one prompt:
+**One report.** When the database holds nothing for a question, or its values do not answer it, the answer comes from the passages alone, with a prompt that lets the model work out a change the question asks for (`esg.qa.answer`). Such a number is the model's own and stays marked.
+
+**Sources of a computed number.** A change, ranking or sum brings the values it was computed from as sources, so each can be opened on its page.
+
+Measured on the 20 gold questions with passages alone, against reading the whole report in one prompt:
 
 | Context given to the model | Correct, as written | Correct, paraphrased | Seconds per question |
 | --- | --- | --- | --- |
@@ -231,7 +235,7 @@ Measured on the 20 gold questions, against reading the whole report in one promp
 
 In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings and a light BM25 (E13b) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](evaluation.md).
 
-A question over several reports goes to a query graph (LangGraph, `esg.qa.graph`), because one search cannot bring the right table row of every report.
+Over several reports the graph is what makes the difference, because one search cannot bring the right table row of every report.
 - **Facts from the database:** the graph reads the values from the database, with page and table cell. Code puts them in one unit and computes changes, rankings and sums; the model only phrases them.
 - **Targets from the database:** a question about targets ("which climate targets have they missed?") gets the targets the summary of each company's newest report lists on the topic, with level, deadline, status and pages, alone or beside KPI values. On 13 such questions the share of right facts rose from 0.83 to 0.94 (E34).
 - **Cautions:** a value a check flagged, such as a Scope 2 whose table names no method, keeps its caution in the facts and under the answer.
@@ -246,9 +250,7 @@ On 17 questions across the five companies' latest reports (compare, trend, total
 
 The questions were drafted from the store the graph reads, so they favour it: they ask only for values the pipeline had already read. They show that a search cannot gather one table row per report, not how the graph does on a question outside the KPI tables. Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
 
-On one report the chain is as accurate and two to three times faster, so it keeps those questions.
-
-Both ways are one LangGraph graph (`esg.qa.flow`, [diagram](langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered over one report by searching and answering, or over several by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, searching, writing the answer, checking every number.
+The whole way is one LangGraph graph (`esg.qa.flow`, [diagram](langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, looking up values and passages, writing the answer, checking every number.
 
 **Answers asked again come from a cache** (`esg.qa.cache`, `data/app/answers.sqlite`). The key is the question as the question step wrote it, so a follow-up keys as the question it stands for, plus the reports in scope and a fingerprint of everything else an answer depends on:
 - the models and the search settings (`configs/models.yaml`);
@@ -348,7 +350,7 @@ Each report records the fiscal year it covers and the year it was published as s
 │   ├── ner/          entity extraction, name cleaning and the entities stage
 │   ├── summarization/ the summarize stage (topics, targets, number check)
 │   ├── storage/      build_db stage (SQLite)
-│   ├── qa/           answer chain, query graph (LangGraph) and the entry point
+│   ├── qa/           query graph (LangGraph), answers from passages and the entry point
 │   ├── api/          FastAPI backend for the web app
 │   ├── eval/         scoring against the gold sets
 │   ├── stages.py     each report on its own, one run of a stage at a time

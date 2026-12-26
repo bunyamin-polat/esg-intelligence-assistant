@@ -18,14 +18,12 @@ flowchart TD
     UND("fab:fa-qwen-icon <b>understand</b><br/>follow-up written out · off-topic guard<br/>looks the question up in the answer cache")
     OFF("far:fa-cancel <b>off_topic</b><br/>fixed reply, no sources")
     CACHED("far:fa-cached <b>cached</b><br/>the answer kept for this question<br/>data/app/answers.sqlite")
-    RET1("far:fa-magnify <b>retrieve</b><br/>BM25 + Voyage → rerank-3<br/>passages within 1,500 words")
-    ANS1("fab:fa-qwen-icon <b>answer</b><br/>from the passages, with citations<br/>every number checked by code")
 
     subgraph QG["<b>query_graph</b>  ·  esg.qa.graph, run as a subgraph"]
-        ROUTE("fab:fa-qwen-icon <b>route</b><br/>intent · metrics · companies · years")
-        RET2("far:fa-magnify <b>retrieve</b><br/>per company and year → rerank-3<br/>starts with route, not after it")
-        FACTS("fas:fa-sqlite <b>facts</b><br/>values, changes, rankings<br/>and sums by code")
-        ANS2("fab:fa-qwen-icon <b>answer</b><br/>from facts + passages, with citations")
+        ROUTE("fab:fa-qwen-icon <b>route</b><br/>metrics · companies · years<br/>targets' topics and status")
+        RET2("far:fa-magnify <b>retrieve</b><br/>BM25 + Voyage → rerank-3<br/>per company and year across reports")
+        FACTS("fas:fa-sqlite <b>facts</b><br/>values and targets with pages<br/>changes, rankings, sums by code")
+        ANS2("fab:fa-qwen-icon <b>answer</b><br/>from facts + passages, with citations<br/>one report: passages alone if need be")
         VER("far:fa-check-decagram <b>verify</b><br/>every number in a source<br/>every citation known")
     end
 
@@ -38,15 +36,14 @@ flowchart TD
     S --> UND
     UND -->|off topic| OFF
     UND -->|asked before| CACHED
-    UND -->|one report| RET1 --> ANS1
-    UND -->|several reports| ROUTE
-    UND -->|several reports| RET2
+    UND -->|"else · at the same time"| ROUTE
+    UND --> RET2
     ROUTE --> FACTS --> ANS2
     RET2 --> ANS2
     ANS2 --> VER
     VER -->|"fails · once more, with the problems"| ANS2
     VER -->|passes, or no retry left| PKG
-    OFF & CACHED & ANS1 & PKG --> REM --> E
+    OFF & CACHED & PKG --> REM --> E
     REM -.->|kept by conversation id| CK
     CK -.->|earlier turns, for a follow-up| UND
 
@@ -58,8 +55,8 @@ flowchart TD
     classDef note fill:#FFFFFF,stroke:#CBD5E1,stroke-width:1px,color:#475569,stroke-dasharray:4 3
 
     class S,E ends
-    class UND,ANS1,ROUTE,ANS2 llm
-    class RET1,RET2 search
+    class UND,ROUTE,ANS2 llm
+    class RET2 search
     class OFF,CACHED,FACTS,VER,PKG,REM code
     class CK store
     class NOTE note

@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag.
 
-## Experiment summary (E1–E34)
+## Experiment summary (E1–E35)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -32,6 +32,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E32 | Prompt injection | Can report text or a question steer the model? 8 attacks on the answer, the question step and the summary | Prompts without a guard: `7/8` (the summary followed the page every time) | One rule in each prompt that reads report text or a user's words | **`8/8`** in three runs; `make eval` unchanged (pilot answers `1.000` / `0.990`, `esg5` graph `1.000`) |
 | E33 | Social and governance KPIs | Which such metrics the reports' tables hold, and does the mapper read them? | Rules (F1 `0.23`) | Injury rate, women in the workforce, women on the board; `kpi_mapper_v2` and general reading rules | Blind F1 `0.842` on 51 jury-listed values, **`0.980`** after the rules; 0 wrong values; the environmental sets unchanged (`0.988`) |
 | E34 | Targets across reports | Does the query graph answer questions about targets better with the targets of the database? | The graph with KPI facts and passages (`0.825` on `targets5`) | Targets as facts, `qa_router_v3`, `qa_graph_v4` | `targets5` **`0.936`** (three runs), `esg5` stays `1.000` |
+| E35 | One way for every question | Should one report's questions read the database too? | The chain on one report (`1.000` / `0.991`, `18.2 %` of answers marked) | The query graph for every question, passages alone when the database does not answer | `0.998` / `0.990` right (three runs), **`2.3 %`** marked, about 1.5 s longer |
 
 ## KPI extraction
 
@@ -1203,7 +1204,7 @@ uv run python -m esg.eval.kpi --method llm_mapper --split all --set social
 
 **Question.** The summaries list 519 targets with level, deadline, status and pages, but a question across companies saw only what one search brought. Does the query graph answer better when it reads them from the database?
 
-**Method.** The router (`qa_router_v3`) also names the topics whose targets a question needs and, if it asks for one, their status. Code then gives the targets the newest report of each company lists on those topics, beside any KPI facts, each with its pages; a company with none is stated. `qa_graph_v4` says what these facts are and that a caution is to be passed on.
+**Method.** The router (`qa_router_v3`, today `v4`) also names the topics whose targets a question needs and, if it asks for one, their status. Code then gives the targets the newest report of each company lists on those topics, beside any KPI facts, each with its pages; a company with none is stated. `qa_graph_v4` says what these facts are and that a caution is to be passed on.
 
 The set is `eval/qa_corpus/targets5.yaml`: the 13 questions of E26's multi-hop set that ask about targets or combine a KPI with one ("which company emitted most, and what is its net-zero year?"), two of them unanswerable. A jury confirmed their facts on the pages in E26. They were written before this change and are used as they were.
 
@@ -1222,4 +1223,33 @@ The set is `eval/qa_corpus/targets5.yaml`: the 13 questions of E26's multi-hop s
 
 ```bash
 uv run python -m esg.eval.corpus --set targets5 --system graph --runs 3
+```
+
+## One way for every question (E35)
+
+**Question.** E17b gave questions over one report to the retrieval chain: as accurate as the query graph and faster. But numbers were to come from the database, and T184 showed the price: the chain works out changes itself, and the app marks such an answer with ⚠ even when it is right. Should these questions read the database too?
+
+**Method.** The pilot's 50 questions, as written and reworded, asked of three ways; a new measure, `flagged`, counts the answers the app would mark.
+
+| Way | Correct, as written | Correct, reworded | Marked ⚠ | Seconds per question |
+| --- | --- | --- | --- | --- |
+| Chain: passages alone | 1.000 | 0.991 | 18.2 % | 1.2 · 1.3 |
+| Query graph alone | 0.975 | 0.970 | 0.0 % | 2.9 · 2.8 |
+| **Graph, passages when the database does not answer** (three runs) | 1.000 · 1.000 · 0.995 | 0.990 · 0.990 · 0.990 | **2.3 %** | 2.7–3.7 |
+
+**Findings.**
+
+1. **All of the chain's marked answers were changes** it had calculated: 8 of 44. The graph gets them from code.
+2. **The graph alone lost one question for a reason of its own.** "Energy per million dollars of revenue" is no KPI, but the router took it for energy consumption, and the graph's prompt forbids calculating. Two rules fixed it: the router's prompt says that an intensity is not the KPI (`qa_router_v4`), and when one report's values do not answer, its passages do. That answer is the one still marked, and it is right.
+3. **A trend from one year to another now gives the years between.** "How did it develop from FY23 to FY25" left out FY24.
+4. **A computed number brings its values as sources.** An answer that cited only "+8.9 %" showed no page. The change, ranking or sum now brings the values it was computed from.
+5. **The score of citations read targets wrongly.** A target names pages and no element, so a right page counted as a miss. Read by page, citation precision on the hand-checked questions is 0.893 and 0.863, within the gate's old limit.
+
+**Decision.** Every question goes one way, and the switch `use_for` is gone. The chain stays as the baseline of the evaluations and as the answer from passages alone.
+
+**Limitations.** One report. The seconds were measured with several runs at once.
+
+```bash
+uv run python -m esg.eval.answers --docs nvidia_fy2025_sr --system chain --wording question paraphrase
+uv run python -m esg.eval.answers --docs nvidia_fy2025_sr --system graph --wording question paraphrase
 ```
