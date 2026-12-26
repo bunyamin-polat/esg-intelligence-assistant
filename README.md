@@ -88,12 +88,12 @@ Each choice was made by experiment against measured alternatives. The experiment
 
 | What | Result | Measured on |
 | --- | --- | --- |
-| KPI extraction | **F1 0.98**, no wrong value (0.92 before three general rules) | tables of AMD, Micron, Equinix and Amazon whose values a jury listed (E24) |
-| Answers across reports | **1.00** correct, vs 0.57 for plain retrieval | 17 questions over the five companies' latest reports |
-| Answers on one report | **1.00** correct, also when reworded | 20 hand-checked questions (E13b) |
+| KPI extraction | **F1 0.92 blind**, no wrong value; 0.98 after three general rules for the errors it showed | 101 values in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24) |
+| Answers across reports | **17 of 17** correct, vs 0.57 for plain retrieval | KPI questions over the five companies' latest reports, drafted from the same KPI store the query graph reads |
+| Answers on one report | **20 of 20** correct, also when reworded | hand-checked questions on one report (E13b) |
 | Retrieval | **98.5 %** of reworded questions find their evidence | 68 questions over all 25 reports, with the reranker (E28) |
-| Answer faithfulness | **185 of 199** answers fully supported | jury of three model families, claim by claim, 11 runs (E19) |
-| Entities | **F1 0.86** | 269 hand-annotated mentions in five reports (E10) |
+| Answer faithfulness | **37 of 37** answers of the app's setup fully supported | jury of three model families, claim by claim (E19); 185 of 199 with the setups it was compared with |
+| Entities | **F1 0.87**, vs 0.50 for a dictionary | 235 hand-annotated mentions in three reports, mean of three runs; the prompt was tuned on them |
 | Summaries | **92 %** of bullets supported, 99 % of numbers found | jury of three, three runs on the pilot report (E11) |
 
 ## Tech stack

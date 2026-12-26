@@ -1,6 +1,6 @@
 # ESG Intelligence Assistant: Technical Report
 
-*Draft of 24 December 2026, for `v0.11.0`. Author: [name] · Course: [course], ZHAW.*
+*Draft of 26 December 2026, for `v1.0.0` and the fixes after it. Author: [name] · Course: [course], ZHAW.*
 
 ## Abstract
 
@@ -18,11 +18,12 @@ sets, held-out test sets scored once, and reference sets that a jury of three mo
 confirmed.
 
 On the corpus of 25 reports (NVIDIA, AMD, Micron, Equinix and Amazon, FY2021–2025):
-- KPI extraction reaches F1 0.98 with no wrong value on test tables a model jury built (0.92 before
-  three general reading rules).
-- Questions across the five companies are answered correctly 17 of 17 times, against 0.57 for
-  plain retrieval-augmented generation.
-- 185 of 199 judged answers were fully supported by their sources, claim by claim.
+- KPI extraction reached F1 0.92 with no wrong value on test tables it had never seen, and 0.98 after
+  three general rules for the errors those tables showed.
+- 17 of 17 KPI questions across the five companies are answered correctly, against 0.57 for plain
+  retrieval-augmented generation. The questions were drafted from the KPI store the system reads.
+- All 37 answers of the app's own setup were fully supported by their sources, claim by claim,
+  according to a jury of three model families.
 
 The app runs locally as a React and FastAPI product. A user picks companies from a catalogue or
 uploads a PDF, and the same pipeline builds it.
@@ -93,7 +94,10 @@ Five properties of the reports shaped the data model:
   report covers FY2025. Each report stores the fiscal year it covers, its period start and end,
   and its publication year separately.
 - **Fiscal years differ between companies.** NVIDIA's FY2025 runs from February 2024 to January
-  2025, while Amazon and Equinix use the calendar year. Comparisons show each value's period.
+  2025, while Amazon and Equinix use the calendar year. The Reports page and each report's page
+  show the exact period, and the model is told it with every question. The Compare chart puts
+  values under one plain year and says that the month a year ends in differs, so two values of
+  "2025" can cover periods up to eleven months apart.
 - **One report holds several years,** and later reports restate earlier values. In the corpus, 33
   of 225 company-years were restated. Every observation keeps its source report, and the
   comparison takes each year from the newest report that gives it.
@@ -193,7 +197,8 @@ listed its values, and a value entered the set when two of three agreed.
   - a year column with a note ("2019 (Baseline)");
   - a renewable share of electricity or of all energy, depending on what the table measures;
   - a Scope 1 + 2 total whose label does not say so but whose values are the sum.
-- After the rules, F1 was 0.981, every gold value was found, and no value was wrong.
+- After the rules, F1 was 0.981, every gold value was found, and no value was wrong. The sets that
+  showed the errors are no longer held out, so 0.918 is the estimate for an unseen report.
 
 Reports from outside the corpus were uploaded to make the reading rules general, and each problem
 was fixed by a rule rather than a company-specific entry. Examples:
@@ -255,6 +260,10 @@ their table by the jury:
 | Retrieval chain over the five reports | 0.57 | 0.27 | 7.8 |
 | **Query graph** | **1.00** | **0.00** | **3.6** |
 
+The questions were drafted from the KPI store the graph reads, so they ask only for values the
+pipeline had already read, which favours the graph. They show that one search cannot gather a table
+row per report; they say nothing about questions outside the KPI tables.
+
 On one report the chain is as accurate and 2–3 times faster, so it keeps those questions.
 
 **Architecture over model scale (E19).**
@@ -277,7 +286,10 @@ people, roles, places, products, materials and technologies a report names, each
 The LLM reads a page at a time with the annotation rules in its prompt. A name is kept only where
 it occurs in the text as written, and code cuts it to its shortest complete form.
 
-Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports:
+Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports of the corpus at the
+time (Apple and Microsoft have since left it). On the 235 mentions of the three reports that remain,
+the extractor scores F1 0.87 (three runs) and the dictionary 0.50. Prompt and labels were tuned on
+these pages; there is no held-out set.
 
 | Extractor | F1 |
 | --- | --- |
@@ -366,7 +378,7 @@ a summary, entities, question understanding and prompt injection, and fails belo
 
 ## 6. Results
 
-The gate on `main` before `v0.11.0` (T185):
+The gate before `v1.0.0` (T192):
 
 | Component | Result | Set |
 | --- | --- | --- |
@@ -375,12 +387,13 @@ The gate on `main` before `v0.11.0` (T185):
 | Retrieval, 25 reports | evidence within the budget 1.000 in its own report, 0.956 across all | 68 jury-checked questions |
 | Answers, one report | correct 1.000, as written and reworded | pilot gold questions |
 | Answers, five companies | 17 of 17 correct | jury-confirmed questions |
-| Summary | every number found on its pages; targets F1 0.875 | pilot report |
-| Entities | overlap F1 0.868 | pilot pages |
+| Summary | every number found on its pages; targets F1 0.800 | pilot report |
+| Entities | overlap F1 0.875 | pilot pages |
 | Question understanding, prompt injection | 13 of 13, 8 of 8 | fixed cases |
 
-Answer faithfulness by the jury: 185 of 199 answers fully supported (E19, 11 runs including a
-larger GPT model). Summaries: 92% of bullets supported, 99% of numbers found (E11).
+Answer faithfulness by the jury (E19): 37 of 37 answers of the app's setup fully supported (the chain
+on one report, the graph across reports, Qwen3.8 27B). Over all 11 runs, which also cover the setups
+it was compared with and ask the same 37 questions again, 185 of 199. Summaries: 92% of bullets supported, 99% of numbers found (E11).
 
 **Cost and time** (Qwen3.8 27B through OpenRouter):
 
@@ -395,7 +408,7 @@ larger GPT model). Summaries: 92% of bullets supported, 99% of numbers found (E1
 
 - **Reproducible environment:** uv for Python 3.12, npm for the web app, and `make` as the entry
   point for every command.
-- **Tests:** 613 unit and integration tests. They stay off the network and off the machine's own
+- **Tests:** more than 600 Python tests and 70 of the web app. They stay off the network and off the machine's own
   index and caches (T165, #110). GitHub Actions runs them on every push, together with the web
   app's lint, types, tests and build, and a Docker image build.
 - **Versioned behaviour:** prompts are files (`prompts/<role>_v<N>.md`), and models and parameters

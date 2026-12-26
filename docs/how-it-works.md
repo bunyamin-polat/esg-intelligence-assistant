@@ -69,7 +69,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - **What is kept:** the mark, the question as asked and as understood, the answer, its sources, the reports in scope and the conversation, in `data/app/feedback.sqlite` on this computer.
   - **Turning marks into questions:** `uv run python -m esg.qa.feedback` lists the answers marked wrong as candidate questions. A jury checks a question on its report before an evaluation set takes it.
 - **Evaluation:** what a jury of three model families (GPT, Gemini, Claude) said about the system's answers in the evaluation runs.
-  - **Answers:** 199 answers of 11 runs (E19: questions on NVIDIA's FY2025 report and across the five companies' latest reports, by the retrieval chain and the query graph, with Qwen and GPT), each with its question, its set's reference answer and the answer. Each juror splits the answer into claims and says, with its reason, whether the report text the answer was given supports each; a verdict holds when two of the three agree. Filters show the answers not fully supported or those the jurors split on, and a run's row shows its answers only.
+  - **Answers:** 199 answers of 11 runs (E19: questions on NVIDIA's FY2025 report and across the five companies' latest reports, 37 different questions, by the retrieval chain and the query graph, with Qwen and GPT; the app's own setup got 37 of 37 fully supported), each with its question, its set's reference answer and the answer. Each juror splits the answer into claims and says, with its reason, whether the report text the answer was given supports each; a verdict holds when two of the three agree. Filters show the answers not fully supported or those the jurors split on, and a run's row shows its answers only.
   - **Summary bullets:** 257 bullets of 7 summary runs on the pilot report (E11, E31), each with each juror's verdict and the problem it saw.
   - **Where it comes from:** `eval/judged/`, exported from the MLflow store with `make judged`, so a fresh clone shows it too. The runs used the prompts of their day; the app answers with later versions.
   - **Asked in the app:** a third tab lists the answers of this app someone put to the jury with "Ask the jury", newest first, each with its reports, its verdict and each juror's claims. They come from the answers kept for the jury (`data/app/jury.sqlite`, 30 days; `esg.qa.jury.asked`).
@@ -164,7 +164,7 @@ On Alphabet's GHG table, checked by hand earlier, the upload read 35 of 35 value
 
 ### Test sets a jury made
 
-New test reports were added without anyone's reading of the pipeline: three model families (GPT, Gemini, Claude) each read an image of the page and listed its values, and a value is in the set when two of three agree (`python -m esg.eval.kpi_jury`). On AMD FY2025, Micron FY2025 and Equinix FY2023, with Amazon's table, the extractor first scored F1 0.918 with no wrong value; the misses were two general errors, and three rules fixed them: a year column with a note ("2019 (Baseline)"), a renewable share that is of electricity or of all energy depending on what the table consumes, and a Scope 1 + 2 total whose label does not say so but whose values are the sum. After them: F1 0.981, every gold value found, no wrong value. Details in [`docs/evaluation.md`](evaluation.md) (E24).
+New test reports were added without anyone's reading of the pipeline: three model families (GPT, Gemini, Claude) each read an image of the page and listed its values, and a value is in the set when two of three agree (`python -m esg.eval.kpi_jury`). On AMD FY2025, Micron FY2025 and Equinix FY2023, with Amazon's table, the extractor first scored F1 0.918 with no wrong value, its result on tables it had never seen. The misses were two general errors, and three rules fixed them: a year column with a note ("2019 (Baseline)"), a renewable share that is of electricity or of all energy depending on what the table consumes, and a Scope 1 + 2 total whose label does not say so but whose values are the sum. After them: F1 0.981, every gold value found, no wrong value; the sets that showed the errors are no longer held out, so this figure says the rules work, not how a new report would score. Details in [`docs/evaluation.md`](evaluation.md) (E24).
 
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
@@ -241,7 +241,7 @@ On 17 questions across the five companies' latest reports (compare, trend, total
 | Retrieval chain over the five reports | 0.57 | 0.27 | 7.8 |
 | **Query graph** | **1.00** | **0.00** | **3.6** |
 
-Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
+The questions were drafted from the store the graph reads, so they favour it: they ask only for values the pipeline had already read. They show that a search cannot gather one table row per report, not how the graph does on a question outside the KPI tables. Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
 
 On one report the chain is as accurate and two to three times faster, so it keeps those questions.
 
@@ -272,7 +272,7 @@ make judged  # eval/judged/: the answers and summary bullets the jury judged, fo
 
 The `entities` stage lists what a report names, in eight labels: organization (companies, NGOs, public bodies, and the alliances and initiatives companies join), standard (frameworks, regulations and certifications), person, role, location, product, material and technology. The LLM (Qwen3.8 27B) reads the report a page at a time with the annotation rules in its prompt (`prompts/ner_llm_v3.md`). A name is kept only where it occurs in the text as written. Code then cuts each name to its shortest complete form: "Responsible Business Alliance (RBA)" gives the name and its abbreviation, folded into one entity. Names in legal boilerplate, events and the company's own units are left out. A second call per page describes each entity found in a few words: "wafer foundry partner", "assures the FY25 GHG data" (E15). A report the size of the pilot takes a few minutes through the API (about 8 on the local model).
 
-Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports ([`docs/evaluation.md`](evaluation.md)):
+Measured on 269 hand-annotated mentions on 12 pages of the five FY2025 reports of the corpus at the time ([`docs/evaluation.md`](evaluation.md)). Two of those reports have since left it: on the 235 mentions of the three that remain, today's extractor scores F1 0.87 (three runs, 0.853–0.880) and the dictionary 0.50.
 
 | Extractor | Precision | Recall | F1 |
 | --- | --- | --- | --- |
