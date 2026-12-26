@@ -2,6 +2,8 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
+A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) tag.
+
 ## Experiment summary (E1–E32)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
@@ -685,7 +687,7 @@ Rule, fixed before the run: an API model replaces the local Qwen for a task if i
 
 Two builds of the corpus with nearly the same code differed in about 33 of 475 KPI values. Amazon's Scope 2 row, which names no method, was read in one build and left out in the next; three energy tables were lost when the model looped until its token bound twice. Mapped again three times, the same tables gave different answers. The cause was not the prompt: OpenRouter sends each call to whichever of about 15 providers is free, each running the 8-bit model on its own kernels, and the model thinks before it answers (`reasoning_effort: low`), which temperature 0 and a seed do not make repeatable on every provider.
 
-`esg.eval.stability` (in the `v0.10.0` tag) maps the tables of [`eval/kpi_stability.yaml`](../eval/kpi_stability.yaml), the eight that varied, five times each and counts how many runs give each table's most common set of values. The settings that stayed stable were then scored on the gold sets.
+`esg.eval.stability` (in the `v0.10.0` tag) maps the tables of [`eval/kpi_stability.yaml`](https://github.com/bunyamin-polat/esg-intelligence-assistant/blob/v0.10.0/eval/kpi_stability.yaml), the eight that varied, five times each and counts how many runs give each table's most common set of values. The settings that stayed stable were then scored on the gold sets.
 
 | Setting | Agreement | Tables stable in 5 of 5 runs | Time | Cost | Answers looping to the bound |
 | --- | --- | --- | --- | --- | --- |
@@ -716,7 +718,7 @@ Pinned and without thinking, the mapper is stable on the tables the gold sets co
 
 Each question is answered on its own: retrieval looks for its words and the query graph routes it by the company, KPI and year it names. In a conversation, "and the year before?" names none of them, and the answer was "The report does not say". A step before answering (`esg.qa.followup`) now writes such a question out from the conversation's last three turns: the same model, thinking off, one short call when there is a conversation. A question that already stands on its own comes back as it is, and so does any question when the model gives no answer. The app shows the question as it was understood.
 
-[`eval/qa_followup.yaml`](../eval/qa_followup.yaml) holds 11 follow-ups (a pronoun, "this year", another KPI, another company, "the two") and 6 questions that stand alone, with conversations over one and two reports. A follow-up written out counts as right when two of three jurors (GPT-6.2 Sol, Gemini 4 Hydrogen, Claude Sonnet 5.5) agree that it asks what the asker meant, names what it refers to and adds nothing; a question that stood alone must come back word for word (`python -m esg.eval.followup`).
+[`eval/qa_followup.yaml`](https://github.com/bunyamin-polat/esg-intelligence-assistant/blob/8d1672704b49e9da7c6966338d1327d7f24da3f6/eval/qa_followup.yaml) holds 11 follow-ups (a pronoun, "this year", another KPI, another company, "the two") and 6 questions that stand alone, with conversations over one and two reports. A follow-up written out counts as right when two of three jurors (GPT-6.2 Sol, Gemini 4 Hydrogen, Claude Sonnet 5.5) agree that it asks what the asker meant, names what it refers to and adds nothing; a question that stood alone must come back word for word (`python -m esg.eval.followup`).
 
 | Prompt | Follow-ups right | Standalone unchanged | Cost (model and jury) |
 | --- | --- | --- | --- |
@@ -900,7 +902,7 @@ A fixed workflow (`esg.qa.graph`) solves single-step cross-report KPI questions 
 - **`workflow_rich`** (`esg.qa.agent.answer_workflow_rich`): fixed 1-step enriched router (`qa_router_rich_v1.md`) that also queries SQLite `targets` and `entities` alongside KPIs and passages — zero tool loop.
 - **`bounded_agent`** (`esg.qa.agent.answer_agent`): LangGraph bounded tool-calling loop (`qa_agent_v1.md`, max 3 tool rounds across `get_kpis`, `get_targets`, `get_entities`, `search_passages`), with its planner pinned to DeepInfra/Wafer `fp8` + thinking off (E21).
 
-Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multihop.yaml`](../eval/agent/esg5_multihop.yaml) (15 questions: 5 direct SQLite `targets`/`entities`, 8 true 2-hop dependent questions, 2 unanswerable controls; MLflow experiment `workflow_vs_agent`):
+Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multihop.yaml`](https://github.com/bunyamin-polat/esg-intelligence-assistant/blob/v0.10.0/eval/agent/esg5_multihop.yaml) (15 questions: 5 direct SQLite `targets`/`entities`, 8 true 2-hop dependent questions, 2 unanswerable controls; MLflow experiment `workflow_vs_agent`):
 
 ### Multi-hop, targets, and entities (`esg5_multihop`, 15 questions)
 
@@ -924,7 +926,7 @@ Scored on both `esg5` (17 single-step KPI questions) and [`eval/agent/esg5_multi
 1. **Where an agent is unnecessary:** on single-step comparisons, trends, and totals (`esg5`), fixed `graph` (`3.0 s/q`) and `workflow_rich` (`3.1 s/q`) match `bounded_agent` at `1.000` while running **2.3× faster** (the agent spends an extra planner turn confirming `done: true`).
 2. **Where a bounded agent wins (`+0.104` on `multi_hop`):** `bounded_agent` beats `graph` by **`+0.104`** (`0.958` vs. `0.854`, passing the `+0.10` bar) and `workflow_rich` by `+0.062` (`0.896`), with `1.000` deterministic verification and zero regression on `esg5` (`1.000`). On `m09` (*missed 66% supplier SBT → latest Scope 3*), both fixed workflows guessed `years=[2025]` in one shot and failed (`0.50`) because Equinix's Scope 3 table ends in 2024; `bounded_agent` discovered Equinix in step 1, saw the empty 2025 result in step 2, and adaptively re-queried all years in step 3 to recover FY2024's `1,435,000 mtCO2e` (`1.00`).
 3. **Provider pinning is critical for tool-calling loops:** with an unpinned OpenRouter planner (`reasoning_effort: low`), `bounded_agent` collapsed to `0.647` (`14.3 s/q`, `$0.106`) from thinking-token loops (repeating E21); pinning the planner to DeepInfra/Wafer `fp8` with thinking off lifted it to **`1.000`** at **`$0.026`** (cheaper than the unpinned fixed graph).
-4. **Reference check (17.12):** the set's facts had been taken from the pipeline's own store (targets, entities, KPI values) and checked against that store. Each answerable question now names the pages its facts stand on, and a jury of three model families checked every fact on them (`esg.eval.reference_jury`): **13 of 13 confirmed, all 3/3** ([`esg5_multihop.jury.md`](../eval/agent/esg5_multihop.jury.md)), among them the target statuses the summaries had read ("not met"). The jury shows facts true on their pages, not that a list such as "which companies" is complete. The results above stand.
+4. **Reference check (17.12):** the set's facts had been taken from the pipeline's own store (targets, entities, KPI values) and checked against that store. Each answerable question now names the pages its facts stand on, and a jury of three model families checked every fact on them (`esg.eval.reference_jury`): **13 of 13 confirmed, all 3/3** ([`esg5_multihop.jury.md`](https://github.com/bunyamin-polat/esg-intelligence-assistant/blob/v0.10.0/eval/agent/esg5_multihop.jury.md)), among them the target statuses the summaries had read ("not met"). The jury shows facts true on their pages, not that a list such as "which companies" is complete. The results above stand.
 5. **Decision:** keep fixed `Query Graph` as the fast default for standard KPI queries (`3.0 s/q`), and expose `esg.qa.agent` (`workflow_rich` and bounded 3-step `bounded_agent`) with shared SQLite `targets` + `entities` tools (`esg.qa.tools`) for multi-hop analytical workflows.
 6. **Update (D112, 23.12): the agent was removed.** The app never routed a question to it.
    - **Thin evidence:** its gain rests on 15 questions.
