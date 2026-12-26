@@ -32,6 +32,11 @@ ANSWER = Answer("q", "12,952 MT CO2e.", True, 12952.0, "MT CO2e", (CHUNKS[0].chu
                 (CHUNKS[0].chunk_id,), "ctx", 0.4)  # fmt: skip
 
 
+def no_values(prompt, output, config):
+    """A router that finds nothing to read from the database."""
+    return output.model_validate(TEXT)
+
+
 def run(question, docs, monkeypatch, kind="reports"):
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q, kind))
     steps = []
@@ -39,12 +44,26 @@ def run(question, docs, monkeypatch, kind="reports"):
     return steps, found
 
 
-def test_a_question_over_one_report_is_searched_then_answered(monkeypatch) -> None:
+def test_one_report_without_values_is_answered_from_its_passages(monkeypatch) -> None:
+    monkeypatch.setattr(query.llm, "ask", no_values)
     monkeypatch.setattr(chain, "build_context", lambda *args: CHUNKS)
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: ANSWER)
-    steps, (understood, out) = run("Scope 1?", [NVIDIA], monkeypatch)
-    assert steps == ["understand", "retrieve", "answer"]
-    assert understood == Understood("Scope 1?") and out is ANSWER
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args, **kwargs: ANSWER)
+    steps, (understood, out) = run("How do they cut waste?", [NVIDIA], monkeypatch)
+    assert steps[0] == "understand" and set(steps[1:3]) == {"route", "retrieve"}
+    assert steps[3:] == ["facts", "answer", "verify"]
+    assert understood == Understood("How do they cut waste?")
+    assert isinstance(out, Answer) and out.answer == ANSWER.answer
+
+
+def test_a_failed_route_leaves_the_passages_to_answer(monkeypatch) -> None:
+    def down(prompt, output, config):
+        raise RuntimeError("busy")
+
+    monkeypatch.setattr(query.llm, "ask", down)
+    monkeypatch.setattr(chain, "build_context", lambda *args: CHUNKS)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args, **kwargs: ANSWER)
+    _, (_, out) = run("Scope 1?", [NVIDIA], monkeypatch)
+    assert out.answer == ANSWER.answer
 
 
 def test_an_off_topic_question_looks_nothing_up(monkeypatch) -> None:
@@ -66,15 +85,13 @@ def test_a_question_over_several_reports_runs_the_query_graph_inside(monkeypatch
 
 def test_the_stream_gives_the_steps_then_the_answer(monkeypatch) -> None:
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
+    monkeypatch.setattr(query.llm, "ask", no_values)
     monkeypatch.setattr(chain, "build_context", lambda *args: CHUNKS)
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: ANSWER)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args, **kwargs: ANSWER)
     events = list(ask.stream_in_conversation("Scope 1?", [NVIDIA], [], CHUNKS, Retriever()))
-    assert [e for e in events if e[0] == "step"] == [
-        ("step", "understand"),
-        ("step", "retrieve"),
-        ("step", "answer"),
-    ]
-    assert events[-1][0] == "done" and events[-1][1][1] is ANSWER
+    steps = [name for kind, name in events if kind == "step"]
+    assert steps[0] == "understand" and steps[-3:] == ["facts", "answer", "verify"]
+    assert events[-1][0] == "done" and events[-1][1][1].answer == ANSWER.answer
 
 
 def test_a_failure_ends_the_stream_with_its_error(monkeypatch) -> None:
@@ -82,6 +99,7 @@ def test_a_failure_ends_the_stream_with_its_error(monkeypatch) -> None:
         raise RuntimeError("the model is down")
 
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
+    monkeypatch.setattr(query.llm, "ask", no_values)
     monkeypatch.setattr(chain, "build_context", broken)
     events = list(ask.stream_in_conversation("Scope 1?", [NVIDIA], [], CHUNKS, Retriever()))
     assert events[0] == ("step", "understand")

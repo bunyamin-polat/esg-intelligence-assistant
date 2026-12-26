@@ -43,6 +43,16 @@ class Unsearched:
     question never loads the machine's own index (T165)."""
 
 
+TEXT = {"intent": "text", "metrics": [], "companies": [], "years": [],
+        "target_topics": [], "target_statuses": []}  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def nothing_in_the_database(monkeypatch) -> None:
+    """The router finds no value to read, so one report is answered from its passages."""
+    monkeypatch.setattr("esg.llm.ask", lambda prompt, output, config: output.model_validate(TEXT))
+
+
 @pytest.fixture
 def client(tmp_path: Path, make_pdf) -> TestClient:
     kpi_dir = tmp_path / "kpi"
@@ -136,7 +146,7 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     monkeypatch.setattr(library, "index_of", lambda docs, chunk_dir: ([chunk], Unsearched()))
     monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *a, **k: answer)
     out = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [NVIDIA]}).json()
     assert out["system"] == "graph" and out["verified"]
     fact_out, passage = out["citations"]
@@ -171,7 +181,7 @@ def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> Non
             return Understood(question, "off_topic")
         return Understood("What were NVIDIA's Scope 1 emissions in 2025?" if history else question)
 
-    def answer(question, docs, context, config, mode):
+    def answer(question, docs, context, config, ask):
         asked["question"] = question
         return GraphAnswer(question, "12,952 MT CO2e.", True, None, None, (), (), "", 1.0)
 
@@ -209,14 +219,14 @@ def test_the_stream_sends_each_step_then_the_answer(client, monkeypatch) -> None
     monkeypatch.setattr(library, "index_of", lambda docs, chunk_dir: ([chunk], Unsearched()))
     monkeypatch.setattr(understand, "understand", lambda q, history, docs: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [chunk])
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: answer)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *a, **k: answer)
     body = {"question": "Scope 1?", "doc_ids": [NVIDIA]}
     with client.stream("POST", "/api/ask/stream", json=body) as response:
         assert response.headers["content-type"].startswith("text/event-stream")
         lines = [line for line in response.iter_lines() if line.startswith("data: ")]
     events = [json.loads(line.removeprefix("data: ")) for line in lines]
     steps = [e["step"] for e in events if e["type"] == "step"]
-    assert steps == ["understand", "retrieve", "answer"]
+    assert steps[0] == "understand" and steps[-3:] == ["facts", "answer", "verify"]
     last = events[-1]
     assert last["type"] == "answer" and last["answer"] == "12,952 MT CO2e."
     assert last["citations"][0]["pages"] == [29] and last["understood_as"] is None
@@ -252,7 +262,7 @@ def test_the_server_keeps_a_conversation_by_its_id(client, monkeypatch, tmp_path
     monkeypatch.setattr(library, "index_of", lambda docs, chunk_dir: ([], Unsearched()))
     monkeypatch.setattr(understand, "understand", read)
     monkeypatch.setattr(chain, "build_context", lambda *args: [])
-    monkeypatch.setattr(chain, "answer_from_context", lambda question, *args: GraphAnswer(
+    monkeypatch.setattr(chain, "answer_from_context", lambda question, *args, **kwargs: GraphAnswer(
         question, f"About {question}", True, None, None, (), (), "", 0.1))  # fmt: skip
     body = {"question": "Scope 1?", "doc_ids": [NVIDIA], "conversation_id": "c0ffee-1234"}
     client.post("/api/ask", json=body)
