@@ -153,6 +153,12 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
 
 
+def test_a_question_may_ask_over_the_whole_library(client) -> None:
+    docs = [f"nobody_fy{y}_sr" for y in range(2000, 2060)]
+    out = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": docs})
+    assert out.status_code == 404  # looked up one by one, not refused for their number
+
+
 def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> None:
     from esg.qa import answer as chain
     from esg.qa import understand

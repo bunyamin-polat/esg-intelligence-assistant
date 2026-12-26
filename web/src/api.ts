@@ -342,12 +342,18 @@ export interface Judged {
   app: AppJudged[] // newest first
 }
 
+/** What went wrong, in words: the API's message, or for a request it refused what each field needs. */
+function problem(detail: unknown, response: Response): string {
+  if (typeof detail === 'string') return detail
+  const messages = Array.isArray(detail) ? detail.map((d) => d?.msg).filter(Boolean) : []
+  return messages.join('; ') || `${response.status} ${response.statusText}`
+}
+
 async function send<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}))
-    const message = typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`
-    throw new Error(message)
+    throw new Error(problem(detail.detail, response))
   }
   return response.json() as Promise<T>
 }
@@ -361,7 +367,7 @@ async function streamAnswer(url: string, body: unknown, onStep: (step: string) =
   })
   if (!response.ok || !response.body) {
     const detail = await response.json().catch(() => ({}))
-    throw new Error(typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`)
+    throw new Error(problem(detail.detail, response))
   }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()

@@ -15,6 +15,7 @@ from esg.api import library
 from esg.api.library import cfg, known
 
 router = APIRouter()
+MAX_REPORTS = 200  # in one question: the whole library, however many reports are uploaded
 NO_JURY_KEY = "Asking the jury needs OPENROUTER_API_KEY: add it to .env"
 
 
@@ -25,7 +26,7 @@ class AskedBefore(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
-    doc_ids: list[str] = Field(min_length=1, max_length=25)
+    doc_ids: list[str] = Field(min_length=1, max_length=MAX_REPORTS)
     # the conversation's earlier turns, oldest first, so a follow-up can be understood
     history: list[AskedBefore] = Field(default=[], max_length=10)
     # the conversation's id (a UUID the browser makes): the server keeps its turns; `history`
@@ -44,7 +45,7 @@ class FeedbackRequest(BaseModel):
     understood_as: str | None = Field(default=None, max_length=1000)
     answer: str = Field(max_length=4000)
     found: bool | None = None
-    doc_ids: list[str] = Field(min_length=1, max_length=25)
+    doc_ids: list[str] = Field(min_length=1, max_length=MAX_REPORTS)
     sources: list[Source] = Field(default=[], max_length=40)
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
     note: str = Field(default="", max_length=1000)
