@@ -226,7 +226,7 @@ function Results({
       key: s.company, name, ...style, points,
       endLabel: last.value_std === 0 || last.year < allYears[allYears.length - 1]
         ? `${number(last.value_std ?? 0)} (${yearLabel(last.year)})`
-        : `${number(last.value_std ?? 0)} ${data.unit}`,
+        : `${number(last.value_std ?? 0)}${fromZero && !share ? '' : ` ${data.unit}`}`, // a rate's basis is long: above
     }
   })
   const zeroOnLog = view === 'log' && !fromZero && withValues.some((s) => s.values.some((v) => v.value_std === 0))
