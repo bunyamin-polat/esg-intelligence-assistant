@@ -21,7 +21,7 @@ const NVIDIA = {
   ...REPORTS[0], summary: null, standards: [],
   kpis_latest: [
     { metric: 'scope1', name: 'Scope 1 emissions', topic: 'climate', year: 2025, value: 12952, unit: 'MT CO2e',
-      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9, change_pp: null },
+      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9, change_pp: null, warnings: [] },
   ],
 }
 
@@ -32,7 +32,7 @@ const SCOPE1: Comparison = {
     period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
     values: [2023, 2024, 2025].map((year, i) => ({
       year, value: [9672, 11896, 12952][i], unit: 'MT CO2e', value_std: [9672, 11896, 12952][i], unit_std: 'tCO2e',
-      page: 29, element_id: '#/tables/1', bbox: null, flags: [], written: '', doc_id: 'nvidia_fy2025_sr',
+      page: 29, element_id: '#/tables/1', bbox: null, warnings: [], written: '', doc_id: 'nvidia_fy2025_sr',
       report_year: 2025, restated: [] })),
   }],
 }

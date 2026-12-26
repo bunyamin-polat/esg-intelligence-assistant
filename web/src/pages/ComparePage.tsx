@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Comparison, type Metric, type ReportListItem, type Series, type SeriesValue } from '../api'
+import { Flagged } from '../components/Flagged'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { changeBetween, direction, number, shortName, yearLabel } from '../lib/format'
@@ -167,6 +168,9 @@ function Results({
   const allYears = [...new Set(withValues.flatMap((s) => s.values.map((v) => v.year)))].sort()
   const baseYear = Math.max(...withValues.map((s) => s.values[0].year))
   const restated = withValues.filter((s) => s.values.some((v) => v.restated.length > 0)).map(shortName)
+  const flagged = withValues.flatMap((s) =>
+    [...new Set(s.values.flatMap((v) => v.warnings))].map((w) => `${shortName(s)}: ${w[0].toLowerCase()}${w.slice(1)}`),
+  )
   const chart: ChartSeries[] = withValues.map((s) => {
     const points = s.values.map((v) => ({ year: v.year, value: v.value_std ?? 0 }))
     const last = s.values[s.values.length - 1]
@@ -267,6 +271,7 @@ function Results({
                           >
                             {number(v.value_std ?? v.value)}
                             {v.restated.length > 0 && <sup aria-label="restated">↺</sup>}
+                            <Flagged warnings={v.warnings} />
                           </button>
                         ) : (
                           '—'
@@ -289,8 +294,11 @@ function Results({
           <span>Each company&rsquo;s year as it reports it; the month its year ends in differs.</span>
         </div>
         <div>
-          <b>Same method only</b>
-          <span>Values on the GHG Protocol boundary; a company’s own boundary (such as Alphabet’s ambition-based Scope 3) is left out. Scope 2 is compared market-based unless chosen location-based.</span>
+          <b>Method</b>
+          <span>
+            Scope 2 is compared market-based unless chosen location-based.
+            {flagged.length > 0 && ` Check before comparing (⚠): ${flagged.join('; ')}.`}
+          </span>
         </div>
         <div>
           <b>As reported</b>

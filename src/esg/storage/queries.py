@@ -119,7 +119,8 @@ def summary(db_path: Path, doc_id: str) -> dict[str, Any] | None:
 
 
 def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str, Any]]:
-    """A metric's value per fiscal year in one report, JSON fields decoded. Where a report gives
+    """A metric's value per fiscal year in one report, JSON fields decoded, with its `warnings`
+    for people, so wherever the value is shown its check flags are too. Where a report gives
     a year twice, the value on the GHG Protocol boundary without check flags wins, then the
     earlier page: a flagged repeat ("conflicting_values") is a parse slip more often than not."""
     with closing(connect(db_path)) as con:
@@ -132,6 +133,7 @@ def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str
         record = dict(row)
         for name in ("bbox", "flags", "combined_with"):
             record[name] = json.loads(record[name]) if record[name] else []
+        record["warnings"] = [FLAG_TEXT.get(flag, flag) for flag in record["flags"]]
         rank = (record["boundary"] != "ghg_protocol", bool(record["flags"]), record["page"])
         year = record["fiscal_year"]
         if year not in best or rank < best[year]["_rank"]:

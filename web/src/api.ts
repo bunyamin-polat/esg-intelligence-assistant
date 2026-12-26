@@ -38,6 +38,7 @@ export interface LatestKpi {
   previous: number | null
   change_pct: number | null // change in % of the value
   change_pp: number | null // or, for a share in %, in percentage points
+  warnings: string[] // the value's check flags in words, such as a Scope 2 with no method named
 }
 
 export interface Bullet {
@@ -136,6 +137,7 @@ export interface Answer {
   seconds: number
   valid: boolean
   citations: Citation[]
+  cautions: string[] // the check flags of the values it cites: "Amazon 2025: The table does not say …"
   understood_as?: string | null // the question as it was answered, when it was written out
   off_topic?: boolean // not about the reports: answered without looking anything up
   answer_id?: string | null // kept with the text it was given, so the jury can be asked about it
@@ -191,7 +193,7 @@ export interface SeriesValue {
   page: number
   element_id: string
   bbox: number[] | null
-  flags: string[]
+  warnings: string[] // the value's check flags in words
   written: string
   doc_id: string // the report the value comes from: the company's newest that gives the year
   report_year: number

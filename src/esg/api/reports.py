@@ -117,7 +117,7 @@ def compare(
             "period_end": doc["period_end"], "calendar_year": doc["calendar_year"],
             "doc_ids": sorted(mine, key=lambda d: info[d]["fiscal_year"], reverse=True),
             "values": [{k: r[k] for k in ("value", "unit", "value_std", "unit_std", "page",
-                                          "element_id", "bbox", "flags", "doc_id")}
+                                          "element_id", "bbox", "warnings", "doc_id")}
                        | {"year": year, "written": queries.written(r),
                           "report_year": info[r["doc_id"]]["fiscal_year"],
                           "restated": [o | {"report_year": info[o["doc_id"]]["fiscal_year"]}
@@ -152,5 +152,6 @@ def latest_kpis(db_path: Path, doc_id: str, year: int) -> list[dict[str, Any]]:
                     "value_std": now["value_std"], "unit_std": now["unit_std"],
                     "page": now["page"], "bbox": now["bbox"],
                     "previous": before["value"] if before else None,
-                    "change_pct": change, "change_pp": points})  # fmt: skip
+                    "change_pct": change, "change_pp": points,
+                    "warnings": now["warnings"]})  # fmt: skip
     return out

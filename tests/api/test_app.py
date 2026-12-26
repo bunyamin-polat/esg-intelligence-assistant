@@ -55,7 +55,9 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
         AMAZON: [kpi(AMAZON, 2024, 15.13, "MMT CO2e", 15130000, "15.13", 46),
                  kpi(AMAZON, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
                  kpi(AMAZON, 2025, 99, "MMT CO2e", 99000000, "99", 91,
-                     flags=("conflicting_values",))],
+                     flags=("conflicting_values",)),
+                 kpi(AMAZON, 2025, 3.74, "MMT CO2e", 3740000, "3.74", 46,
+                     flags=("method_not_stated",), metric="scope2_market")],
         "nvidia_fy2024_sr": [kpi("nvidia_fy2024_sr", 2024, 14390, "MT CO2e", 14390, "14,390", 29)],
     }  # fmt: skip
     for doc_id, rows in records.items():
@@ -103,6 +105,14 @@ def test_compare_gives_each_report_its_series_in_the_standard_unit(client) -> No
     assert bad.status_code == 404
 
 
+def test_a_flagged_value_keeps_its_warning_on_compare_and_the_overview(client) -> None:
+    only = client.get("/api/compare", params={"metric": "scope2_market", "docs": [AMAZON]}).json()
+    said = ["The table does not say whether this is market- or location-based"]
+    assert only["series"][0]["values"][0]["warnings"] == said
+    latest = client.get(f"/api/reports/{AMAZON}").json()["kpis_latest"]
+    assert {k["metric"]: k["warnings"] for k in latest} == {"scope1": [], "scope2_market": said}
+
+
 def test_a_page_comes_back_as_png_with_its_boxes(client) -> None:
     page = client.get(f"/api/reports/{NVIDIA}/pages/1", params={"box": ["10,10,60,30"]})
     assert page.status_code == 200 and page.headers["content-type"] == "image/png"
@@ -113,7 +123,8 @@ def test_a_page_comes_back_as_png_with_its_boxes(client) -> None:
 
 def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monkeypatch) -> None:
     fact = Fact("fact:x", "[F1] Scope 1, NVIDIA FY2025: 12,952 MT CO2e", NVIDIA, ("#/tables/11",),
-                (29,), 3, ((29, (300.0, 120.0, 340.0, 130.0)),))  # fmt: skip
+                (29,), 3, ((29, (300.0, 120.0, 340.0, 130.0)),),
+                (("NVIDIA", 2025, "Another table gives a different value"),))  # fmt: skip
     chunk = Chunk("c1", NVIDIA, "section", "Scope 1: 12,952", (29,), ("#/tables/11",),
                   ((29, (1.0, 2.0, 3.0, 4.0)),))  # fmt: skip
     answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("fact:x", "c1"),
@@ -136,6 +147,7 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     kept = jury.kept(out["answer_id"])  # kept with what it was given, for the jury
     assert kept is not None and (kept.context, kept.system) == ("ctx", "graph")
     assert kept.doc_ids == (NVIDIA,)
+    assert out["cautions"] == ["NVIDIA 2025: Another table gives a different value"]
     refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
     assert refused.status_code == 409
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422

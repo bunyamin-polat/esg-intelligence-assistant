@@ -186,9 +186,10 @@ def judged(request: Request) -> dict[str, Any]:
 def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
     """An answer of the chain or the graph, with each cited source's report, pages and boxes.
     The graph brings its own sources (chunks and facts); the chain cites chunk ids."""
-    from esg.qa.graph import Fact
+    from esg.qa.graph import Fact, cautions
 
     sources = getattr(out, "sources", None) or chunks
+    facts = [s for i in out.citations if isinstance(s := sources.get(i), Fact)]
     cited = []
     for n, source_id in enumerate(out.citations, start=1):
         s = sources.get(source_id)
@@ -207,4 +208,5 @@ def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
         "route": getattr(out, "route", None), "verified": getattr(out, "verified", False),
         "unverified": list(getattr(out, "unverified", ())), "seconds": out.seconds,
         "valid": out.valid, "citations": cited,
+        "cautions": cautions(facts),  # the check flags of the values the answer cites
     }  # fmt: skip

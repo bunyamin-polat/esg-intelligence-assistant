@@ -25,8 +25,8 @@ from __future__ import annotations
 
 import argparse
 import time
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -63,6 +63,8 @@ class Fact:
     pages: tuple[int, ...] = ()
     row: int | None = None
     boxes: tuple[tuple[int, tuple[float, ...]], ...] = ()  # (page, cell box), to frame it
+    # the check flags of the values it states or is computed from: (company, year, warning)
+    warnings: tuple[tuple[str, int, str], ...] = ()
 
 
 @dataclass
@@ -164,6 +166,21 @@ def report_lines(doc_ids: Sequence[str]) -> str:
 # --- gather -----------------------------------------------------------------------------------
 
 
+def flagged(key: str, year: int, row: dict[str, Any]) -> tuple[tuple[str, int, str], ...]:
+    """A value's check flags in words, each with its company and year."""
+    return tuple((label(key), year, text) for text in row.get("warnings") or [])
+
+
+def cautions(facts: Iterable[Fact]) -> list[str]:
+    """What to know about the values behind some facts, each warning once per company with its
+    years: "Amazon 2024, 2025: The table does not say whether ..."."""
+    years: dict[tuple[str, str], set[int]] = {}
+    for fact in facts:
+        for who, year, text in fact.warnings:
+            years.setdefault((who, text), set()).add(year)
+    return [f"{who} {', '.join(map(str, sorted(y)))}: {text}" for (who, text), y in years.items()]
+
+
 def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact:
     name = load_schema().metrics[metric].name
     unit = " ".join((row["unit"] or "").split())
@@ -173,6 +190,8 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
     text = f"{name}, {label(doc_id)} {year_label(doc_id, year)}: {with_unit(written(row), unit)}"
     if row["value_std"] is not None and not same_unit:
         text += f" (= {number(row['value_std'])} {row['unit_std']})"
+    for warning in row.get("warnings") or []:
+        text += f" · caution: {warning[0].lower()}{warning[1:]}"
     text += f" · {report_name(doc_id)}, p. {row['page']}"
     if row["boundary"] != "ghg_protocol":
         text += " · on the company's own boundary"
@@ -182,7 +201,7 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
         )
     boxes = ((row["page"], tuple(row["bbox"])),) if row.get("bbox") else ()
     return Fact(f"fact:{doc_id}:{metric}:{year}", text, doc_id, (row["element_id"],),
-                (row["page"],), row["row"], boxes)  # fmt: skip
+                (row["page"],), row["row"], boxes, flagged(doc_id, year, row))  # fmt: skip
 
 
 def change(series: dict[int, dict], a: int, b: int) -> float | None:
@@ -256,10 +275,13 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                     text = (f"Change in {name}, {label(key)} {year_label(key, years[0])} to"
                             f" {year_label(key, years[-1])}: {change_text(pct, b['unit_std'])}"
                             f" ({values}) · computed by code")  # fmt: skip
-                    facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text))
-        facts += across_reports(name, metric, focus, changes)
-    return [Fact(f.fact_id, f"[F{n}] {f.text}", f.doc_id, f.element_ids, f.pages, f.row, f.boxes)
-            for n, f in enumerate(facts, start=1)]  # fmt: skip
+                    known = flagged(key, years[0], a) + flagged(key, years[-1], b)
+                    facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text,
+                                      warnings=known))  # fmt: skip
+        moved = [f for f in facts if f.fact_id.startswith("change:") and f":{metric}:" in f.fact_id]
+        known = tuple(w for f in moved for w in f.warnings)
+        facts += across_reports(name, metric, focus, changes, known)
+    return [replace(f, text=f"[F{n}] {f.text}") for n, f in enumerate(facts, start=1)]
 
 
 def across_reports(
@@ -267,8 +289,10 @@ def across_reports(
     metric: str,
     focus: dict[str, tuple[int, dict]],
     changes: dict[str, tuple[int, int, float]],
+    of_changes: tuple[tuple[str, int, str], ...] = (),
 ) -> list[Fact]:
-    """Ranking and sum of the companies' values in one unit, and the ranking of their changes."""
+    """Ranking and sum of the companies' values in one unit, and the ranking of their changes,
+    whose values' warnings are `of_changes`."""
     out: list[Fact] = []
     units = {row["unit_std"] for _, row in focus.values()}
     if (
@@ -277,17 +301,19 @@ def across_reports(
         and all(r["value_std"] is not None for _, r in focus.values())
     ):
         unit = units.pop()
+        known = tuple(w for key, (y, r) in focus.items() for w in flagged(key, y, r))
         ranked = sorted(focus.items(), key=lambda kv: -kv[1][1]["value_std"])
         order = " > ".join(f"{label(d)} {number(r['value_std'])} {unit} ({year_label(d, y)})"
                            for d, (y, r) in ranked)  # fmt: skip
         out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
-                        f" asked, in {unit}: {order} · computed by code"))  # fmt: skip
+                        f" asked, in {unit}: {order} · computed by code",
+                        warnings=known))  # fmt: skip
         if unit != "%":  # shares of different totals do not add up
             total = sum(r["value_std"] for _, r in focus.values())
             who = ", ".join(label(d) for d in focus)
             millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""
             out.append(Fact(f"sum:{metric}", f"Sum of {name} over {who}: {number(total)} {unit}"
-                            f"{millions} · computed by code"))  # fmt: skip
+                            f"{millions} · computed by code", warnings=known))  # fmt: skip
     if len(changes) > 1:
         ranked = sorted(changes.items(), key=lambda kv: -kv[1][2])
         schema = load_schema()
@@ -296,7 +322,8 @@ def across_reports(
                            f" ({year_label(d, a)} to {year_label(d, b)})"
                            for d, (a, b, by) in ranked)  # fmt: skip
         out.append(Fact(f"change_ranking:{metric}",
-                        f"Ranking by change in {name}: {order} · computed by code"))  # fmt: skip
+                        f"Ranking by change in {name}: {order} · computed by code",
+                        warnings=of_changes))  # fmt: skip
     return out
 
 

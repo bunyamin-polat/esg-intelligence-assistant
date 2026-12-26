@@ -32,7 +32,7 @@ function value(
 ) {
   const doc_id = docId || (unit === 'MMT CO2e' ? 'amazon_fy2025_sr' : 'nvidia_fy2025_sr')
   return { year, value: std, unit, value_std: std, unit_std: 'tCO2e', page, element_id: '#/tables/1',
-           bbox: [300, 120, 340, 130], flags: [], written, doc_id, report_year: 2025, restated }
+           bbox: [300, 120, 340, 130], warnings: [], written, doc_id, report_year: 2025, restated }
 }
 
 const COMPARISON: Comparison = {
@@ -49,9 +49,9 @@ const COMPARISON: Comparison = {
   ],
 }
 
-function stubApi() {
+function stubApi(comparison = COMPARISON, reports = REPORTS) {
   const fetch = vi.fn(async (url: string) => {
-    const body = url.startsWith('/api/compare') ? COMPARISON : url.startsWith('/api/metrics') ? METRICS : REPORTS
+    const body = url.startsWith('/api/compare') ? comparison : url.startsWith('/api/metrics') ? METRICS : reports
     return { ok: true, json: async () => body }
   })
   vi.stubGlobal('fetch', fetch)
@@ -83,6 +83,17 @@ describe('ComparePage', () => {
     expect(within(table).getByText('+8.9%')).toBeInTheDocument()
     expect(screen.getByText('Apple · not processed')).toBeInTheDocument()
     expect(screen.getByText(/the month its year ends in differs/)).toBeInTheDocument()
+  })
+
+  it('marks a value a check flagged and says what to check', async () => {
+    const said = 'The table does not say whether this is market- or location-based'
+    const amazon = COMPARISON.series[1]
+    const values = amazon.values.map((v) => ({ ...v, warnings: [said] }))
+    stubApi({ ...COMPARISON, series: [COMPARISON.series[0], { ...amazon, values }] })
+    renderAt('/compare?metric=scope2_market')
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('img', { name: `Warning: ${said}` })).toHaveLength(3) // Amazon's years only
+    expect(screen.getByText(/Check before comparing \(⚠\): Amazon: the table does not say/)).toBeInTheDocument()
   })
 
   it('switches to the change since the common first year', async () => {
