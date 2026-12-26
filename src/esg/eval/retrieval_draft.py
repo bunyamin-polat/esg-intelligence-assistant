@@ -42,7 +42,7 @@ from esg.eval import reference_jury
 from esg.indexing import index
 from esg.indexing.chunks import Chunk, n_words
 from esg.ingestion.manifest import display_name, load_reports
-from esg.parsing.parse import select_docs
+from esg.parsing.parse import active_docs
 
 PROMPT = "retrieval_draft_v1.md"
 NAME = "reports25"
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         write(data, path, status)
     else:
-        data = draft(select_docs(["--docs", *args.docs] if args.docs else []))
+        data = draft(args.docs or active_docs())
         write(data, path, "Not checked yet: run with --verify.")
     cost = llm.usage_metrics().get("usage_cost_usd", 0)
     print(f"{path}: {len(data['questions'])} questions, ${cost:.3f}")

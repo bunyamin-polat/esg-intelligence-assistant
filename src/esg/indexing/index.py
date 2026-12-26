@@ -1,6 +1,6 @@
 """Stage `index`: chunk each report and embed its chunks -> data/processed/chunks/, data/index/.
 
-For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage reads the clean
+For every report the pipeline builds (or given with `--docs`) the stage reads the clean
 output, splits it as configs/models.yaml `retrieval` says (section chunks, every table row a
 chunk of its own; chosen in E5, E6 and E6b) and writes:
 

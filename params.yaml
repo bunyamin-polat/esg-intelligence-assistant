@@ -1,5 +1,5 @@
 # Documents the pipeline processes: every report in data/manifest.csv, the five companies'
-# FY2021-2025 reports.
+# FY2021-2025 reports. Reports uploaded through the app are built with them (data/uploads/).
 active_docs:
   - amazon_fy2021_sr
   - amazon_fy2022_sr

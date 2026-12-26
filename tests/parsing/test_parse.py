@@ -109,3 +109,15 @@ def test_select_docs_defaults_to_active_docs_and_checks_given_ids(tmp_path: Path
     assert select_docs(["--docs", *given], params) == given
     with pytest.raises(SystemExit):
         select_docs(["--docs", "amd_fy2099_crr"], params)
+
+
+def test_the_pipeline_builds_the_uploads_too(tmp_path: Path) -> None:
+    from esg import paths
+
+    header = paths.MANIFEST.read_text(encoding="utf-8").splitlines()[0]
+    row = "acme_fy2024_upload,acme,Report,sustainability,2024,2024-01-01,2024-12-31,2025,upload,,"
+    paths.UPLOAD_MANIFEST.write_text(f"{header}\n{row}\n", encoding="utf-8")
+    params = tmp_path / "params.yaml"
+    params.write_text("active_docs:\n  - nvidia_fy2025_sr\n", encoding="utf-8")
+    assert select_docs([], params) == ["nvidia_fy2025_sr", "acme_fy2024_upload"]
+    assert select_docs(["--docs", "nvidia_fy2025_sr"], params) == ["nvidia_fy2025_sr"]

@@ -1,6 +1,6 @@
 """Stage `clean`: keep the content of each parsed report, with its original position.
 
-Reads data/processed/docling/<doc_id>.json for every doc_id in params.yaml `active_docs` (or
+Reads data/processed/docling/<doc_id>.json for every report the pipeline builds (or
 given with `--docs`) and writes three files to data/processed/clean/:
 
 - `<doc_id>.jsonl`: one element per line in reading order (headings, paragraphs, list items,

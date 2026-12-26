@@ -1,6 +1,6 @@
 """Stage `parse`: convert each active PDF with Docling -> data/processed/docling/.
 
-For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage writes three
+For every report the pipeline builds (or given with `--docs`) the stage writes three
 files:
 
 - `<doc_id>.json`: the lossless DoclingDocument (text, tables with their cells, pictures with
@@ -192,15 +192,23 @@ def active_docs(params: Path = paths.PARAMS) -> list[str]:
     return yaml.safe_load(params.read_text(encoding="utf-8")).get("active_docs", [])
 
 
+def pipeline_docs(params: Path = paths.PARAMS) -> list[str]:
+    """The reports a stage builds by default: params.yaml `active_docs`, then those uploaded
+    through the app, so a change to the code, a prompt or a model reaches them too."""
+    active = active_docs(params)
+    uploaded = [r.doc_id for r in load_reports() if r.source == "upload"]
+    return active + [d for d in uploaded if d not in active]
+
+
 def select_docs(argv: list[str] | None = None, params: Path = paths.PARAMS) -> list[str]:
-    """The doc_ids given with `--docs`, else params.yaml `active_docs`."""
+    """The doc_ids given with `--docs`, else every report the pipeline builds."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--docs", nargs="+", metavar="DOC_ID", help="run these reports instead of active_docs"
+        "--docs", nargs="+", metavar="DOC_ID", help="run these reports instead of all"
     )
     docs = parser.parse_args(argv).docs
     if not docs:
-        return active_docs(params)
+        return pipeline_docs(params)
     unknown = sorted(set(docs) - {report.doc_id for report in load_reports()})
     if unknown:
         parser.error(f"not in data/manifest.csv or the uploads: {', '.join(unknown)}")

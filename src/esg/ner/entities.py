@@ -1,6 +1,6 @@
 """Stage `entities`: the named entities of each report -> data/processed/entities/.
 
-For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage reads the clean
+For every report the pipeline builds (or given with `--docs`) the stage reads the clean
 output's headings, paragraphs, list items, captions and footnotes, extracts entities with the
 LLM chosen in E7 and E8 (configs/ner.yaml), and groups the mentions into entities: one per label
 and name, with every page and character span where it occurs. A name written with its
