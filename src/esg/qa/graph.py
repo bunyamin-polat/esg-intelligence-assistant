@@ -303,7 +303,7 @@ def across_reports(
         out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
                         f" asked, in {unit}: {order} · computed by code",
                         warnings=known))  # fmt: skip
-        if unit != "%":  # shares of different totals do not add up
+        if unit != "%" and not unit.startswith("per "):  # shares and rates do not add up
             total = sum(r["value_std"] for _, r in focus.values())
             who = ", ".join(label(d) for d in focus)
             millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""

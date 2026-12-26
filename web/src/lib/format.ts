@@ -43,16 +43,18 @@ export function kpiChange(k: { change_pct: number | null; change_pp: number | nu
   return k.change_pp !== null ? [points(k.change_pp), k.change_pp] : [change(k.change_pct), k.change_pct]
 }
 
-// KPIs where a higher value is better; for the others (emissions, energy, water, waste) a
-// rise is shown as worse.
+// KPIs where a higher value is better; for the others (emissions, energy, water, waste,
+// injuries) a rise is shown as worse.
 const HIGHER_IS_BETTER = new Set([
   'renewable_electricity_share',
   'waste_diversion_rate',
 ])
+// KPIs whose rise or fall is neither: how many women a company employs is shown, not judged.
+const NOT_JUDGED = new Set(['women_workforce_share', 'women_board_share'])
 
 /** "better", "worse" or "" for a change of a metric. */
 export function direction(metric: string, pct: number | null): 'better' | 'worse' | '' {
-  if (pct === null || pct === 0) return ''
+  if (pct === null || pct === 0 || NOT_JUDGED.has(metric)) return ''
   const up = pct > 0
   return up === HIGHER_IS_BETTER.has(metric) ? 'better' : 'worse'
 }

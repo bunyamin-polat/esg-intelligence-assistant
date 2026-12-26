@@ -61,7 +61,7 @@ export function LineChart({
   } else {
     // from zero, or from below it when a value fell under zero (a change in points)
     const low = Math.min(...values, 0)
-    const high = Math.max(...values, low < 0 ? 0 : 1)
+    const high = Math.max(...values, 0) || (low < 0 ? 0 : 1) // a rate may stay under 0.1
     const step = niceStep(high - low)
     const [from, to] = [Math.floor(low / step), Math.ceil(high / step)]
     y = (v) => BOTTOM - ((v - from * step) / ((to - from) * step)) * (BOTTOM - TOP)

@@ -87,6 +87,19 @@ def test_shares_change_in_points_and_are_never_added_up(tmp_path: Path) -> None:
     assert not any("Sum of" in t or "% %" in t for t in texts)
 
 
+def test_rates_are_ranked_and_never_added_up(tmp_path: Path) -> None:
+    (tmp_path / "kpi").mkdir()
+    for doc, value in zip(DOCS, (0.08, 0.06), strict=True):
+        row = kpi(doc, 2025, value, "per 200,000 hours", value, str(value), metric="injury_rate")
+        (tmp_path / "kpi" / f"{doc}.jsonl").write_text(json.dumps(asdict(row)) + "\n")
+    path = tmp_path / "esg.db"
+    build(path, tmp_path / "kpi", tmp_path / "entities", tmp_path / "summaries")
+    texts = [f.text for f in graph.gather_facts(COMPARE | {"metrics": ["injury_rate"]}, DOCS, path)]
+    assert "NVIDIA 2025: 0.08 per 200,000 hours ·" in texts[0]
+    assert "NVIDIA 0.08 per 200,000 hours (2025) > Amazon 0.06" in texts[-1]
+    assert not any("Sum of" in t for t in texts)
+
+
 def test_a_flagged_value_carries_its_caution_into_every_fact_made_from_it(tmp_path: Path) -> None:
     unstated = ("method_not_stated",)
     rows = [kpi("nvidia_fy2025_sr", 2025, 100, "MT CO2e", 100, "100", metric="scope2_market"),

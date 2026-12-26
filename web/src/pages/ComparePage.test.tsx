@@ -123,6 +123,15 @@ describe('ComparePage', () => {
     expect(screen.getByText('−1.0 pp (2025)')).toBeInTheDocument() // a fall is drawn below zero
   })
 
+  it('draws a rate from zero, not on a log scale', async () => {
+    const values = [value(2024, 0.03, '0.03', 'per 200,000 hours', 99), value(2025, 0.06, '0.06', 'per 200,000 hours', 99)]
+    const series = [{ ...COMPARISON.series[0], values }]
+    stubApi({ metric: 'injury_rate', name: 'Recordable injury rate', unit: 'per 200,000 hours', series })
+    renderAt('/compare?metric=injury_rate')
+    expect(await screen.findByRole('button', { name: 'Values' })).toBeInTheDocument()
+    expect(screen.getByText(/Cases per 200,000 hours worked/)).toBeInTheDocument()
+  })
+
   it('starts the change at a year the companies share and names one without it', async () => {
     const intel = { ...COMPARISON.series[0], company: 'intel', company_name: 'Intel', doc_id: 'intel_fy2021_upload',
       values: [value(2020, 100, '100', 'MT CO2e', 9), value(2021, 90, '90', 'MT CO2e', 9)] }
