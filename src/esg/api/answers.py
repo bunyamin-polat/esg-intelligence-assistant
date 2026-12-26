@@ -15,6 +15,7 @@ from esg.api import library
 from esg.api.library import cfg, known
 
 router = APIRouter()
+MAX_REPORTS = 200  # in one question: the whole library, however many reports are uploaded
 NO_JURY_KEY = "Asking the jury needs OPENROUTER_API_KEY: add it to .env"
 
 
@@ -25,7 +26,7 @@ class AskedBefore(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
-    doc_ids: list[str] = Field(min_length=1, max_length=25)
+    doc_ids: list[str] = Field(min_length=1, max_length=MAX_REPORTS)
     # the conversation's earlier turns, oldest first, so a follow-up can be understood
     history: list[AskedBefore] = Field(default=[], max_length=10)
     # the conversation's id (a UUID the browser makes): the server keeps its turns; `history`
@@ -44,7 +45,7 @@ class FeedbackRequest(BaseModel):
     understood_as: str | None = Field(default=None, max_length=1000)
     answer: str = Field(max_length=4000)
     found: bool | None = None
-    doc_ids: list[str] = Field(min_length=1, max_length=25)
+    doc_ids: list[str] = Field(min_length=1, max_length=MAX_REPORTS)
     sources: list[Source] = Field(default=[], max_length=40)
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
     note: str = Field(default="", max_length=1000)
@@ -186,9 +187,10 @@ def judged(request: Request) -> dict[str, Any]:
 def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
     """An answer of the chain or the graph, with each cited source's report, pages and boxes.
     The graph brings its own sources (chunks and facts); the chain cites chunk ids."""
-    from esg.qa.graph import Fact
+    from esg.qa.graph import Fact, cautions
 
     sources = getattr(out, "sources", None) or chunks
+    facts = [s for i in out.citations if isinstance(s := sources.get(i), Fact)]
     cited = []
     for n, source_id in enumerate(out.citations, start=1):
         s = sources.get(source_id)
@@ -207,4 +209,5 @@ def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
         "route": getattr(out, "route", None), "verified": getattr(out, "verified", False),
         "unverified": list(getattr(out, "unverified", ())), "seconds": out.seconds,
         "valid": out.valid, "citations": cited,
+        "cautions": cautions(facts),  # the check flags of the values the answer cites
     }  # fmt: skip

@@ -3,6 +3,7 @@ import { api, type ReportListItem, type Series } from '../api'
 import { changeBetween, day, direction, kpiChange, number, shortName, yearLabel } from '../lib/format'
 import { keyKpis } from '../lib/metrics'
 import { useApi } from '../lib/useApi'
+import { Flagged } from './Flagged'
 
 /** Beside a conversation with one report: what the report is, its key figures, and the yearly
  * values of the metric asked about last (Scope 1 until then). */
@@ -53,6 +54,7 @@ export function ContextPanel({ report: r, metric }: { report: ReportListItem; me
                   <dt>{k.name}</dt>
                   <dd>
                     <span className="num">{k.written}</span> <span className="muted">{k.unit}</span>
+                    <Flagged warnings={k.warnings} />
                     <span className="num" style={{ color: `var(--${direction(k.metric, delta) || 'muted'})` }}>
                       {text}
                     </span>

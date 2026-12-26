@@ -10,7 +10,7 @@ function report(docId: string, company: string, name: string, calendar: boolean)
   return {
     doc_id: docId, company, source: 'official', company_name: name, report_title: `${name} Sustainability Report`, fiscal_year: 2025,
     period_start: calendar ? '2025-01-01' : '2024-01-29', period_end: calendar ? '2025-12-31' : '2025-01-26',
-    publication_year: 2025, calendar_year: calendar, coverage: ['E', 'S', 'G'], pages: 40, kpis: 50, kpi_note: null, entities: 10,
+    publication_year: 2025, coverage: ['E', 'S', 'G'], pages: 40, kpis: 50, kpi_note: null, entities: 10,
     has_summary: true, indexed: true,
   }
 }
@@ -21,7 +21,7 @@ const NVIDIA = {
   ...REPORTS[0], summary: null, standards: [],
   kpis_latest: [
     { metric: 'scope1', name: 'Scope 1 emissions', topic: 'climate', year: 2025, value: 12952, unit: 'MT CO2e',
-      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9, change_pp: null },
+      written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29, bbox: null, previous: 11896, change_pct: 8.9, change_pp: null, warnings: [] },
   ],
 }
 
@@ -29,10 +29,10 @@ const SCOPE1: Comparison = {
   metric: 'scope1', name: 'Scope 1 emissions', unit: 'tCO2e',
   series: [{
     doc_id: 'nvidia_fy2025_sr', company: 'nvidia', company_name: 'NVIDIA', fiscal_year: 2025,
-    period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
+    period_start: '2024-01-29', period_end: '2025-01-26', doc_ids: ['nvidia_fy2025_sr'],
     values: [2023, 2024, 2025].map((year, i) => ({
       year, value: [9672, 11896, 12952][i], unit: 'MT CO2e', value_std: [9672, 11896, 12952][i], unit_std: 'tCO2e',
-      page: 29, element_id: '#/tables/1', bbox: null, flags: [], written: '', doc_id: 'nvidia_fy2025_sr',
+      page: 29, element_id: '#/tables/1', bbox: null, warnings: [], written: '', doc_id: 'nvidia_fy2025_sr',
       report_year: 2025, restated: [] })),
   }],
 }

@@ -2,6 +2,7 @@ import { useContext, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, type Bullet, type Entity, type LatestKpi, type ReportDetail, type Standard, type Target } from '../api'
 import { AskBox } from '../components/AskBox'
+import { Flagged } from '../components/Flagged'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
 import { examples } from '../lib/examples'
 import { day, direction, kpiChange, number, pages, shortName, yearLabel } from '../lib/format'
@@ -149,7 +150,10 @@ function Glance({ kpis, open }: { kpis: LatestKpi[]; open: Open }) {
               <span style={{ fontSize: 12 }} className="muted">
                 {k.name}
               </span>
-              <span className="value">{k.written}</span>
+              <span className="value">
+                {k.written}
+                <Flagged warnings={k.warnings} />
+              </span>
               <span className="sub">
                 {k.unit} ·{' '}
                 <span style={{ color: `var(--${direction(k.metric, delta) || 'muted'})` }}>{text}</span>{' '}

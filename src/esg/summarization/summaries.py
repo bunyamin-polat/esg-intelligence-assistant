@@ -1,6 +1,6 @@
 """Stage `summarize`: a summary of each report on a fixed template -> data/processed/summaries/.
 
-For every doc_id in params.yaml `active_docs` (or given with `--docs`) the model reads the
+For every report the pipeline builds (or given with `--docs`) the model reads the
 clean output's pages and writes, per topic of configs/summary.yaml, bullets on the current
 state and on the targets, each citing its pages, and lists the report's targets (goal, level,
 base and target year, status, progress, pages). Two methods, compared in E11:

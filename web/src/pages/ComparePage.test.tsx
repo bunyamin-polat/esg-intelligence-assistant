@@ -10,7 +10,7 @@ function report(docId: string, company: string, name: string, calendar: boolean,
   return {
     doc_id: docId, company, source: 'official', company_name: name, report_title: 'Report', fiscal_year: 2025,
     period_start: calendar ? '2025-01-01' : '2024-01-29', period_end: calendar ? '2025-12-31' : '2025-01-26',
-    publication_year: 2025, calendar_year: calendar, coverage: ['E'], pages: 40, kpis, kpi_note: null, entities: 10,
+    publication_year: 2025, coverage: ['E'], pages: 40, kpis, kpi_note: null, entities: 10,
     has_summary: true, indexed: true,
   }
 }
@@ -19,6 +19,7 @@ const REPORTS = [
   report('nvidia_fy2025_sr', 'nvidia', 'NVIDIA', false),
   report('amazon_fy2025_sr', 'amazon', 'Amazon', true),
   report('apple_fy2025_epr', 'apple', 'Apple', false, 0),
+  { ...report('intel_fy2025_crr', 'intel', 'Intel', false, 0), indexed: false },
 ]
 const METRICS: Metric[] = [
   { key: 'scope1', name: 'Scope 1 emissions', topic: 'climate', role: 'kpi', unit: 'tCO2e' },
@@ -32,26 +33,26 @@ function value(
 ) {
   const doc_id = docId || (unit === 'MMT CO2e' ? 'amazon_fy2025_sr' : 'nvidia_fy2025_sr')
   return { year, value: std, unit, value_std: std, unit_std: 'tCO2e', page, element_id: '#/tables/1',
-           bbox: [300, 120, 340, 130], flags: [], written, doc_id, report_year: 2025, restated }
+           bbox: [300, 120, 340, 130], warnings: [], written, doc_id, report_year: 2025, restated }
 }
 
 const COMPARISON: Comparison = {
   metric: 'scope1', name: 'Scope 1 emissions', unit: 'tCO2e',
   series: [
     { doc_id: 'nvidia_fy2025_sr', company: 'nvidia', company_name: 'NVIDIA', fiscal_year: 2025,
-      period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
+      period_start: '2024-01-29', period_end: '2025-01-26', doc_ids: ['nvidia_fy2025_sr'],
       values: [value(2023, 9672, '9,672', 'MT CO2e', 29), value(2024, 11896, '11,896', 'MT CO2e', 29),
                value(2025, 12952, '12,952', 'MT CO2e', 29)] },
     { doc_id: 'amazon_fy2025_sr', company: 'amazon', company_name: 'Amazon', fiscal_year: 2025,
-      period_start: '2025-01-01', period_end: '2025-12-31', calendar_year: true, doc_ids: ['amazon_fy2025_sr'],
+      period_start: '2025-01-01', period_end: '2025-12-31', doc_ids: ['amazon_fy2025_sr'],
       values: [value(2023, 14220000, '14.22', 'MMT CO2e', 46), value(2024, 15130000, '15.13', 'MMT CO2e', 46),
                value(2025, 15370000, '15.37', 'MMT CO2e', 46)] },
   ],
 }
 
-function stubApi() {
+function stubApi(comparison = COMPARISON, reports = REPORTS) {
   const fetch = vi.fn(async (url: string) => {
-    const body = url.startsWith('/api/compare') ? COMPARISON : url.startsWith('/api/metrics') ? METRICS : REPORTS
+    const body = url.startsWith('/api/compare') ? comparison : url.startsWith('/api/metrics') ? METRICS : reports
     return { ok: true, json: async () => body }
   })
   vi.stubGlobal('fetch', fetch)
@@ -81,8 +82,71 @@ describe('ComparePage', () => {
     const table = screen.getByRole('table')
     expect(within(table).getByRole('button', { name: '15,370,000' })).toBeInTheDocument()
     expect(within(table).getByText('+8.9%')).toBeInTheDocument()
-    expect(screen.getByText('Apple · not processed')).toBeInTheDocument()
+    expect(screen.getByText('Apple · 2025 has no KPI table')).toBeInTheDocument()
+    expect(screen.getByText('Intel · not processed')).toBeInTheDocument()
     expect(screen.getByText(/the month its year ends in differs/)).toBeInTheDocument()
+  })
+
+  it('marks a value a check flagged and says what to check', async () => {
+    const said = 'The table does not say whether this is market- or location-based'
+    const amazon = COMPARISON.series[1]
+    const values = amazon.values.map((v) => ({ ...v, warnings: [said] }))
+    stubApi({ ...COMPARISON, series: [COMPARISON.series[0], { ...amazon, values }] })
+    renderAt('/compare?metric=scope2_market')
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('img', { name: `Warning: ${said}` })).toHaveLength(3) // Amazon's years only
+    expect(screen.getByText(/Check before comparing \(⚠\): Amazon: the table does not say/)).toBeInTheDocument()
+  })
+
+  it('names a company in scope whose report gives no KPIs, and the report that does', async () => {
+    const equinix = [report('equinix_fy2025_sr', 'equinix', 'Equinix', true, 0),
+                     { ...report('equinix_fy2024_sr', 'equinix', 'Equinix', true, 20), fiscal_year: 2024 }]
+    stubApi(COMPARISON, [...REPORTS, ...equinix])
+    renderAt('/compare')
+    await screen.findByRole('table')
+    expect(screen.getByText('Equinix · 2025 has no KPI table; its 2024 report does')).toBeInTheDocument()
+  })
+
+  it('draws a share from 0 to 100 and its change in points', async () => {
+    const share = (company: string, name: string, values: [number, number][]) => ({
+      ...COMPARISON.series[0], company, company_name: name, doc_id: `${company}_fy2025_sr`,
+      values: values.map(([year, v]) => ({ ...value(year, v, `${v}%`, '%', 30), unit_std: '%' })),
+    })
+    const series = [share('nvidia', 'NVIDIA', [[2023, 44], [2024, 76], [2025, 100]]),
+                    share('micron', 'Micron', [[2023, 4], [2024, 9], [2025, 3]])]
+    stubApi({ metric: 'renewable_electricity_share', name: 'Renewable electricity share', unit: '%', series })
+    renderAt('/compare?metric=renewable_electricity_share')
+    expect(await screen.findByRole('button', { name: 'Values' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/log scale/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Change since 2023, in points' }))
+    expect(screen.getByText('+56.0 pp (2025)')).toBeInTheDocument()
+    expect(screen.getByText('−1.0 pp (2025)')).toBeInTheDocument() // a fall is drawn below zero
+  })
+
+  it('starts the change at a year the companies share and names one without it', async () => {
+    const intel = { ...COMPARISON.series[0], company: 'intel', company_name: 'Intel', doc_id: 'intel_fy2021_upload',
+      values: [value(2020, 100, '100', 'MT CO2e', 9), value(2021, 90, '90', 'MT CO2e', 9)] }
+    stubApi({ ...COMPARISON, series: [...COMPARISON.series, intel] })
+    renderAt('/compare?view=index')
+    expect(await screen.findByRole('button', { name: 'Change, 2023 = 100' })).toBeInTheDocument()
+    expect(screen.getByText(/Not drawn, no 2023 value: Intel/)).toBeInTheDocument()
+  })
+
+  it('leaves out a value without a known unit instead of drawing it as zero', async () => {
+    const amd = { ...COMPARISON.series[0], company: 'amd', company_name: 'AMD', doc_id: 'amd_fy2025_crr',
+      values: [{ ...value(2023, 0, '6,074,646', '', 64), unit: null, value_std: null }, value(2024, 50, '50', 'MT CO2e', 9)] }
+    stubApi({ ...COMPARISON, series: [amd] })
+    const { container } = renderAt('/compare?view=index')
+    await screen.findByRole('table')
+    expect(screen.getByRole('button', { name: 'Change, 2024 = 100' })).toBeInTheDocument()
+    expect(container.querySelectorAll('figure circle')).toHaveLength(1)
+  })
+
+  it('says so when no report in scope gives the metric', async () => {
+    stubApi({ ...COMPARISON, series: COMPARISON.series.map((s) => ({ ...s, values: [] })) })
+    renderAt('/compare')
+    expect(await screen.findByText(/No report in scope gives this metric/)).toBeInTheDocument()
+    expect(screen.queryByText(/Infinity/)).not.toBeInTheDocument()
   })
 
   it('switches to the change since the common first year', async () => {

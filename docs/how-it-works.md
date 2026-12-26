@@ -17,7 +17,7 @@ KPIs land in `data/processed/kpi/` (one observation per line, with its source pa
 
 For question answering, the `index` stage writes each report's chunks to `data/processed/chunks/` (one chunk per line, with its pages, elements and boxes) and their embeddings to a ChromaDB store in `data/index/`. The embedding model is named in [`configs/models.yaml`](../configs/models.yaml). A report is indexed again only when its clean output, the retrieval settings or the chunking code change.
 
-The pipeline processes the reports listed under `active_docs` in [`params.yaml`](../params.yaml). To parse other reports without changing that list, name them:
+The pipeline processes the reports listed under `active_docs` in [`params.yaml`](../params.yaml) and those uploaded through the app, so a changed prompt, model or stage reaches both. To run a stage on some reports only, name them:
 
 ```bash
 uv run python -m esg.parsing.parse --docs amd_fy2025_crr amazon_fy2025_sr

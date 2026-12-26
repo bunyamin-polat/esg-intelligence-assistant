@@ -13,7 +13,6 @@ export interface ReportListItem {
   period_start: string
   period_end: string
   publication_year: number
-  calendar_year: boolean
   coverage: Coverage[]
   pages: number | null
   kpis: number
@@ -38,6 +37,7 @@ export interface LatestKpi {
   previous: number | null
   change_pct: number | null // change in % of the value
   change_pp: number | null // or, for a share in %, in percentage points
+  warnings: string[] // the value's check flags in words, such as a Scope 2 with no method named
 }
 
 export interface Bullet {
@@ -136,6 +136,7 @@ export interface Answer {
   seconds: number
   valid: boolean
   citations: Citation[]
+  cautions: string[] // the check flags of the values it cites: "Amazon 2025: The table does not say …"
   understood_as?: string | null // the question as it was answered, when it was written out
   off_topic?: boolean // not about the reports: answered without looking anything up
   answer_id?: string | null // kept with the text it was given, so the jury can be asked about it
@@ -191,7 +192,7 @@ export interface SeriesValue {
   page: number
   element_id: string
   bbox: number[] | null
-  flags: string[]
+  warnings: string[] // the value's check flags in words
   written: string
   doc_id: string // the report the value comes from: the company's newest that gives the year
   report_year: number
@@ -214,7 +215,6 @@ export interface Series {
   fiscal_year: number
   period_start: string
   period_end: string
-  calendar_year: boolean
   doc_ids: string[]
   values: SeriesValue[]
 }
@@ -340,12 +340,18 @@ export interface Judged {
   app: AppJudged[] // newest first
 }
 
+/** What went wrong, in words: the API's message, or for a request it refused what each field needs. */
+function problem(detail: unknown, response: Response): string {
+  if (typeof detail === 'string') return detail
+  const messages = Array.isArray(detail) ? detail.map((d) => d?.msg).filter(Boolean) : []
+  return messages.join('; ') || `${response.status} ${response.statusText}`
+}
+
 async function send<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await (init ? fetch(url, init) : fetch(url))
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}))
-    const message = typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`
-    throw new Error(message)
+    throw new Error(problem(detail.detail, response))
   }
   return response.json() as Promise<T>
 }
@@ -359,7 +365,7 @@ async function streamAnswer(url: string, body: unknown, onStep: (step: string) =
   })
   if (!response.ok || !response.body) {
     const detail = await response.json().catch(() => ({}))
-    throw new Error(typeof detail.detail === 'string' ? detail.detail : `${response.status} ${response.statusText}`)
+    throw new Error(problem(detail.detail, response))
   }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()

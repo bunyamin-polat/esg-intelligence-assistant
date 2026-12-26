@@ -15,8 +15,6 @@ export interface Asked {
 
 const KEPT = 30 // questions a conversation keeps
 
-/** The conversation kept under `key` for this browser tab, so it is still there after another
- * screen or a reload; a stored one that does not read is dropped. */
 /** The conversation's id: kept with it for the tab, new for a new conversation. The server
  * keeps the conversation's turns under it; the turns sent with each question stand in when it
  * holds none. */
@@ -27,6 +25,8 @@ function conversationId(key: string | undefined): string {
 
 const newId = () => crypto.randomUUID()
 
+/** The conversation kept under `key` for this browser tab, so it is still there after another
+ * screen or a reload; a stored one that does not read is dropped. */
 function stored(key: string | undefined): Asked[] {
   if (!key) return []
   try {
@@ -238,6 +238,11 @@ function AnswerCard({
             {a.off_topic && <span>Outside the reports</span>}
             {metric && <Link to={`/compare?metric=${metric}`}>See this on a chart →</Link>}
           </p>
+          {(a.cautions ?? []).map((c) => (
+            <p key={c} className="warn caution">
+              ⚠ {c}
+            </p>
+          ))}
           <Sources citations={a.citations} names={names} open={open} />
           {sums.length > 0 && (
             <details className="calc">

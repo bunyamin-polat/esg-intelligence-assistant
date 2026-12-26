@@ -55,7 +55,9 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
         AMAZON: [kpi(AMAZON, 2024, 15.13, "MMT CO2e", 15130000, "15.13", 46),
                  kpi(AMAZON, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
                  kpi(AMAZON, 2025, 99, "MMT CO2e", 99000000, "99", 91,
-                     flags=("conflicting_values",))],
+                     flags=("conflicting_values",)),
+                 kpi(AMAZON, 2025, 3.74, "MMT CO2e", 3740000, "3.74", 46,
+                     flags=("method_not_stated",), metric="scope2_market")],
         "nvidia_fy2024_sr": [kpi("nvidia_fy2024_sr", 2024, 14390, "MT CO2e", 14390, "14,390", 29)],
     }  # fmt: skip
     for doc_id, rows in records.items():
@@ -75,10 +77,10 @@ def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None
     reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
     assert len(reports) == 25
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
-    assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
+    assert reports[NVIDIA]["coverage"] == ["E", "S", "G"]
     assert reports["micron_fy2025_sr"]["kpis"] == 0 and not reports["micron_fy2025_sr"]["indexed"]
     assert reports["micron_fy2025_sr"]["kpi_note"] == NOTE and reports[NVIDIA]["kpi_note"] is None
-    assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
+    assert reports[AMAZON]["period_end"] == "2025-12-31"
 
 
 def test_a_report_gives_its_kpis_with_the_year_before(client) -> None:
@@ -98,9 +100,16 @@ def test_compare_gives_each_report_its_series_in_the_standard_unit(client) -> No
     nvidia, amazon = out["series"]
     assert [v["year"] for v in nvidia["values"]] == [2024, 2025]
     assert amazon["values"][-1]["value_std"] == 15370000  # the flagged repeat gives way
-    assert amazon["calendar_year"] and not nvidia["calendar_year"]
     bad = client.get("/api/compare", params={"metric": "nope", "docs": [NVIDIA]})
     assert bad.status_code == 404
+
+
+def test_a_flagged_value_keeps_its_warning_on_compare_and_the_overview(client) -> None:
+    only = client.get("/api/compare", params={"metric": "scope2_market", "docs": [AMAZON]}).json()
+    said = ["The table does not say whether this is market- or location-based"]
+    assert only["series"][0]["values"][0]["warnings"] == said
+    latest = client.get(f"/api/reports/{AMAZON}").json()["kpis_latest"]
+    assert {k["metric"]: k["warnings"] for k in latest} == {"scope1": [], "scope2_market": said}
 
 
 def test_a_page_comes_back_as_png_with_its_boxes(client) -> None:
@@ -113,7 +122,8 @@ def test_a_page_comes_back_as_png_with_its_boxes(client) -> None:
 
 def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monkeypatch) -> None:
     fact = Fact("fact:x", "[F1] Scope 1, NVIDIA FY2025: 12,952 MT CO2e", NVIDIA, ("#/tables/11",),
-                (29,), 3, ((29, (300.0, 120.0, 340.0, 130.0)),))  # fmt: skip
+                (29,), 3, ((29, (300.0, 120.0, 340.0, 130.0)),),
+                (("NVIDIA", 2025, "Another table gives a different value"),))  # fmt: skip
     chunk = Chunk("c1", NVIDIA, "section", "Scope 1: 12,952", (29,), ("#/tables/11",),
                   ((29, (1.0, 2.0, 3.0, 4.0)),))  # fmt: skip
     answer = GraphAnswer("q", "12,952 MT CO2e.", True, None, None, ("fact:x", "c1"),
@@ -136,9 +146,16 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     kept = jury.kept(out["answer_id"])  # kept with what it was given, for the jury
     assert kept is not None and (kept.context, kept.system) == ("ctx", "graph")
     assert kept.doc_ids == (NVIDIA,)
+    assert out["cautions"] == ["NVIDIA 2025: Another table gives a different value"]
     refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
     assert refused.status_code == 409
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
+
+
+def test_a_question_may_ask_over_the_whole_library(client) -> None:
+    docs = [f"nobody_fy{y}_sr" for y in range(2000, 2060)]
+    out = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": docs})
+    assert out.status_code == 404  # looked up one by one, not refused for their number
 
 
 def test_a_question_is_answered_as_it_was_understood(client, monkeypatch) -> None:

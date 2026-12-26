@@ -1,6 +1,6 @@
 """Stage `kpi`: extract the environmental KPIs of each report -> data/processed/kpi/.
 
-For every doc_id in params.yaml `active_docs` (or given with `--docs`) the stage reads the clean
+For every report the pipeline builds (or given with `--docs`) the stage reads the clean
 tables, runs the method chosen by experiments E1-E4 (configs/models.yaml: the hybrid LLM mapper,
 D59), checks the values (`esg.extraction.checks`) and writes two files:
 

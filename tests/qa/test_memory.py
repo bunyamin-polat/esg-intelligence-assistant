@@ -62,6 +62,20 @@ def test_a_follow_up_is_understood_from_the_turns_the_server_keeps(kept) -> None
     assert memory.turns("another-conversation") == []
 
 
+def test_a_follow_up_is_remembered_as_the_question_it_stands_for(kept, monkeypatch) -> None:
+    written = {"and the year before?": "What were NVIDIA's Scope 1 emissions in 2024?"}
+
+    def read(question, history, doc_ids):
+        kept.append(list(history))
+        return Understood(written.get(question, question))
+
+    monkeypatch.setattr(understand, "understand", read)
+    for question in ("NVIDIA's Scope 1 in 2025?", "and the year before?", "and before that?"):
+        ask(question)
+    asked = [t.question for t in kept[2]]
+    assert asked == ["NVIDIA's Scope 1 in 2025?", "What were NVIDIA's Scope 1 emissions in 2024?"]
+
+
 def test_the_browsers_turns_stand_in_when_the_server_has_none(kept) -> None:
     earlier = [Turn("Scope 1?", "12,952 MT CO2e.")]  # kept before a restart
     ask("And in 2024?", history=earlier)

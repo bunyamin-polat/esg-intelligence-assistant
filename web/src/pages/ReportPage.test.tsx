@@ -15,7 +15,6 @@ const REPORT: ReportDetail = {
   period_start: '2024-01-29',
   period_end: '2025-01-26',
   publication_year: 2025,
-  calendar_year: false,
   coverage: ['E', 'S', 'G'],
   pages: 40,
   kpis: 63,
@@ -27,7 +26,7 @@ const REPORT: ReportDetail = {
     {
       metric: 'scope1', name: 'Scope 1 emissions', topic: 'climate', year: 2025, value: 12952,
       unit: 'MT CO2e', written: '12,952', value_std: 12952, unit_std: 'tCO2e', page: 29,
-      bbox: [376.6, 156.3, 406.5, 165.5], previous: 11896, change_pct: 8.877, change_pp: null,
+      bbox: [376.6, 156.3, 406.5, 165.5], previous: 11896, change_pct: 8.877, change_pp: null, warnings: [],
     },
   ],
   summary: {

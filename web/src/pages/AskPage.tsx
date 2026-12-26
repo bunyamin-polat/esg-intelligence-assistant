@@ -35,7 +35,7 @@ export function AskPage() {
           docIds={scope.docIds}
           names={names}
           placeholder={one ? `Ask anything about ${shortName(one)}’s report…` : 'Ask about one company, or compare them…'}
-          examples={examples([...new Set(inScope.map(shortName))])}
+          examples={examples(companyNames(inScope), companyNames(inScope.filter((r) => r.kpis > 0)))}
           autoFocus
           onAnswer={(a) => {
             const asked = a.route?.metrics[0]
@@ -47,6 +47,8 @@ export function AskPage() {
     </div>
   )
 }
+
+const companyNames = (reports: ReportListItem[]) => [...new Set(reports.map(shortName))]
 
 function label(r: ReportListItem): string {
   return `${shortName(r)} · ${yearLabel(r.fiscal_year)}`

@@ -44,6 +44,7 @@ class Flow(query.State, total=False):
     started: float  # when the question was understood, for the query graph's seconds
     result: Any  # the Answer or GraphAnswer
     cached: bool  # the answer was kept from the same question asked before
+    fingerprint: str | None  # what the answer depends on, taken before it is written (cache)
     turns: Annotated[list[Any], operator.add]  # the conversation so far, kept by a checkpointer
 
 
@@ -61,12 +62,14 @@ def build(
 
     def understand(state: Flow) -> Flow:
         earlier = state.get("turns") or state.get("history", [])  # the server's, else the browser's
+        before = cache.fingerprint(state["doc_ids"]) if cache.wanted() else None
         found = reading.understand(state["asked"], earlier, state["doc_ids"])
         kept = None
-        if found.kind == "reports" and cache.wanted():
-            kept = cache.lookup(found.question, state["doc_ids"])
+        if found.kind == "reports" and before:
+            kept = cache.lookup(found.question, state["doc_ids"], print_=before)
         return ANEW | {"question": found.question, "kind": found.kind, "result": kept,
-                       "cached": kept is not None, "started": time.perf_counter()}  # fmt: skip
+                       "cached": kept is not None, "fingerprint": before,
+                       "started": time.perf_counter()}  # fmt: skip
 
     def way(state: Flow) -> str:
         if state["kind"] == "off_topic":
@@ -98,9 +101,12 @@ def build(
         return {}  # the step the app shows; the answer came with the question's understanding
 
     def remember(state: Flow) -> Flow:
-        if state["kind"] == "reports" and not state.get("cached") and cache.wanted():
-            cache.keep(state["question"], state["doc_ids"], state["result"])
-        turn = reading.Turn(state["asked"], state["result"].answer)
+        before = state.get("fingerprint")
+        new = state["kind"] == "reports" and not state.get("cached")
+        if new and before and cache.fingerprint(state["doc_ids"]) == before:  # no build ended since
+            cache.keep(state["question"], state["doc_ids"], state["result"], print_=before)
+        # as understood: the next follow-up builds on a question that names what it is about
+        turn = reading.Turn(state["question"], state["result"].answer)
         if not state.get("turns") and state.get("history"):  # the browser's turns come first
             return {"turns": [*state["history"], turn]}
         return {"turns": [turn]}

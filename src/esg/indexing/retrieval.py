@@ -37,6 +37,8 @@ RRF_K = SETTINGS["rrf_k"]  # damps the weight of the top ranks
 CANDIDATES = SETTINGS["candidates"]  # how deep each ranking goes before fusion
 BM25_WEIGHT = SETTINGS.get("bm25_weight", 1.0)  # BM25's say in the fusion, the embeddings' is 1
 
+EMBED_TIMEOUT_S = 60  # per attempt of a batch of 32 texts; the client tries three times
+
 TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[a-z][a-z0-9]*")
 STOPWORDS = frozenset(STOPWORDS_EN_PLUS)
 
@@ -154,7 +156,9 @@ def openrouter_embed(
     from esg import llm
 
     client = OpenAI(
-        base_url=base_url or llm.OPENROUTER_URL, api_key=key or llm.secret("OPENROUTER_API_KEY")
+        base_url=base_url or llm.OPENROUTER_URL,
+        api_key=key or llm.secret("OPENROUTER_API_KEY"),
+        timeout=EMBED_TIMEOUT_S,
     )
 
     def embed(template: str) -> Embed:

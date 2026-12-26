@@ -91,7 +91,7 @@ def test_a_new_report_is_inspected_added_and_built(client, settings, make_pdf) -
         "Acme AG",
         ["E", "S"],
     )
-    assert acme["calendar_year"] and acme["pages"] == 2
+    assert acme["pages"] == 2
     assert client.get("/api/reports/acme_fy2024_upload/pages/1").status_code == 200
 
     again = client.post("/api/uploads", content=pdf).json()

@@ -68,7 +68,6 @@ h1, h2, h3, p { margin: 0; }
 .filter:focus { outline: 2px solid #7fd1a0; outline-offset: 0; }
 .library .label { color: var(--lib-muted); }
 .libhead { display: flex; justify-content: space-between; padding: 4px 4px 0; }
-.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 /* The library: one row per company, its years under it when opened */
 .companies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .company { border-radius: 6px; border: 1px solid transparent; }
@@ -95,22 +94,8 @@ h1, h2, h3, p { margin: 0; }
 .yearlink:hover { color: #fff; text-decoration: none; }
 .yearnum { font-size: 13px; font-weight: 600; }
 .yearlink .open { margin-left: auto; color: var(--lib-muted); font-size: 16px; line-height: 1; }
-.card {
-  display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 6px;
-  background: var(--lib-2); border: 1px solid transparent;
-}
-.card:hover { border-color: var(--lib-rule); }
-.card.active { border-color: #7fd1a0; }
-.card input { margin: 3px 0 0; accent-color: #7fd1a0; width: 15px; height: 15px; cursor: pointer; }
-.card input:disabled { cursor: default; }
-.cardlink { display: flex; flex-direction: column; gap: 6px; color: var(--lib-text); min-width: 0; flex: 1; }
-.cardlink:hover { color: #fff; text-decoration: none; }
-.cardtitle { font-weight: 600; font-size: 14px; }
-.cardtitle .num { font-weight: 400; font-size: 12px; color: var(--lib-muted); }
 .cardmeta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--lib-muted); }
 .cardmeta .esg { font-size: 10px; padding: 0 5px; }
-.card.off { background: none; border: 1px dashed var(--lib-rule); color: var(--lib-muted); padding: 8px 10px; justify-content: space-between; align-items: center; }
-.card .process { font-size: 12px; color: #7fd1a0; }
 .morebtn { border: 0; background: none; color: var(--lib-muted); font-size: 12px; text-align: left; padding: 2px 4px; cursor: pointer; }
 .morebtn:hover { color: #fff; text-decoration: underline; }
 .libstate { font-size: 12px; color: var(--lib-muted); padding: 0 4px; }
@@ -203,16 +188,13 @@ h1, h2, h3, p { margin: 0; }
 .glance .sub { font-size: 11px; color: var(--muted); }
 @media (max-width: 900px) { .glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Two columns: content and a side rail */
-.split { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
-.split > .main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
-.split > .rail { flex: 1 1 380px; max-width: 480px; display: flex; flex-direction: column; gap: 24px; }
-
 .topic { display: flex; flex-direction: column; gap: 8px; }
 .topic + .topic { border-top: 1px solid var(--rule); padding-top: 16px; }
 .topic h2 { font-size: 17px; font-weight: 600; }
 .topic ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .warn { color: var(--worse); font-size: 12px; }
+.caution { margin: 0; }
+.flagged { color: var(--worse); font-size: 11px; font-weight: 400; margin-left: 3px; cursor: help; }
 
 /* Page drawer: over the content, which stays as it was behind it */
 .drawerlayer { position: fixed; inset: 0; z-index: 10; }

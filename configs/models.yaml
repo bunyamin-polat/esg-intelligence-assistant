@@ -51,8 +51,13 @@ retrieval_rerank:  # reorders a search's first candidates (esg.indexing.rerank, 
   # E28: Voyage's rerank-3 gained evidence on every set and lost none (+0.5 s, $0.0003 a question)
   model: openrouter:mongodb/rerank-3  # openrouter:<id>, local:<Hugging Face id> or none
   pool: 30  # candidates the reranker reads
+# Someone waits for these roles: an attempt is given up after `timeout` seconds and tried once
+# more (`retries`), where a build stage may wait minutes. Raise them for a slow server of your own;
+# a model run by Ollama has no limit.
 qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   model: llm  # the KPI model (E12)
+  timeout: 60  # answers take 1-8 s
+  retries: 1
   quantizations: [fp8]
   temperature: 0
   seed: 42
@@ -65,6 +70,8 @@ qa_answer:  # answers a question from passages of one report (Phase 4 baseline)
   budget_words: 1500  # the passages given to the model, as in recall@budget (E6)
 qa_understand:  # every question written as the reports can answer it, or found off topic (E22, E23)
   model: llm  # the QA model (E12)
+  timeout: 20  # takes about 1 s; when it fails the question is answered as asked
+  retries: 1
   quantizations: [fp8]
   providers: [deepinfra/fp8, wafer/fp8]  # E21: one provider, the same reading every time
   temperature: 0
@@ -76,6 +83,8 @@ qa_understand:  # every question written as the reports can answer it, or found 
   prompt: qa_understand_v5.md  # v5: injection guard (T173); E23: v3 refused report questions as off topic
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
   model: llm  # the QA model (E12)
+  timeout: 60
+  retries: 1  # of a call that failed
   quantizations: [fp8]
   temperature: 0
   seed: 42
@@ -84,7 +93,7 @@ qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL fa
   router_prompt: qa_router_v2.md
   prompt: qa_graph_v3.md  # v3: injection guard (T173); E17b: values with a change, found false when nothing is given
   budget_words: 1500  # the passages, as for the chain
-  retries: 1  # answers again once when the check by code finds a problem
+  answer_again: 1  # times, when the check by code finds a problem
   use_for: several_reports  # E17b: one report -> the chain (as accurate, 2-3x faster) · every_question
 qa_jury:  # asked about an answer in the app (esg.qa.jury, T180): two of three must agree
   # the E19 jury, three families other than the answering model's (D110); E19's settings
@@ -96,6 +105,8 @@ qa_jury:  # asked about an answer in the app (esg.qa.jury, T180): two of three m
   temperature: 0
   seed: 42
   reasoning_effort: low
+  timeout: 90  # each juror takes 3-5 s
+  retries: 1
   num_predict: 2048
   max_context_chars: 24000  # the passages and facts the answer was given, cut beyond this
 answer_cache:  # an answer kept for the same question asked again (esg.qa.cache, T176); its key

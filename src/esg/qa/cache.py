@@ -5,9 +5,12 @@ without searching or calling the model again.
 The key is the question as the question step wrote it (standalone, so a follow-up keys as the
 question it stands for), the reports in scope, and a fingerprint of everything else an answer
 depends on: configs/models.yaml (every role, the search's settings included), the prompts the
-answering roles name, the code that answers, checks the numbers and searches, each report's index
-meta and the database file. A report built again, a setting or a prompt changed, or the code
-changed, and the key is new, so no answer is ever served from before such a change.
+answering roles name, the code that answers, reads the values, checks the numbers and searches, the
+KPI schema, the catalogue (titles, periods, company names), each report's index meta and the
+database file. A report built again, a setting or a prompt changed, or the code changed, and the
+key is new, so no answer is ever served from before such a change. The flow takes the fingerprint
+before it answers and keeps the answer only if it still holds after, so an answer written while a
+build ended is not kept as one from after it.
 
 Answers are kept in SQLite (data/app/answers.sqlite, not versioned); an answer the model's
 output did not parse is not kept, nor one to an off-topic question. Delete the file to empty it.
@@ -55,9 +58,12 @@ def fingerprint(
 ) -> str:
     """Everything an answer depends on besides its question and reports."""
     from esg import numbers
+    from esg.extraction import schema
     from esg.indexing import chunks, index, rerank, retrieval
+    from esg.ingestion import manifest
     from esg.qa import answer, flow, graph, understand, verify
     from esg.stages import code_fingerprint
+    from esg.storage import queries
     from esg.summarization import check
 
     digest = hashlib.sha256(llm.MODELS.read_bytes())
@@ -68,7 +74,11 @@ def fingerprint(
     answering = (answer, graph, understand, flow)
     checking = (verify, numbers, check)
     searching = (chunks, index, retrieval, rerank)
-    digest.update(code_fingerprint(*answering, *checking, *searching).encode())
+    reading = (queries, schema, manifest)
+    digest.update(code_fingerprint(*answering, *checking, *searching, *reading).encode())
+    catalogue = (paths.MANIFEST, paths.UPLOAD_MANIFEST, paths.COMPANIES, paths.UPLOAD_COMPANIES)
+    for path in (paths.KPI_SCHEMA, *catalogue):
+        digest.update(path.read_bytes() if path.exists() else b"none")
     for doc_id in sorted(doc_ids):
         meta = chunk_dir / f"{doc_id}.meta.json"
         digest.update(meta.read_bytes() if meta.exists() else b"no index")

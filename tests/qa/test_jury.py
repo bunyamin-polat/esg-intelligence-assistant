@@ -77,8 +77,10 @@ def test_the_jurors_are_the_three_families_with_e19s_settings() -> None:
         "gpt-6.2-sol", "gemini-4-hydrogen", "claude-sonnet-5.5",
     ]  # fmt: skip
     config = jury.juror_config(role["models"][0], role)
-    assert config == {"model": "openrouter:openai/gpt-6.2-sol", "temperature": 0, "seed": 42,
-                      "reasoning_effort": "low", "num_predict": 2048}  # fmt: skip
+    assert {k: v for k, v in config.items() if k not in jury.CALL_SETTINGS} == {
+        "model": "openrouter:openai/gpt-6.2-sol", "temperature": 0, "seed": 42,
+        "reasoning_effort": "low", "num_predict": 2048,
+    }  # fmt: skip
 
 
 def test_two_of_three_decide_and_a_full_verdict_is_kept(tmp_path: Path) -> None:
@@ -164,3 +166,11 @@ def test_the_answers_asked_about_are_listed_newest_first_once_each(tmp_path: Pat
     assert listed["doc_ids"] == [NVIDIA] and set(listed["jurors"]) == {
         "gpt-6.2-sol", "gemini-4-hydrogen", "claude-sonnet-5.5"}  # fmt: skip
     assert jury.asked(tmp_path / "empty.sqlite") == []
+
+
+def test_how_long_a_call_may_wait_changes_no_verdicts_key() -> None:
+    role = jury.settings()
+    kept = jury.Kept("id", "q", "a", True, ("nvidia_fy2025_sr",), "chain", "ctx")
+    slower = {**role, "timeout": 300, "retries": 5}
+    assert jury.key(kept, slower) == jury.key(kept, role)
+    assert jury.key(kept, {**role, "temperature": 1}) != jury.key(kept, role)

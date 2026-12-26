@@ -87,6 +87,28 @@ def test_shares_change_in_points_and_are_never_added_up(tmp_path: Path) -> None:
     assert not any("Sum of" in t or "% %" in t for t in texts)
 
 
+def test_a_flagged_value_carries_its_caution_into_every_fact_made_from_it(tmp_path: Path) -> None:
+    unstated = ("method_not_stated",)
+    rows = [kpi("nvidia_fy2025_sr", 2025, 100, "MT CO2e", 100, "100", metric="scope2_market"),
+            *(kpi("amazon_fy2025_sr", y, 3, "MMT CO2e", 3e6, "3", flags=unstated,
+                  metric="scope2_market") for y in (2024, 2025))]  # fmt: skip
+    (tmp_path / "kpi").mkdir()
+    for doc in DOCS:
+        lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows if r.doc_id == doc)
+        (tmp_path / "kpi" / f"{doc}.jsonl").write_text(lines)
+    path = tmp_path / "esg.db"
+    build(path, tmp_path / "kpi", tmp_path / "entities", tmp_path / "summaries")
+    facts = graph.gather_facts(COMPARE | {"metrics": ["scope2_market"]}, DOCS, path)
+    by_id = {f.fact_id: f for f in facts}
+    amazon = by_id["fact:amazon_fy2025_sr:scope2_market:2025"]
+    assert "caution: the table does not say whether" in amazon.text
+    assert amazon.text.endswith("Amazon, 2025 Sustainability Report, p. 29")  # source last
+    assert by_id["fact:nvidia_fy2025_sr:scope2_market:2025"].warnings == ()
+    said = "The table does not say whether this is market- or location-based"
+    assert graph.cautions([by_id["ranking:scope2_market"]]) == [f"Amazon 2025: {said}"]
+    assert graph.cautions(facts) == [f"Amazon 2024, 2025: {said}"]
+
+
 def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
     route = COMPARE | {"intent": "metric", "years": [2018]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
@@ -142,6 +164,14 @@ def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
                                 ask=Model(COMPARE, [wrong, dict(wrong)]))  # fmt: skip
     assert out.attempts == 2 and not out.verified and out.unverified == ("16000000",)
     assert out.found and out.answer == "About 16,000,000 t."
+
+
+def test_answering_again_and_retrying_a_call_are_set_apart(db: Path) -> None:
+    wrong = {"answer": "About 16,000,000 t.", "found": True, "citations": ["F7"]}
+    settings = graph.config() | {"answer_again": 0}
+    out = graph.answer_question("Who?", DOCS, CHUNKS, Retriever(), db, settings,
+                                ask=Model(COMPARE, [wrong]))  # fmt: skip
+    assert out.attempts == 1 and settings["retries"] == 1
 
 
 def test_a_change_runs_from_the_earlier_year_whatever_the_order_asked(db: Path) -> None:

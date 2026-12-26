@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Comparison, type Metric, type ReportListItem, type Series, type SeriesValue } from '../api'
+import { Flagged } from '../components/Flagged'
 import { LineChart, type ChartSeries } from '../components/LineChart'
 import { PageDrawer, type PageRef } from '../components/PageDrawer'
-import { changeBetween, direction, number, shortName, yearLabel } from '../lib/format'
+import { changeBetween, direction, number, points as pointsText, shortName, yearLabel } from '../lib/format'
 import { useScope } from '../lib/scope'
 import { styleOf } from '../lib/palette'
 import { useApi } from '../lib/useApi'
@@ -16,10 +17,23 @@ const MAIN_METRICS: [string, string][] = [
 
 type View = 'log' | 'index'
 
-/** The change from the year before to the latest year: in points for a share, else in %. */
+/** The values that can be compared: those whose unit is known. */
+const known = (s: Series) => s.values.filter((v) => v.value_std !== null)
+
+/** The change from the year before the latest one to it: in points for a share, else in %. A year
+ * the reports skip is named, so a change over three years does not read as one over a year. */
 function lastChange(s: Series, unit: string): [string, number | null] {
-  const [before, last] = s.values.slice(-2)
-  return changeBetween(before?.value_std ?? null, last?.value_std ?? null, unit)
+  const [before, last] = known(s).slice(-2)
+  const [text, delta] = changeBetween(before?.value_std ?? null, last?.value_std ?? null, unit)
+  return [last && last.year - before.year > 1 ? `${text} since ${before.year}` : text, delta]
+}
+
+/** The year a change is measured from: the first of those most companies give. */
+function sharedYear(series: Series[]): number {
+  const companies = new Map<number, number>()
+  for (const s of series) for (const v of known(s)) companies.set(v.year, (companies.get(v.year) ?? 0) + 1)
+  const most = Math.max(...companies.values())
+  return Math.min(...[...companies].filter(([, n]) => n === most).map(([year]) => year))
 }
 
 /** What a later report changed: "the 2024 report gave 14,390 (p. 29)". */
@@ -46,6 +60,7 @@ export function ComparePage() {
   return (
     <CompareView
       reports={scope.reports}
+      scope={scope.reports.filter((r) => r.indexed && scope.docIds.includes(r.doc_id))}
       processed={processed}
       metric={metric}
       view={view}
@@ -55,8 +70,16 @@ export function ComparePage() {
   )
 }
 
+/** Why a report in scope is not on the chart, and the company's newest report that would be. */
+function withoutKpis(r: ReportListItem, processed: ReportListItem[]): string {
+  const years = processed.filter((p) => p.company === r.company).map((p) => p.fiscal_year)
+  const other = years.length > 0 ? `; its ${yearLabel(Math.max(...years))} report does` : ''
+  return `${shortName(r)} · ${yearLabel(r.fiscal_year)} has no KPI table${other}`
+}
+
 function CompareView({
   reports,
+  scope,
   processed,
   metric,
   view,
@@ -64,6 +87,7 @@ function CompareView({
   set,
 }: {
   reports: ReportListItem[]
+  scope: ReportListItem[] // the reports ticked in the library
   processed: ReportListItem[]
   metric: string
   view: View
@@ -85,7 +109,7 @@ function CompareView({
       })
   }
   const others = metrics.filter((m) => !MAIN_METRICS.some(([key]) => key === m.key))
-  const unprocessed = [...new Set(reports.filter((r) => r.kpis === 0).map((r) => r.company_name))].filter(
+  const unprocessed = [...new Set(reports.filter((r) => r.kpis === 0 && !r.indexed).map((r) => r.company_name))].filter(
     (name) => !processed.some((r) => r.company_name === name),
   )
   return (
@@ -131,6 +155,11 @@ function CompareView({
                 </li>
               ))}
             {docs.length === 1 && processed.length > 1 && <li className="off">tick another report to compare</li>}
+            {scope.filter((r) => r.kpis === 0).map((r) => (
+              <li key={r.doc_id} className="off" title={r.kpi_note ?? undefined}>
+                {withoutKpis(r, processed)}
+              </li>
+            ))}
             {unprocessed.map((name) => (
               <li key={name} className="off" title="In the catalogue, not processed yet">
                 {name} · not processed
@@ -162,24 +191,35 @@ function Results({
   set: (key: string, value: string) => void
   open: (s: Series, year: number) => void
 }) {
-  const withValues = data.series.filter((s) => s.values.some((v) => v.value_std !== null))
+  const withValues = data.series.filter((s) => known(s).length > 0)
   const missing = data.series.filter((s) => !withValues.includes(s))
   const allYears = [...new Set(withValues.flatMap((s) => s.values.map((v) => v.year)))].sort()
-  const baseYear = Math.max(...withValues.map((s) => s.values[0].year))
   const restated = withValues.filter((s) => s.values.some((v) => v.restated.length > 0)).map(shortName)
+  const flagged = withValues.flatMap((s) =>
+    [...new Set(s.values.flatMap((v) => v.warnings))].map((w) => `${shortName(s)}: ${w[0].toLowerCase()}${w.slice(1)}`),
+  )
+  if (withValues.length === 0)
+    return (
+      <p className="muted">
+        No report in scope gives this metric in its tables. Tick another report in the library, or pick another metric.
+      </p>
+    )
+  const share = data.unit === '%' // a share is drawn from zero and changes in points
+  const baseYear = sharedYear(withValues)
+  const baseOf = (s: Series) => known(s).find((v) => v.year === baseYear)?.value_std ?? null
+  const unbased = view === 'index' ? withValues.filter((s) => baseOf(s) === null || (!share && baseOf(s) === 0)) : []
   const chart: ChartSeries[] = withValues.map((s) => {
-    const points = s.values.map((v) => ({ year: v.year, value: v.value_std ?? 0 }))
-    const last = s.values[s.values.length - 1]
+    const points = known(s).map((v) => ({ year: v.year, value: v.value_std as number }))
+    const last = known(s)[points.length - 1]
     const style = styleOf(s.company, companies)
     const name = shortName(s)
     if (view === 'index') {
-      const base = points.find((p) => p.year === baseYear)?.value ?? 0
-      const indexed = base ? points.map((p) => ({ year: p.year, value: (p.value / base) * 100 })) : []
-      const end = indexed[indexed.length - 1]
-      return {
-        key: s.company, name, ...style, points: indexed,
-        endLabel: end ? `${Math.round(end.value)} (${yearLabel(end.year)})` : '',
-      }
+      const base = baseOf(s) as number
+      const change = (v: number) => (share ? v - base : (v / base) * 100)
+      const moved = unbased.includes(s) ? [] : points.map((p) => ({ year: p.year, value: change(p.value) }))
+      const end = moved[moved.length - 1]
+      const text = end && (share ? pointsText(end.value) : `${Math.round(end.value)}`)
+      return { key: s.company, name, ...style, points: moved, endLabel: end ? `${text} (${yearLabel(end.year)})` : '' }
     }
     return {
       key: s.company, name, ...style, points,
@@ -188,8 +228,15 @@ function Results({
         : `${number(last.value_std ?? 0)} ${data.unit}`,
     }
   })
-  const zeroOnLog = view === 'log' && withValues.some((s) => s.values.some((v) => v.value_std === 0))
+  const zeroOnLog = view === 'log' && !share && withValues.some((s) => s.values.some((v) => v.value_std === 0))
   const tableYears = allYears.slice(-3)
+  const caption = share
+    ? view === 'log'
+      ? 'A share, in %.'
+      : `Each company’s share less its own ${baseYear} share, in percentage points.`
+    : view === 'log'
+      ? `In ${data.unit} on a log scale: each gridline is ten times the one below, so companies far apart in size fit one chart.`
+      : `Each company’s value divided by its own ${baseYear} value: how fast it grew or fell, whatever its size.`
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
@@ -200,23 +247,21 @@ function Results({
           <span className="label">View</span>
           <div role="group" aria-label="View" className="segmented">
             <button type="button" aria-pressed={view === 'log'} onClick={() => set('view', 'log')}>
-              Values, log scale
+              {share ? 'Values' : 'Values, log scale'}
             </button>
             <button type="button" aria-pressed={view === 'index'} onClick={() => set('view', 'index')}>
-              Change, {baseYear} = 100
+              {share ? `Change since ${baseYear}, in points` : `Change, ${baseYear} = 100`}
             </button>
           </div>
         </div>
       </div>
       <figure className="figure">
         <figcaption className="muted" style={{ fontSize: 13 }}>
-          {view === 'log'
-            ? `In ${data.unit} on a log scale: each gridline is ten times the one below, so companies far apart in size fit one chart.`
-            : `Each company’s value divided by its own ${baseYear} value: how fast it grew or fell, whatever its size.`}
+          {caption}
         </figcaption>
         <LineChart
           series={chart}
-          scale={view === 'log' ? 'log' : 'linear'}
+          scale={view === 'log' && !share ? 'log' : 'linear'}
           years={allYears}
           label={`${data.name} by company and year`}
           onPoint={(key, year) => {
@@ -226,6 +271,7 @@ function Results({
         />
         <span className="muted" style={{ fontSize: 12 }}>
           Values as reported, converted to {data.unit} by code. Select a point to see its cell on the page.
+          {unbased.length > 0 && ` Not drawn, no ${baseYear} value: ${unbased.map(shortName).join(', ')}.`}
           {zeroOnLog && ' A value of 0 cannot be drawn on a log scale: its line stops the year before.'}
         </span>
       </figure>
@@ -267,6 +313,7 @@ function Results({
                           >
                             {number(v.value_std ?? v.value)}
                             {v.restated.length > 0 && <sup aria-label="restated">↺</sup>}
+                            <Flagged warnings={v.warnings} />
                           </button>
                         ) : (
                           '—'
@@ -289,8 +336,11 @@ function Results({
           <span>Each company&rsquo;s year as it reports it; the month its year ends in differs.</span>
         </div>
         <div>
-          <b>Same method only</b>
-          <span>Values on the GHG Protocol boundary; a company’s own boundary (such as Alphabet’s ambition-based Scope 3) is left out. Scope 2 is compared market-based unless chosen location-based.</span>
+          <b>Method</b>
+          <span>
+            Scope 2 is compared market-based unless chosen location-based.
+            {flagged.length > 0 && ` Check before comparing (⚠): ${flagged.join('; ')}.`}
+          </span>
         </div>
         <div>
           <b>As reported</b>

@@ -12,7 +12,7 @@ function report(docId: string, company: string, title: string, built = false, ex
   const r: ReportListItem = {
     doc_id: docId, company: company.toLowerCase(), source: 'official', company_name: company, report_title: title,
     fiscal_year: Number(docId.match(/fy(\d{4})/)![1]), period_start: '2024-01-01', period_end: '2024-12-31',
-    publication_year: 2025, calendar_year: true, coverage: ['E'], pages: 80, kpis: built ? 9 : 0, kpi_note: null,
+    publication_year: 2025, coverage: ['E'], pages: 80, kpis: built ? 9 : 0, kpi_note: null,
     entities: built ? 12 : 0, has_summary: built, indexed: built, ...extra,
   }
   return r

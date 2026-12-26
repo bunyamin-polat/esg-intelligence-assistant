@@ -18,6 +18,7 @@ const ANSWER: Answer = {
     { n: 2, id: 'ranking:scope1', kind: 'fact', doc_id: '', pages: [],
       text: 'Ranking by Scope 1 emissions: Amazon > Alphabet > NVIDIA', boxes: [] },
   ],
+  cautions: [],
   valid: true,
 }
 
@@ -34,6 +35,14 @@ const NAMES = { amazon_fy2025_sr: 'Amazon · 2025', nvidia_fy2025_sr: 'NVIDIA ·
 
 describe('AskBox', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('says what a check flagged about the values an answer cites', async () => {
+    const caution = 'Amazon 2025: The table does not say whether this is market- or location-based'
+    vi.stubGlobal('fetch', vi.fn(async () => streamed({ ...ANSWER, cautions: [caution] })))
+    inRouter(<AskBox chat docIds={['amazon_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Scope 2?{Enter}')
+    expect(await screen.findByText(`⚠ ${caution}`)).toBeInTheDocument()
+  })
 
   it('sends the question with the reports in scope and shows the answer with its sources', async () => {
     const fetch = vi.fn().mockImplementation(async () => streamed(ANSWER))

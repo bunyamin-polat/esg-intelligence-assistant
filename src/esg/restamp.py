@@ -10,7 +10,7 @@ It is the user's statement that the change does not alter the outputs, so it is 
 the pipeline. It only touches a report whose other inputs are all unchanged; one with a changed
 clean report, setting or prompt is left to be built again. Each restamp is recorded in the meta.
 
-    uv run python -m esg.restamp entities                 # every report in active_docs
+    uv run python -m esg.restamp entities                 # every report the pipeline builds
     uv run python -m esg.restamp summarize --docs amd_fy2021_crr
 """
 
