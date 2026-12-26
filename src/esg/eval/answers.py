@@ -9,10 +9,11 @@ LLM judge:
   abstains (found false)
 - false_abstention: an answerable question the answer said the report does not cover
 - citation_precision: the share of cited chunks that hold evidence (a table row only with a key
-  fact); citation_recall: the share of evidence groups a cited chunk holds; citation_page:
-  whether a cited chunk is on an evidence page
+  fact; a target of the database when it names the evidence's page); citation_recall: the share of
+  evidence groups a cited chunk holds; citation_page: whether a cited chunk is on an evidence page
 - numeric_faithfulness: the share of the answer's numbers that appear in the passages the model
   read; a number it calculated (a percentage change) counts as not found
+- flagged: an answer the app marks with ⚠, for a number (or citation) not in its sources
 - context_recall: the share of evidence groups in the passages at all, so a wrong answer can be
   told apart: evidence missing (retrieval) or evidence there (generation)
 
@@ -49,6 +50,7 @@ COLUMNS = (
     "citation_precision",
     "citation_recall",
     "numeric_faithfulness",
+    "flagged",
     "context_recall",
     "seconds",
 )
@@ -58,6 +60,7 @@ LABELS = {
     "citation_precision": "citeP",
     "citation_recall": "citeR",
     "numeric_faithfulness": "numFaith",
+    "flagged": "⚠",
     "context_recall": "ctxR",
     "seconds": "s/q",
 }
@@ -71,9 +74,17 @@ def supported(number: str, context: str) -> bool:
     return number in context or number.replace(",", "") in context.replace(",", "")
 
 
+def evident(source: Any, group: Any, q: Question) -> bool:
+    """Whether a cited source stands where the evidence does: a chunk or a value on its element, a
+    target of the database, which names pages alone, on its page."""
+    if not source.element_ids:
+        return any(loc.page in source.pages for loc in group)
+    return holds(source, group, q.key_facts)
+
+
 def covered(chunks: list[Chunk], q: Question) -> float:
     groups = q.evidence
-    return sum(any(holds(c, g, q.key_facts) for c in chunks) for g in groups) / len(groups)
+    return sum(any(evident(c, g, q) for c in chunks) for g in groups) / len(groups)
 
 
 def score(q: Question, a: Answer, chunks: Mapping[str, Chunk]) -> dict[str, Any]:
@@ -91,6 +102,7 @@ def score(q: Question, a: Answer, chunks: Mapping[str, Chunk]) -> dict[str, Any]
     if not a.found:
         row["correctness"] = 0.0
         return row
+    row["flagged"] = 0.0 if getattr(a, "verified", True) else 1.0
     if q.type == "trend":  # the start and end values, and the change in % (sign in the words)
         stated = [float(n.replace(",", "")) for n in numbers_in(a.answer)]
         stated += [a.value] if a.value is not None else []
@@ -104,8 +116,9 @@ def score(q: Question, a: Answer, chunks: Mapping[str, Chunk]) -> dict[str, Any]
         row["correctness"] = 1.0 if close or facts == 1.0 else 0.0
     else:
         row["correctness"] = facts
-    cited = [chunks[i] for i in a.citations if i in chunks]
-    hits = [any(holds(c, g, q.key_facts) for g in q.evidence) for c in cited]
+    # a change or ranking code computed, or a value stated as missing, stands on no page
+    cited = [chunks[i] for i in a.citations if i in chunks and chunks[i].pages]
+    hits = [any(evident(c, g, q) for g in q.evidence) for c in cited]
     row["citation_precision"] = sum(hits) / len(cited) if cited else 0.0
     row["citation_recall"] = covered(cited, q)
     pages = {loc.page for g in q.evidence for loc in g}
@@ -189,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--system", choices=["chain", "graph"], default="chain",
-        help="the Phase 4 chain (esg.qa.answer) or the query graph (esg.qa.graph, E17)",
+        help="passages alone (esg.qa.answer), or the query graph as the app asks it (E35)",
     )  # fmt: skip
     parser.add_argument(
         "--retriever",

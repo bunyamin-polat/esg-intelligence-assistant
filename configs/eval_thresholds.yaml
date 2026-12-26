@@ -12,16 +12,18 @@ retrieval:  # section chunks, table rows, hybrid Voyage 4 large + BM25 at weight
   paraphrase:
     recall_at_5: {min: 0.8}
     recall_at_budget: {min: 0.94}
-qa:  # context `retrieved`, Qwen3.8 27B through the API, measured correctness 1.000 / 1.000
+qa:  # one report, asked as the app asks it (E35), measured correctness 1.000 / 1.000, no answer marked
   question:
     correctness: {min: 0.94}
     false_abstention: {max: 0.06}
     citation_precision: {min: 0.83}
     numeric_faithfulness: {min: 0.93}
+    flagged: {max: 0.12}
   paraphrase:
     correctness: {min: 0.94}
     false_abstention: {max: 0.06}
     numeric_faithfulness: {min: 0.9}
+    flagged: {max: 0.12}
 qa_corpus:  # questions across the five companies' latest reports (eval/qa_corpus/esg5.yaml)
   # answered by the query graph: 17 of 17 (before: three reports, 0.990 / 1.000 in E17b); one
   # question moves it 0.06. The set has no paraphrases yet

@@ -38,7 +38,7 @@ eval-retrieval:  ## Score every chunking and retriever on the QA gold sets, logg
 	uv run python -m esg.eval.retrieval
 
 eval-qa:  ## Answer the QA gold questions and score the answers (needs the index), logged to MLflow
-	uv run python -m esg.eval.answers
+	uv run python -m esg.eval.answers --system graph
 
 eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and questions; fails below configs/eval_thresholds.yaml (~10 min, ~$0.2)
 	uv run python -m esg.eval.kpi --method llm_mapper --split all --check
@@ -47,7 +47,7 @@ eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and ques
 	uv run python -m esg.eval.retrieval --chunking section --tables rows --retriever hybrid --wording paraphrase --origin hand --check
 	uv run python -m esg.eval.search --set reports25 --rerank app --check
 	uv run python -m esg.eval.search --set reports25 --rerank app --across --check
-	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --origin hand --check
+	uv run python -m esg.eval.answers --system graph --wording question paraphrase --origin hand --check
 	uv run python -m esg.eval.corpus --set esg5 --system graph --wording question --check
 	uv run python -m esg.eval.corpus --set targets5 --system graph --wording question --check
 	uv run python -m esg.eval.summary score --docs nvidia_fy2025_sr --method map_reduce --no-judge --check
