@@ -146,7 +146,7 @@ def with_targets(tmp_path: Path) -> Path:
     listed = {
         "nvidia_fy2024_sr": [target("climate", "An older report's goal", "on_track")],
         "nvidia_fy2025_sr": [target("climate", "Halve Scope 1 and 2", "new", pages=(12, 39)),
-                             target("water", "Reuse water", "not_met")],
+                             target("water", "Reuse water", "not_met", "FY25")],
         "amazon_fy2025_sr": [target("climate", "Net zero", "not_stated", "2040", (7,), ("99",))],
     }  # fmt: skip
     for doc, targets in listed.items():

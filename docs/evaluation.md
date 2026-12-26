@@ -1219,7 +1219,7 @@ The set is `eval/qa_corpus/targets5.yaml`: the 13 questions of E26's multi-hop s
 2. **What still loses points** is a matter of reading. One question asks for a company's "latest reported" Scope 3 and the router asks for 2025, a year Equinix does not give; the answer says so. Another asks for a change "over the multi-year series" and gets the last two years.
 3. **The bounded agent of E26** scored 0.958 on the multi-hop questions, at about twice the time. With targets as facts, the fixed graph comes close without one.
 
-**Limitations.** Thirteen questions, so one moves the mean by 0.08. The targets were collected by a language model: their F1 against a jury's list was 0.71–0.93 on the pilot (E31). Their pages are cited, and a number not found on them is marked.
+**Limitations.** Thirteen questions, so one moves the mean by 0.08. The targets were collected by a language model: their F1 against a jury's list was 0.71–0.93 on the pilot (E31). Their pages are cited, and a number not found on them is marked. Of the 31 targets it called "not met", 16 had a deadline after the report's year: short of it, not missed. Code now leaves such a status as not stated.
 
 ```bash
 uv run python -m esg.eval.corpus --set targets5 --system graph --runs 3
