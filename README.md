@@ -36,7 +36,7 @@ Jury     3 of 3 supported (GPT · Gemini · Claude) · $0.04
 - **Ask in plain language.** Hold a conversation with one report or many. Every answer cites its pages and table cells. A source opens the PDF page with the cell framed.
 - **Compare companies over the years.** Put a KPI of every company in scope on one chart. Values a later report restated are marked, with what the older report said.
 - **Read any report the same way.** Each report gets a summary on one template: the year's KPIs, eight topics (climate to governance), its targets with their status, and the standards it names.
-- **Ten core KPIs from the tables.** Scope 1, 2 and 3, energy, renewable share, water and waste. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
+- **Thirteen core KPIs from the tables.** Environment: Scope 1, 2 and 3, energy, renewable share, water and waste. Social: injury rate and women in the workforce. Governance: women on the board. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
 - **Build the library you need.** Pick companies from a catalogue of 25 reports (NVIDIA, AMD, Micron, Equinix, Amazon, FY2021–2025), or upload any company's PDF.
 - **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers, 257 judged summary bullets and every answer you put to the jury.
 - **Your models, your key.** Runs through OpenRouter by default, offline through Ollama, or on an OpenAI-compatible server of your own.
@@ -84,11 +84,12 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. The experiments (E1–E32) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. The experiments (E1–E33) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
 | KPI extraction | **F1 0.92 blind**, no wrong value; 0.98 after three general rules for the errors it showed | 101 values in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24) |
+| Social and governance KPIs | **F1 0.84 blind**, no wrong value; 0.98 after general rules | 51 values in 7 reports, listed by a jury (E33) |
 | Answers across reports | **17 of 17** correct, vs 0.57 for plain retrieval | KPI questions over the five companies' latest reports, drafted from the same KPI store the query graph reads |
 | Answers on one report | **20 of 20** correct, also when reworded | hand-checked questions on one report (E13b) |
 | Retrieval | **98.5 %** of reworded questions find their evidence | 68 questions over all 25 reports, with the reranker (E28) |

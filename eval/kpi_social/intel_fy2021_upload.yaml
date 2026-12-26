@@ -1,0 +1,74 @@
+# Held-out KPI reference set for intel_fy2021_upload (pages [90]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See intel_fy2021_upload.jury.md for full per-juror votes.
+doc_id: intel_fy2021_upload
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see intel_fy2021_upload.jury.md.'
+split: test
+pages:
+- 90
+footnotes: {}
+observations:
+- metric: women_board_share
+  fiscal_year: 2017
+  value: 17
+  unit: '%'
+  page: 90
+  label: Percentage of women on our Board (%)⁴
+- metric: women_board_share
+  fiscal_year: 2018
+  value: 20
+  unit: '%'
+  page: 90
+  label: Percentage of women on our Board (%)⁴
+- metric: women_board_share
+  fiscal_year: 2019
+  value: 20
+  unit: '%'
+  page: 90
+  label: Percentage of women on our Board (%)⁴
+- metric: women_board_share
+  fiscal_year: 2020
+  value: 30
+  unit: '%'
+  page: 90
+  label: Percentage of women on our Board (%)⁴
+- metric: women_board_share
+  fiscal_year: 2021
+  value: 30
+  unit: '%'
+  page: 90
+  label: Percentage of women on our Board (%)⁴
+- metric: women_workforce_share
+  fiscal_year: 2017
+  value: 27
+  unit: '%'
+  page: 90
+  label: Percentage of women in our global workforce
+- metric: women_workforce_share
+  fiscal_year: 2018
+  value: 27
+  unit: '%'
+  page: 90
+  label: Percentage of women in our global workforce
+- metric: women_workforce_share
+  fiscal_year: 2019
+  value: 28
+  unit: '%'
+  page: 90
+  label: Percentage of women in our global workforce
+- metric: women_workforce_share
+  fiscal_year: 2020
+  value: 28
+  unit: '%'
+  page: 90
+  label: Percentage of women in our global workforce
+- metric: women_workforce_share
+  fiscal_year: 2021
+  value: 28
+  unit: '%'
+  page: 90
+  label: Percentage of women in our global workforce

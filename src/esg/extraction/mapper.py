@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from esg import llm
 from esg.extraction import pdf_tables
-from esg.extraction.checks import method_not_stated
+from esg.extraction.checks import method_not_stated, neighbour, part_of_company
 from esg.extraction.pdf_tables import readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
@@ -117,14 +117,28 @@ def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Gr
     )
 
 
+def boundary_of(mapping: Any, schema: Schema) -> str:
+    """The boundary the model read, for emissions alone: the GHG Protocol draws none for energy,
+    water, waste or people, and the model called NVIDIA's U.S. injury rate company-specific."""
+    emissions = schema.metrics[mapping.metric].dimension == "emissions"
+    return mapping.boundary if emissions else "ghg_protocol"
+
+
 def checked_rows(
-    answer: Any, grid: Grid, lay: Layout, schema: Schema, stats: Counter, one_row: bool
+    answer: Any,
+    grid: Grid,
+    lay: Layout,
+    schema: Schema,
+    stats: Counter,
+    one_row: bool,
+    section: Sequence[str] = (),
 ) -> list[Any]:
     """The mappings that pass the checks: the row exists below the header and is no header
-    itself, a header above it says which year each column holds (`tables.sections`), and the
-    model quotes its label. With `one_row`, a table reports each metric once per boundary: of
-    several rows with values mapped to it, the one whose label or group row is a schema label of
-    the metric wins, else the first row."""
+    itself, a header above it says which year each column holds (`tables.sections`), the model
+    quotes its label, and neither the row nor its table's `section` says it is a neighbour of the
+    metric (women among managers, an illness rate). With `one_row`, a table reports each metric
+    once per boundary: of several rows with values mapped to it, the one whose label or group row
+    is a schema label of the metric wins, else the first row."""
     found = sections(grid, lay)
     headers = {header for header, _ in found}
     passed = []
@@ -141,6 +155,11 @@ def checked_rows(
             stats["rejected_share_of_all_energy"] += 1
         elif mapping.metric in OF_ALL_ENERGY and electricity_only(grid.text(mapping.row, 0)):
             stats["rejected_electricity_only"] += 1
+        elif neighbour(
+            mapping.metric,
+            [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1], *section],
+        ):
+            stats["rejected_neighbour"] += 1
         else:
             passed.append(mapping)
     if not one_row:
@@ -160,7 +179,7 @@ def checked_rows(
 
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
-        key = (mapping.metric, mapping.boundary)
+        key = (mapping.metric, boundary_of(mapping, schema))
         if key not in best or (named(mapping) and not named(best[key])):  # a named row wins
             best[key] = mapping
     stats["rejected_duplicate"] += len(passed) - len(best)
@@ -200,15 +219,24 @@ def apply_rows(
     out = []
     found = sections(grid, lay)
     mapped = set()
-    for mapping in checked_rows(answer, grid, lay, schema, stats, one_row):
+    section = (table.get("section_path") or [])[-1:]
+    rows = checked_rows(answer, grid, lay, schema, stats, one_row, section)
+    given = {mapping.metric for mapping in rows}
+    for mapping in rows:
         mapped.add(mapping.row)
         row_lay = header_of(found, mapping.row)  # the header of the row's section
         label = grid.text(mapping.row, 0)
         dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
         unit_cell = unit_text(grid, row_lay, mapping.row)
         groups = group_rows_above(grid, row_lay, mapping.row)
-        stated = not method_not_stated(mapping.metric, [label, *groups])
-        unstated = () if stated else ("method_not_stated",)
+        metric, flags = mapping.metric, ()
+        if method_not_stated(metric, [label, *groups]):
+            flags = ("method_not_stated",)
+            if metric == "scope2_location" and "scope2_market" not in given:
+                metric = "scope2_market"  # one Scope 2 figure, see checks.method_not_stated
+        topic = schema.metrics[metric].topic
+        if part_of_company(topic, [label, *groups[:1], *section]):
+            flags += ("part_of_company",)
         for col, year in row_lay.years.items():
             cell = as_set(grid.cell(mapping.row, col), table, pdf_path, stats)
             parsed = parse_value(cell["text"]) if cell else None
@@ -218,6 +246,8 @@ def apply_rows(
                     stats["cells_not_read"] += 1
                 continue
             unit = row_unit(dimension, parsed.percent, unit_cell, label, groups, mapping.unit)
+            if unit is None:  # written outside parentheses, or set by a standard ("TRIR")
+                unit = dimension.implied_unit(" ".join([label, *groups[:1]]))
             out.append(
                 Observation.at_cell(
                     schema,
@@ -226,7 +256,7 @@ def apply_rows(
                     row=mapping.row,
                     col=col,
                     doc_id=doc_id,
-                    metric=mapping.metric,
+                    metric=metric,
                     fiscal_year=year,
                     value=parsed.value,
                     unit=unit,
@@ -234,9 +264,9 @@ def apply_rows(
                     method=MAPPER,
                     footnote=parsed.footnote,
                     qualifier=parsed.qualifier,
-                    boundary=mapping.boundary,
+                    boundary=boundary_of(mapping, schema),
                     combined_with=tuple(mapping.combined_with),
-                    flags=unstated,
+                    flags=flags,
                 )
             )
     out += scope_total(doc_id, table, grid, found, out, mapped, schema, stats, pdf_path)

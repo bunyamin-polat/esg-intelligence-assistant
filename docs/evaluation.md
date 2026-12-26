@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) tag.
 
-## Experiment summary (E1–E32)
+## Experiment summary (E1–E33)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -30,6 +30,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E30 | Vector store | ChromaDB vs LanceDB (scan, IVF-PQ, refined) vs Qdrant (local mode) on the app's 11,434 vectors, against an exact search | ChromaDB, HNSW (the app's) | Keep ChromaDB; LanceDB noted for the deployment (tables on object storage) | Chroma finds 99.3–99.8 % of the exact neighbours and the app's search scores equal the exact search's; IVF-PQ without refining drops MRR 0.806 → 0.715 |
 | E31 | Summary call settings | One provider with thinking off and calls at once, against any provider at effort low, one call at a time | Any 8-bit provider, `low`, 1 at once | DeepInfra/Wafer, thinking `none`, 4 at once | Support `0.919` vs `0.868`, targets F1 `0.904` vs `0.857`, numbers found `1.000` both once the number check read fiscal-year labels; a 122-page report summarized **2.2× faster** |
 | E32 | Prompt injection | Can report text or a question steer the model? 8 attacks on the answer, the question step and the summary | Prompts without a guard: `7/8` (the summary followed the page every time) | One rule in each prompt that reads report text or a user's words | **`8/8`** in three runs; `make eval` unchanged (pilot answers `1.000` / `0.990`, `esg5` graph `1.000`) |
+| E33 | Social and governance KPIs | Which such metrics the reports' tables hold, and does the mapper read them? | Rules (F1 `0.23`) | Injury rate, women in the workforce, women on the board; `kpi_mapper_v2` and general reading rules | Blind F1 `0.842` on 51 jury-listed values, **`0.980`** after the rules; 0 wrong values; the environmental sets unchanged (`0.988`) |
 
 ## KPI extraction
 
@@ -1153,4 +1154,46 @@ Each prompt that reads report text or a user's words gained one rule: the passag
 ```bash
 uv run python -m esg.eval.injection --baseline   # the prompts before the guard
 uv run python -m esg.eval.injection --check      # the configured prompts; every case must pass
+```
+
+## Social and governance KPIs (E33)
+
+**Question.** All KPIs were environmental, though the reports cover E, S and G. Which social and governance metrics do the reports' tables hold, and does the mapper read them as well as the others?
+
+**Choice of metrics.** As for the ten core metrics (D102), a metric had to stand in the tables of at least three of the five companies. A search of every year-headed table of the 28 reports found:
+
+| Metric | In tables of | Kept |
+| --- | --- | --- |
+| Recordable injury rate | AMD, Equinix, NVIDIA (and Nestlé) | yes |
+| Women in the workforce, % | AMD (FY2021), Micron, NVIDIA (and Intel, Nestlé) | yes |
+| Women on the board, % | Micron, NVIDIA (and Intel, Nestlé) | yes, one company short: the only governance metric several reports share |
+| Voluntary turnover | AMD, Micron; NVIDIA gives an "overall" rate | no: not one definition |
+| Training hours, hires, headcount | one or two each | no |
+
+**References.** The three-model jury of E24 read an image of 10 pages of 7 reports (`eval/kpi_social/`, `prompts/kpi_jury_social_v1.md`): 51 values, all listed by all three jurors, each found in the PDF's text layer ($0.42).
+
+**Method.** The schema gained the three metrics and a dimension for rates. An injury rate counts cases per 200,000 hours (OSHA, TRIR) or per million hours (ILO, Nestlé); code puts both on the first. A row that writes no basis but names the standard that sets one ("TRIR") gets it; any other rate without a basis has no unit and is flagged. A value whose row covers one country only ("(U.S.)") is flagged `part_of_company`. `kpi_mapper_v2` is `v1` with the words "social and governance" added.
+
+| | Precision | Recall | F1 | Wrong values |
+| --- | --- | --- | --- | --- |
+| Rules (labels of the schema) | 0.700 | 0.137 | 0.230 | 0 |
+| **Mapper, blind** | 0.909 | 0.784 | **0.842** | **0** |
+| **Mapper, after the rules below** | 1.000 | 0.961 | **0.980** | **0** |
+| Environmental sets, before → after | 0.977 | 1.000 | 0.988 → 0.988 | 0 |
+
+**Findings.**
+
+1. **The blind misses had three general causes**, each fixed by a rule:
+   - The model called NVIDIA's U.S. injury rate "company-specific". The GHG Protocol's boundary now applies to emissions alone.
+   - "Injury rate per million hours worked" writes its basis outside parentheses, where no unit was looked for.
+   - AMD's FY2021 tables head a column "2021 53", a year with a note. Beside two plain years, one that goes on in their order is now a year. This also gave back environmental values: 10 of Micron FY2023 and 1 of AMD FY2021.
+2. **The gold pages did not show every error.** Comparing all 28 reports before and after showed rows of neighbours read as the metric: women in senior management and engineering as women in the workforce (AMD FY2021), an illness rate as the injury rate (Nestlé), outside directors as the board (NVIDIA FY2021–2022). Code now refuses such rows by what the row, its group or its section says. With the rules the 28 reports hold 742 values, 610 before: 117 of the new metrics and 15 environmental ones, and no earlier value was lost.
+3. **A Scope 2 row that names no method** went to market-based in one run and location-based in the next (Amazon FY2021). It is now always read as market-based, with its warning.
+4. **Still missed:** two values of Nestlé, where the parser merged the year into the value's cell ("2022 35.7%"). They stay out, as any cell without a single value.
+
+**Limitations.** After the rules the set is no longer held out, so 0.842 is the estimate for an unseen report. Amazon's tables hold none of the three metrics, and Equinix's only the injury rate, so a comparison covers two to four companies.
+
+```bash
+uv run python -m esg.eval.kpi_jury --doc nvidia_fy2025_sr --pages 33 35 36 --prompt kpi_jury_social_v1.md --out-dir eval/kpi_social
+uv run python -m esg.eval.kpi --method llm_mapper --split all --set social
 ```

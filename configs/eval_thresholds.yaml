@@ -40,6 +40,12 @@ kpi:  # llm_mapper on every gold file (dev + held-out test): measured P 0.977 ·
     recall: {min: 0.97}
     f1: {min: 0.96}
     ungrounded: {max: 0}  # every value read from its cell
+  social:  # the social and governance metrics (E33): measured P 1.000 · R 0.961 · F1 0.980, two
+    # values missing where a parser merged a year into Nestle's cell
+    precision: {min: 0.95}
+    recall: {min: 0.92}
+    f1: {min: 0.94}
+    ungrounded: {max: 0}
 search:  # the app's search on reports25 (E28): Voyage rerank-3; measured R@budget 1.000, MRR 0.923
   reports25_own:
     recall_at_budget: {min: 0.97}

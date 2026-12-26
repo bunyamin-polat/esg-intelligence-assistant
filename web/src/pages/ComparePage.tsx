@@ -204,7 +204,8 @@ function Results({
         No report in scope gives this metric in its tables. Tick another report in the library, or pick another metric.
       </p>
     )
-  const share = data.unit === '%' // a share is drawn from zero and changes in points
+  const share = data.unit === '%' // changes in points
+  const fromZero = share || data.unit.startsWith('per ') // a share or a rate: companies are of one size
   const baseYear = sharedYear(withValues)
   const baseOf = (s: Series) => known(s).find((v) => v.year === baseYear)?.value_std ?? null
   const unbased = view === 'index' ? withValues.filter((s) => baseOf(s) === null || (!share && baseOf(s) === 0)) : []
@@ -228,15 +229,17 @@ function Results({
         : `${number(last.value_std ?? 0)} ${data.unit}`,
     }
   })
-  const zeroOnLog = view === 'log' && !share && withValues.some((s) => s.values.some((v) => v.value_std === 0))
+  const zeroOnLog = view === 'log' && !fromZero && withValues.some((s) => s.values.some((v) => v.value_std === 0))
   const tableYears = allYears.slice(-3)
-  const caption = share
-    ? view === 'log'
-      ? 'A share, in %.'
-      : `Each company’s share less its own ${baseYear} share, in percentage points.`
-    : view === 'log'
-      ? `In ${data.unit} on a log scale: each gridline is ten times the one below, so companies far apart in size fit one chart.`
-      : `Each company’s value divided by its own ${baseYear} value: how fast it grew or fell, whatever its size.`
+  const values = share
+    ? 'A share, in %.'
+    : fromZero
+      ? `Cases ${data.unit} worked, whatever the company’s size.`
+      : `In ${data.unit} on a log scale: each gridline is ten times the one below, so companies far apart in size fit one chart.`
+  const changes = share
+    ? `Each company’s share less its own ${baseYear} share, in percentage points.`
+    : `Each company’s value divided by its own ${baseYear} value: how fast it grew or fell, whatever its size.`
+  const caption = view === 'log' ? values : changes
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
@@ -247,7 +250,7 @@ function Results({
           <span className="label">View</span>
           <div role="group" aria-label="View" className="segmented">
             <button type="button" aria-pressed={view === 'log'} onClick={() => set('view', 'log')}>
-              {share ? 'Values' : 'Values, log scale'}
+              {fromZero ? 'Values' : 'Values, log scale'}
             </button>
             <button type="button" aria-pressed={view === 'index'} onClick={() => set('view', 'index')}>
               {share ? `Change since ${baseYear}, in points` : `Change, ${baseYear} = 100`}
@@ -261,7 +264,7 @@ function Results({
         </figcaption>
         <LineChart
           series={chart}
-          scale={view === 'log' && !share ? 'log' : 'linear'}
+          scale={view === 'log' && !fromZero ? 'log' : 'linear'}
           years={allYears}
           label={`${data.name} by company and year`}
           onPoint={(key, year) => {

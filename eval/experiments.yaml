@@ -158,3 +158,10 @@ experiments:
     decisions: [D127]
     mlflow: []  # scored by esg.eval.injection, part of make eval
     section: Prompt injection (E32)
+  - id: E33
+    area: Social and governance KPIs
+    question: Which such metrics the reports' tables hold, and does the mapper read them
+    chosen: Injury rate, women in the workforce and on the board, with general reading rules
+    decisions: [D148]
+    mlflow: [kpi-extraction]
+    section: Social and governance KPIs (E33)

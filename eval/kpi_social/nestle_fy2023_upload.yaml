@@ -1,0 +1,63 @@
+# Held-out KPI reference set for nestle_fy2023_upload (pages [56, 86]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See nestle_fy2023_upload.jury.md for full per-juror votes.
+doc_id: nestle_fy2023_upload
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see nestle_fy2023_upload.jury.md.'
+split: test
+pages:
+- 56
+- 86
+footnotes: {}
+observations:
+- metric: women_board_share
+  fiscal_year: 2022
+  value: 35.7
+  unit: '%'
+  page: 56
+  label: Percentage of women on company board
+- metric: women_board_share
+  fiscal_year: 2023
+  value: 33.3
+  unit: '%'
+  page: 56
+  label: Percentage of women on company board
+- metric: women_workforce_share
+  fiscal_year: 2022
+  value: 38.6
+  unit: '%'
+  page: 56
+  label: Percentage of women in total workforce
+- metric: women_workforce_share
+  fiscal_year: 2023
+  value: 39.8
+  unit: '%'
+  page: 56
+  label: Percentage of women in total workforce
+- metric: injury_rate
+  fiscal_year: 2020
+  value: 1.28
+  unit: per million hours
+  page: 86
+  label: Recordable injury rate per million hours worked
+- metric: injury_rate
+  fiscal_year: 2021
+  value: 1.33
+  unit: per million hours
+  page: 86
+  label: Recordable injury rate per million hours worked
+- metric: injury_rate
+  fiscal_year: 2022
+  value: 1.21
+  unit: per million hours
+  page: 86
+  label: Recordable injury rate per million hours worked
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 1.17
+  unit: per million hours
+  page: 86
+  label: Recordable injury rate per million hours worked

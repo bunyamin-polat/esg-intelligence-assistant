@@ -136,7 +136,7 @@ The method was chosen with Qwen3 30B-A3B. The model was then compared the same w
 
 Qwen3.8 27B keeps the development score, and on the test table it no longer takes Amazon's total footprint for Scope 1 + 2. It is about three times slower, which suits a pipeline that runs offline. Its remaining test errors are 7 intensity values whose unit phrasing is not in the schema. The smaller and mixture-of-experts candidates skip whole tables, such as NVIDIA's energy, waste and water tables. The gold sets, the metric and every experiment are described in [`docs/evaluation.md`](evaluation.md).
 
-The KPIs are ten core metrics. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
+The KPIs are thirteen core metrics: ten environmental ones, the recordable injury rate and women in the workforce (social), and women on the board (governance). An injury rate is put on one basis, cases per 200,000 hours, whether the report counts per 200,000 hours (OSHA, "TRIR") or per million; a rate that covers one country only ("(U.S.)") is marked. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
 
 ### Which reports it reads
 
@@ -169,6 +169,7 @@ New test reports were added without anyone's reading of the pipeline: three mode
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
 uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out test set
+uv run python -m esg.eval.kpi --method llm_mapper --split all --set social  # the social and governance metrics
 uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # another Ollama model
 ```
 

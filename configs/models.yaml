@@ -30,8 +30,8 @@ kpi_mapper:
   # and its table counts as unparsed
   num_predict: 4096
   seed: 42  # temperature 0 alone still let two runs differ (T53)
-  prompts:  # files in prompts/; E2 kept v1 for the mapper (v2 skipped Scope 3 categories)
-    llm_mapper: kpi_mapper_v1.md
+  prompts:  # files in prompts/; v2 is v1 (E2) naming social and governance metrics too (E33)
+    llm_mapper: kpi_mapper_v2.md
   one_row_per_metric: true  # a table reports each metric once per boundary (D55)
   pdf_fallback: true  # rebuild tables that name no years from the PDF's words (E4)
 retrieval:  # chosen in E5, E6 and E6b on the QA gold set (docs/evaluation.md)

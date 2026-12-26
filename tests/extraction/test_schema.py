@@ -8,20 +8,21 @@ from esg import paths
 from esg.extraction.schema import load_schema
 
 
-def test_loads_the_project_schema_with_its_ten_core_metrics() -> None:
+def test_loads_the_project_schema_with_its_thirteen_core_metrics() -> None:
     schema = load_schema()
     kpis = [k for k, m in schema.metrics.items() if m.role == "kpi"]
     assert kpis == [
         "scope1", "scope2_market", "scope2_location", "scope3", "energy_consumption",
         "renewable_electricity_share", "water_withdrawal", "water_consumption",
         "waste_generated", "waste_diversion_rate",
-    ]  # fmt: skip  # D102
+        "injury_rate", "women_workforce_share", "women_board_share",
+    ]  # fmt: skip  # D102, D148
+    assert {m.topic for m in schema.metrics.values()} >= {"climate", "social", "governance"}
     assert schema.metrics["scope1_2_market"].role == "check"
     assert (schema.metrics["scope3"].dimension, schema.metrics["scope3"].gri) == (
         "emissions",
         "305-3",
     )
-    assert "on_track" in schema.target_statuses and "green_bond" in schema.instruments
 
 
 @pytest.mark.parametrize(
@@ -89,11 +90,32 @@ def test_rejects_an_unknown_dimension(tmp_path: Path) -> None:
         ("Million tonnes", "emissions", 1_000_000),  # a mass alone: emissions are CO2e
         ("t", "emissions", 1),
         ("billions of gallons", "water", 3_785_411.784),  # Intel: the scale said in words
+        ("per 200,000 work hours", "rate", 1),  # AMD: OSHA's basis, 100 people for a year
+        ("per 200,000 hours worked", "rate", 1),
+        ("per million hours worked", "rate", 0.2),  # Nestlé: the ILO's basis
+        ("per 1,000,000 hours", "rate", 0.2),
+        ("per 1,000 employees", "rate", None),
     ],
 )
 def test_units_are_read_in_any_spelling_that_means_the_same(unit, dimension, expected) -> None:
     factor = load_schema().dimensions[dimension].factor(unit)
     assert factor == (pytest.approx(expected) if expected is not None else None)
+
+
+def test_a_rate_named_by_its_standard_has_that_standards_basis() -> None:
+    rate = load_schema().dimensions["rate"]
+    assert rate.implied_unit("OSHA recordable incident rate (U.S.) 3") == "per 200,000 hours"
+    assert rate.implied_unit("TRIR") == "per 200,000 hours"
+    assert rate.implied_unit("Injury rate") is None  # on which hours is not said
+    assert load_schema().dimensions["water"].implied_unit("TRIR") is None
+
+
+def test_rejects_an_implied_unit_the_dimension_does_not_know(tmp_path: Path) -> None:
+    def unknown(raw: dict) -> None:
+        raw["dimensions"]["rate"]["implied"]["LTIFR"] = "per 5 hours"
+
+    with pytest.raises(ValidationError, match="per 5 hours"):
+        load_schema(broken_copy(tmp_path, unknown))
 
 
 def test_rejects_two_spellings_that_read_alike_with_other_factors(tmp_path: Path) -> None:

@@ -47,6 +47,9 @@ from esg.extraction.values import parse_value
 from esg.ingestion.manifest import load_reports
 
 GOLD_DIR = paths.EVAL / "kpi"
+# environment: the emissions, energy, water and waste tables (E1-E24); social: the tables of the
+# social and governance metrics (E33), whose pages the first set does not cover
+SETS = {"environment": GOLD_DIR, "social": paths.EVAL / "kpi_social"}
 EXPERIMENT = "kpi-extraction"
 Method = Callable[..., list[Observation]]  # (doc_id, elements, schema, stats, pages)
 METHODS: dict[str, Method] = {
@@ -64,6 +67,11 @@ FORMER_METRICS = frozenset(
         *(f"scope3_cat{n}" for n in range(1, 16)),
     }
 )  # fmt: skip
+
+
+def of_set(metric: str, name: str, schema: Schema) -> bool:
+    """Whether a gold set lists a metric's values: a page can hold metrics of both sets."""
+    return (schema.metrics[metric].topic in ("social", "governance")) == (name == "social")
 
 
 def is_former_metric(metric: str) -> bool:
@@ -323,6 +331,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--split", choices=["dev", "test", "all"], default="dev", help="gold files (default dev)"
     )
+    parser.add_argument(
+        "--set", choices=sorted(SETS), default="environment", help="which metrics' gold files"
+    )
     parser.add_argument("--no-mlflow", action="store_true", help="print only, log no run")
     parser.add_argument("--prompt", help="LLM methods: a prompt file in prompts/ (experiment E2)")
     parser.add_argument(
@@ -357,14 +368,16 @@ def main(argv: list[str] | None = None) -> int:
         if v is not None
     }
     schema = load_schema()
-    docs = args.docs or gold_docs(args.split, corpus={r.doc_id for r in load_reports()})
+    gold_dir = SETS[args.set]
+    corpus = {r.doc_id for r in load_reports()}
+    docs = args.docs or gold_docs(args.split, gold_dir, corpus)
     options = method_options(
         args.method, args.prompt, args.all_rows, args.pdf_fallback, args.model, overrides
     )
     params = method_params(args.method, options)
     golds, elements = {}, {}
     for doc_id in docs:
-        golds[doc_id] = load_gold(doc_id, schema)
+        golds[doc_id] = load_gold(doc_id, schema, gold_dir)
         elements[doc_id], _ = viewer.read_clean(doc_id)
         if not elements[doc_id]:
             print(f"{doc_id}: no clean output; run the pipeline first", file=sys.stderr)
@@ -381,6 +394,7 @@ def main(argv: list[str] | None = None) -> int:
                 doc_id, elements[doc_id], schema, stats, gold.pages, **options
             )
             seconds = time.perf_counter() - start
+            predicted = [o for o in predicted if of_set(o.metric, args.set, schema)]
             result = score(checks.check(predicted, schema), gold)
             results.append(result)
             given.append(values_of(predicted))
@@ -401,7 +415,8 @@ def main(argv: list[str] | None = None) -> int:
             f" P {precision:.3f} · R {recall:.3f} · F1 {f1:.3f}"
         )
     if args.check:  # the last run, each gold file above as its slice
-        return gate.verdict("kpi", args.split, gate_metrics(results))
+        key = args.split if args.set == "environment" else args.set
+        return gate.verdict("kpi", key, gate_metrics(results))
     if args.repeats > 1:
         mean = sum(f1s) / len(f1s)
         print(

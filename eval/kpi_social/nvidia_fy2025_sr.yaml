@@ -1,0 +1,70 @@
+# Held-out KPI reference set for nvidia_fy2025_sr (pages [33, 35, 36]), built by an independent
+# three-model jury (python -m esg.eval.kpi_jury --source image) without sharing code or
+# prompts with llm_mapper. See nvidia_fy2025_sr.jury.md for full per-juror votes.
+doc_id: nvidia_fy2025_sr
+status: verified
+origin: jury
+verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydrogen, claude-sonnet-5.5)
+  reading an image of each page on 2026-12-26, verified against the numbers of the PDF''s text layer;
+  see nvidia_fy2025_sr.jury.md.'
+split: test
+pages:
+- 33
+- 35
+- 36
+footnotes: {}
+observations:
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.01
+  unit: per 200,000 hours
+  page: 33
+  label: OSHA recordable incident rate (U.S.)³
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.01
+  unit: per 200,000 hours
+  page: 33
+  label: OSHA recordable incident rate (U.S.)³
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.08
+  unit: per 200,000 hours
+  page: 33
+  label: OSHA recordable incident rate (U.S.)³
+- metric: women_workforce_share
+  fiscal_year: 2023
+  value: 19.2
+  unit: '%'
+  page: 35
+  label: Women
+- metric: women_workforce_share
+  fiscal_year: 2024
+  value: 19.7
+  unit: '%'
+  page: 35
+  label: Women
+- metric: women_workforce_share
+  fiscal_year: 2025
+  value: 21.2
+  unit: '%'
+  page: 35
+  label: Women
+- metric: women_board_share
+  fiscal_year: 2023
+  value: 23.1
+  unit: '%'
+  page: 36
+  label: Board of Directors
+- metric: women_board_share
+  fiscal_year: 2024
+  value: 33.3
+  unit: '%'
+  page: 36
+  label: Board of Directors
+- metric: women_board_share
+  fiscal_year: 2025
+  value: 38.5
+  unit: '%'
+  page: 36
+  label: Board of Directors

@@ -13,12 +13,15 @@ Alphabet's renewable electricity in MWh, read as its share in some runs). Flags:
 - conflicting_values: two tables of the report give different values for the same fact
 - method_not_stated: a Scope 2 value whose row, group rows and table title name no method
   (market- or location-based); set while the table is read (`method_not_stated`), as only
-  then are the group rows known. Read as the method the model chose, usually market-based,
-  which is what most reports give when they give one Scope 2 figure (Amazon)
+  then are the group rows known. Read as market-based, which is what most reports give when
+  they give one Scope 2 figure (Amazon)
+- part_of_company: a social or governance value whose row, group row or section names a country or
+  region ("(U.S.)", NVIDIA's injury rate): not the whole company's; set while the table is read
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import replace
@@ -45,6 +48,47 @@ def method_not_stated(metric: str, texts: Iterable[str]) -> bool:
     the table title) names."""
     word = METHOD_WORD.get(metric)
     return word is not None and not any(word in text.casefold() for text in texts)
+
+
+# Places a row names when it covers a part of the company; case matters ("us" is no country)
+PLACE = re.compile(
+    r"\b(?:U\.S\.(?:A\.)?|USA?|United States|U\.K\.|UK|United Kingdom|North America|Americas|"
+    r"Europe|EMEA|Asia|APAC|China|India|Israel|Japan|Germany|Singapore|Switzerland|Taiwan)(?!\w)"
+)
+WHOLE = re.compile(r"\b(?:global|worldwide|company-?wide)\b", re.IGNORECASE)
+
+
+# What a row, its group row or its table's section says when it is a neighbour of a social or
+# governance metric and not the metric: a part of the workforce, another rate, some directors.
+NEIGHBOURS = {
+    "injury_rate": re.compile(
+        r"lost[- ]time|days away|fatal|contractor|^(?!.*injur).*illness", re.IGNORECASE
+    ),
+    "women_workforce_share": re.compile(
+        r"manage|leader|executive|director|\bboard\b|engineer|technical|\bhire|promot|turnover|"
+        r"attrition|terminat|intern\b|interns\b|contractor|underrepresented|\bURM\b|\bpay\b",
+        re.IGNORECASE,
+    ),
+    "women_board_share": re.compile(
+        r"outside|independent|non-?executive director|executive officer|\brac(?:e|ial)\b|ethnic",
+        re.IGNORECASE,
+    ),
+}
+
+
+def neighbour(metric: str, texts: Iterable[str]) -> bool:
+    """Whether one of `texts` says the row is a neighbour of `metric` (`NEIGHBOURS`)."""
+    pattern = NEIGHBOURS.get(metric)
+    return pattern is not None and any(pattern.search(t) for t in texts)
+
+
+def part_of_company(topic: str, texts: Iterable[str]) -> bool:
+    """Whether a social or governance row covers one place and none of `texts` (the row label,
+    its group row, the table's section) says the whole company."""
+    texts = list(texts)
+    if topic not in ("social", "governance") or any(WHOLE.search(t) for t in texts):
+        return False
+    return any(PLACE.search(t) for t in texts)
 
 
 def differ(a: float, b: float, tolerance: float = TOLERANCE) -> bool:

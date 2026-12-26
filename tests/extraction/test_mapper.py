@@ -486,3 +486,101 @@ def test_a_catalogued_report_without_its_pdf_fails_rather_than_losing_rebuilt_ta
     (tmp_path / "official").mkdir()
     (tmp_path / "official" / "nvidia_fy2025_sr.pdf").write_bytes(b"%PDF-")
     assert mapper.pdf_of("nvidia_fy2025_sr") == tmp_path / "official" / "nvidia_fy2025_sr.pdf"
+
+
+def rows_read(monkeypatch, rows: list[list[str]], metric: str, unit: str = "") -> list:
+    fields = {"metric": metric, "unit": unit, "boundary": "ghg_protocol"}
+    answer = ROWS(rows=[fields | {"row": r, "label": row[0]} for r, row in enumerate(rows) if r])
+    canned(monkeypatch, answer)
+    return mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [table(rows)], SCHEMA)
+
+
+def test_an_injury_rate_is_read_on_one_basis(monkeypatch) -> None:
+    head = ["Safety", "2024", "2025"]
+    row = ["Recordable cases (per 200,000 work hours)", "0.03", "0.06"]
+    amd = rows_read(monkeypatch, [head, row], "injury_rate")
+    assert [(o.value_std, o.unit) for o in amd] == [(0.03, "per 200,000 work hours"),
+                                                    (0.06, "per 200,000 work hours")]  # fmt: skip
+    row = ["Injury rate per million hours worked", "1.21", "1.17"]
+    nestle = rows_read(monkeypatch, [head, row], "injury_rate", "per million hours worked")
+    assert [round(o.value_std, 3) for o in nestle] == [0.242, 0.234]
+    equinix = rows_read(monkeypatch, [head, ["TRIR", "0.19", "0.39"]], "injury_rate")
+    assert [o.value_std for o in equinix] == [0.19, 0.39]  # TRIR says its basis by its name
+    unsaid = rows_read(monkeypatch, [head, ["Injury rate", "0.19", "0.39"]], "injury_rate")
+    assert [o.value_std for o in unsaid] == [None, None]
+
+
+def test_a_value_of_one_country_is_flagged(monkeypatch) -> None:
+    head = ["Safety", "2024", "2025"]
+    row = ["OSHA recordable incident rate (U.S.)", "0.01", "0.08"]
+    us = rows_read(monkeypatch, [head, row], "injury_rate")
+    assert {o.flags for o in us} == {("part_of_company",)}
+    row = ["Global recordable incident rate, OSHA", "0.01", "0.08"]
+    whole = rows_read(monkeypatch, [head, row], "injury_rate")
+    assert {o.flags for o in whole} == {()}
+
+
+def test_a_basis_written_in_the_label_is_the_unit_whatever_the_model_says(monkeypatch) -> None:
+    row = ["Injury rate per million hours worked", "1.21", "1.17"]
+    read = rows_read(monkeypatch, [["Safety", "2024", "2025"], row], "injury_rate", "Number")
+    assert [round(o.value_std, 3) for o in read] == [0.242, 0.234]
+
+
+def test_only_emissions_have_a_boundary_of_the_ghg_protocol(monkeypatch) -> None:
+    rows = [{"row": 1, "label": "TRIR", "metric": "injury_rate", "unit": "",
+             "boundary": "company_specific"}]  # fmt: skip
+    canned(monkeypatch, ROWS(rows=rows))
+    safety = table([["Safety", "2024", "2025"], ["TRIR", "0.19", "0.39"]])
+    read = mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [safety], SCHEMA)
+    assert {o.boundary for o in read} == {"ghg_protocol"}
+
+
+def test_a_year_with_a_note_beside_plain_years_is_a_year() -> None:
+    def years(*header: str) -> dict:
+        lay = layout(Grid.from_table(table([["", *header], ["Female", *("1" for _ in header)]])))
+        return lay.years if lay else {}
+
+    assert years("2019", "2020", "2021 52") == {1: 2019, 2: 2020, 3: 2021}  # AMD FY2021
+    assert years("2021 52", "2020", "2019") == {1: 2021, 2: 2020, 3: 2019}
+    assert years("2019", "2020", "2015 3") == {1: 2019, 2: 2020}  # out of order: a value
+    assert years("2020", "2021 52") == {}  # one plain year heads nothing
+
+
+@pytest.mark.parametrize(
+    ("metric", "section", "label", "read"),
+    [
+        ("women_workforce_share", "Global Workforce Data", "Female", True),
+        ("women_workforce_share", "Senior Management 55", "Female", False),  # AMD FY2021
+        ("women_workforce_share", "Engineering", "Female", False),
+        ("women_workforce_share", "Workforce", "New hires, women", False),
+        ("injury_rate", "Safety", "Recordable injury and illness rate, TRIR", True),
+        ("injury_rate", "Safety", "Recordable illness rate, OSHA", False),  # Nestlé
+        ("injury_rate", "Safety", "Lost-time injury rate, OSHA", False),
+        ("women_board_share", "Diversity", "Board of Directors", True),
+        ("women_board_share", "Diversity", "Outside directors", False),  # NVIDIA FY2022
+    ],
+)
+def test_a_neighbouring_row_is_not_the_metric(monkeypatch, metric, section, label, read) -> None:
+    fields = {"metric": metric, "unit": "%", "boundary": "ghg_protocol"}
+    canned(monkeypatch, ROWS(rows=[fields | {"row": 1, "label": label}]))
+    one = table([["", "2024", "2025"], [label, "24", "25"]]) | {"section_path": [section]}
+    found = mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [one], SCHEMA, stats := Counter())
+    assert bool(found) == read
+    assert stats["rejected_neighbour"] == (not read)
+
+
+def test_scope_2_without_a_method_is_read_as_market_based(monkeypatch) -> None:
+    """What most reports give when they give one figure; the model chose either from run to run
+    (Amazon FY2021)."""
+    fields = {"row": 1, "label": "Scope 2", "unit": "MT CO2e", "boundary": "ghg_protocol"}
+    canned(monkeypatch, ROWS(rows=[fields | {"metric": "scope2_location"}]))
+    one = table([["Emissions (MT CO2e)", "2024", "2025"], ["Scope 2", "280", "374"]])
+    read = mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [one], SCHEMA)
+    assert {(o.metric, o.flags) for o in read} == {("scope2_market", ("method_not_stated",))}
+    both = table([["Emissions (MT CO2e)", "2024", "2025"], ["Scope 2, market-based", "90", "80"],
+                  ["Scope 2", "280", "374"]])  # fmt: skip
+    rows = [fields | {"label": "Scope 2, market-based", "metric": "scope2_market"},
+            fields | {"row": 2, "metric": "scope2_location"}]  # fmt: skip
+    canned(monkeypatch, ROWS(rows=rows))
+    read = mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [both], SCHEMA)
+    assert {o.metric for o in read if o.flags} == {"scope2_location"}  # beside a market-based row

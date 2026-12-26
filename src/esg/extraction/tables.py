@@ -4,7 +4,8 @@ A `Grid` holds the cells by their original row and column (a spanning cell fills
 covers). `layout()` finds the header row whose cells are years ("FY25", "FY2025", "2025", and
 "CY22" for a calendar year) and an optional "Unit" column. A prefixed year may carry a footnote
 mark, glued or apart ("FY244" is FY24 with note 4, "FY25 4,5", "FY25⁵"); a bare year may not, so a
-value cell such as "2025 1" is never taken for a header.
+value cell such as "2025 1" is never taken for a header. Only in a row that two plain years already
+head does "2021 52" read as the year that goes on in their order (AMD FY2021).
 
 `find_unit()` looks for the unit of a row where reports put it: a Unit column (Alphabet),
 parentheses in the row label ("Renewable electricity percentage (%)"), in a group row above
@@ -23,6 +24,7 @@ from esg.extraction.values import parse_value
 
 FOOTNOTE = r"(?:\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹][\d⁰¹²³⁴⁵⁶⁷⁸⁹,]{0,4})?"
 FISCAL_YEAR = re.compile(rf"(20\d{{2}})|[FC]Y\s?'?(20\d{{2}}|\d{{2}}){FOOTNOTE}", re.IGNORECASE)
+NOTED_YEAR = re.compile(r"(20\d{2})\s+\d{1,3}(?:\s*,\s*\d{1,3})*")
 UNIT_HEADER = re.compile(r"units?\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹,]*", re.IGNORECASE)
 PARENS = re.compile(r"\(([^()]*)\)")
 NOTE = re.compile(r"\s*\(([^()]*)\)\s*$")  # "2019 (Baseline)": a note on the year's column
@@ -80,17 +82,26 @@ def row_years(grid: Grid, row: int) -> tuple[dict[int, int], bool]:
     """The year columns a row names, each year once (a header cell spanning columns names it in
     each), and whether it names a year again in another cell (column groups)."""
     years: dict[int, int] = {}
+    noted: dict[int, int] = {}  # "2021 52": a year with a note, or a value with one
     cells: dict[int, int] = {}  # year -> the cell that names it
     grouped = False
     for col in range(grid.n_cols):
         year = year_of(grid.text(row, col))
         if year is None:
+            if match := NOTED_YEAR.fullmatch(grid.text(row, col)):
+                noted[col] = int(match[1])
             continue
         cell = id(grid.cell(row, col))
         if year not in years.values():
             years[col], cells[year] = year, cell
         elif cells[year] != cell:
             grouped = True
+    if len(years) >= 2:  # beside plain years, one that goes on in their order is a year too
+        for col, year in noted.items():
+            line = dict(sorted((years | {col: year}).items()))
+            found = list(line.values())
+            in_order = found in (sorted(set(found)), sorted(set(found), reverse=True))
+            years = line if in_order else years
     return years, grouped
 
 
