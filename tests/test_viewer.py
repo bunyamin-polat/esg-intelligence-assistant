@@ -14,13 +14,12 @@ def test_render_page_matches_the_page_size_at_the_given_scale(make_pdf) -> None:
     assert abs(width - 2 * 595.3) <= 2 and abs(height - 2 * 841.9) <= 2
 
 
-def test_draw_highlights_tints_the_box_and_marks_the_selection_in_red() -> None:
+def test_draw_highlights_frames_each_box_in_red() -> None:
     white = Image.new("RGB", (200, 100), "white")
-    tinted = viewer.draw_highlights(white, [viewer.Box([20, 20, 60, 40], "table")], scale=1.0)
-    red, green, blue = tinted.getpixel((40, 30))
-    assert green > red and green > blue and min(red, blue) > 150  # light, translucent green
-    assert tinted.getpixel((150, 80)) == (255, 255, 255)
-    marked = viewer.draw_highlights(white, [viewer.Box([20, 20, 60, 40], "table", True)], 1.0)
+    marked = viewer.draw_highlights(white, [[20, 20, 60, 40]], 1.0)
+    red, green, blue = marked.getpixel((40, 30))
+    assert red > 200 and min(green, blue) > 150  # a light tint: the text under it stays readable
+    assert marked.getpixel((150, 80)) == (255, 255, 255)
     red, green, blue = marked.getpixel((17, 30))  # the frame, 3 pt outside the box
     assert red > 150 and green < 120 and blue < 120
     assert white.getpixel((40, 30)) == (255, 255, 255)  # the input image is left unchanged

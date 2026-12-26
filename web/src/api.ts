@@ -13,7 +13,6 @@ export interface ReportListItem {
   period_start: string
   period_end: string
   publication_year: number
-  calendar_year: boolean
   coverage: Coverage[]
   pages: number | null
   kpis: number
@@ -216,7 +215,6 @@ export interface Series {
   fiscal_year: number
   period_start: string
   period_end: string
-  calendar_year: boolean
   doc_ids: string[]
   values: SeriesValue[]
 }

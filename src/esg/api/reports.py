@@ -69,11 +69,10 @@ def page_image(
     if not 1 <= page <= (doc["pages"] or viewer.page_count(pdf)):
         raise HTTPException(404, f"{doc_id} has no page {page}")
     try:
-        boxes = [viewer.Box([float(v) for v in b.split(",")], "text", selected=True)
-                 for b in box or []]  # fmt: skip
+        boxes = [[float(v) for v in b.split(",")] for b in box or []]
     except ValueError as e:
         raise HTTPException(422, "box must be four numbers: x0,y0,x1,y1") from e
-    if any(len(b.bbox) != 4 for b in boxes):
+    if any(len(b) != 4 for b in boxes):
         raise HTTPException(422, "box must be four numbers: x0,y0,x1,y1")
     image = viewer.draw_highlights(rendered(str(pdf), page, scale), boxes, scale)
     out = io.BytesIO()
@@ -114,7 +113,7 @@ def compare(
         series.append({
             "doc_id": doc["doc_id"], "company": company, "company_name": doc["company_name"],
             "fiscal_year": doc["fiscal_year"], "period_start": doc["period_start"],
-            "period_end": doc["period_end"], "calendar_year": doc["calendar_year"],
+            "period_end": doc["period_end"],
             "doc_ids": sorted(mine, key=lambda d: info[d]["fiscal_year"], reverse=True),
             "values": [{k: r[k] for k in ("value", "unit", "value_std", "unit_std", "page",
                                           "element_id", "bbox", "warnings", "doc_id")}

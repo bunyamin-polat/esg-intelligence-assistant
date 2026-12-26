@@ -10,7 +10,7 @@ function report(docId: string, company: string, name: string, calendar: boolean,
   return {
     doc_id: docId, company, source: 'official', company_name: name, report_title: 'Report', fiscal_year: 2025,
     period_start: calendar ? '2025-01-01' : '2024-01-29', period_end: calendar ? '2025-12-31' : '2025-01-26',
-    publication_year: 2025, calendar_year: calendar, coverage: ['E'], pages: 40, kpis, kpi_note: null, entities: 10,
+    publication_year: 2025, coverage: ['E'], pages: 40, kpis, kpi_note: null, entities: 10,
     has_summary: true, indexed: true,
   }
 }
@@ -40,11 +40,11 @@ const COMPARISON: Comparison = {
   metric: 'scope1', name: 'Scope 1 emissions', unit: 'tCO2e',
   series: [
     { doc_id: 'nvidia_fy2025_sr', company: 'nvidia', company_name: 'NVIDIA', fiscal_year: 2025,
-      period_start: '2024-01-29', period_end: '2025-01-26', calendar_year: false, doc_ids: ['nvidia_fy2025_sr'],
+      period_start: '2024-01-29', period_end: '2025-01-26', doc_ids: ['nvidia_fy2025_sr'],
       values: [value(2023, 9672, '9,672', 'MT CO2e', 29), value(2024, 11896, '11,896', 'MT CO2e', 29),
                value(2025, 12952, '12,952', 'MT CO2e', 29)] },
     { doc_id: 'amazon_fy2025_sr', company: 'amazon', company_name: 'Amazon', fiscal_year: 2025,
-      period_start: '2025-01-01', period_end: '2025-12-31', calendar_year: true, doc_ids: ['amazon_fy2025_sr'],
+      period_start: '2025-01-01', period_end: '2025-12-31', doc_ids: ['amazon_fy2025_sr'],
       values: [value(2023, 14220000, '14.22', 'MMT CO2e', 46), value(2024, 15130000, '15.13', 'MMT CO2e', 46),
                value(2025, 15370000, '15.37', 'MMT CO2e', 46)] },
   ],

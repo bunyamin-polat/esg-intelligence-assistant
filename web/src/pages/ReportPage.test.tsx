@@ -15,7 +15,6 @@ const REPORT: ReportDetail = {
   period_start: '2024-01-29',
   period_end: '2025-01-26',
   publication_year: 2025,
-  calendar_year: false,
   coverage: ['E', 'S', 'G'],
   pages: 40,
   kpis: 63,

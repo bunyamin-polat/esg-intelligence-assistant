@@ -77,10 +77,10 @@ def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None
     reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
     assert len(reports) == 25
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
-    assert reports[NVIDIA]["coverage"] == ["E", "S", "G"] and not reports[NVIDIA]["calendar_year"]
+    assert reports[NVIDIA]["coverage"] == ["E", "S", "G"]
     assert reports["micron_fy2025_sr"]["kpis"] == 0 and not reports["micron_fy2025_sr"]["indexed"]
     assert reports["micron_fy2025_sr"]["kpi_note"] == NOTE and reports[NVIDIA]["kpi_note"] is None
-    assert reports[AMAZON]["calendar_year"] and reports[AMAZON]["period_end"] == "2025-12-31"
+    assert reports[AMAZON]["period_end"] == "2025-12-31"
 
 
 def test_a_report_gives_its_kpis_with_the_year_before(client) -> None:
@@ -100,7 +100,6 @@ def test_compare_gives_each_report_its_series_in_the_standard_unit(client) -> No
     nvidia, amazon = out["series"]
     assert [v["year"] for v in nvidia["values"]] == [2024, 2025]
     assert amazon["values"][-1]["value_std"] == 15370000  # the flagged repeat gives way
-    assert amazon["calendar_year"] and not nvidia["calendar_year"]
     bad = client.get("/api/compare", params={"metric": "nope", "docs": [NVIDIA]})
     assert bad.status_code == 404
 

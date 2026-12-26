@@ -64,8 +64,7 @@ CREATE TABLE metric_observations (
     footnote TEXT,
     qualifier TEXT,
     flags TEXT NOT NULL,  -- JSON list
-    method TEXT NOT NULL,
-    verified INTEGER NOT NULL DEFAULT 0  -- checked by hand against the PDF
+    method TEXT NOT NULL
 );
 CREATE INDEX observations_by_doc ON metric_observations (doc_id, page);
 CREATE INDEX observations_by_metric ON metric_observations (metric, fiscal_year);

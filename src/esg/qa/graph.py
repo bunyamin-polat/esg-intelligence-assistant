@@ -114,11 +114,6 @@ def label(doc_id: str) -> str:
     return display_name(company(doc_id))
 
 
-def year_label(doc_id: str, year: int) -> str:
-    """A report's year as a plain year for every company (D100): NVIDIA's FY2025 is "2025"."""
-    return str(year)
-
-
 def coverage_year(doc_id: str) -> int | None:
     from esg.ingestion.manifest import load_reports
 
@@ -187,7 +182,7 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
     same_unit = unit.replace(" ", "") == (row["unit_std"] or "").replace(" ", "")
     if same_unit:
         unit = row["unit_std"]
-    text = f"{name}, {label(doc_id)} {year_label(doc_id, year)}: {with_unit(written(row), unit)}"
+    text = f"{name}, {label(doc_id)} {year}: {with_unit(written(row), unit)}"
     if row["value_std"] is not None and not same_unit:
         text += f" (= {number(row['value_std'])} {row['unit_std']})"
     for warning in row.get("warnings") or []:
@@ -243,11 +238,11 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                 facts.append(Fact(f"missing:{key}:{metric}", note))
                 continue
             have = sorted(series)
-            span = f"{year_label(key, have[0])} to {year_label(key, have[-1])}"
+            span = f"{have[0]} to {have[-1]}"
             for y in asked:
                 if y not in series:
                     facts.append(Fact(f"missing:{key}:{metric}:{y}",
-                                      f"{name}, {label(key)} {year_label(key, y)}: not given; its"
+                                      f"{name}, {label(key)} {y}: not given; its"
                                       f" reports' tables cover {span}."))  # fmt: skip
             years = [y for y in asked if y in series]
             if not years:
@@ -272,8 +267,8 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
                     own = (b["unit"] or "").replace(" ", "")
                     if a["unit"] == b["unit"] and own and own != b["unit_std"]:
                         values = f"{written(a)} to {written(b)} {b['unit']}"
-                    text = (f"Change in {name}, {label(key)} {year_label(key, years[0])} to"
-                            f" {year_label(key, years[-1])}: {change_text(pct, b['unit_std'])}"
+                    text = (f"Change in {name}, {label(key)} {years[0]} to"
+                            f" {years[-1]}: {change_text(pct, b['unit_std'])}"
                             f" ({values}) · computed by code")  # fmt: skip
                     known = flagged(key, years[0], a) + flagged(key, years[-1], b)
                     facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text,
@@ -303,7 +298,7 @@ def across_reports(
         unit = units.pop()
         known = tuple(w for key, (y, r) in focus.items() for w in flagged(key, y, r))
         ranked = sorted(focus.items(), key=lambda kv: -kv[1][1]["value_std"])
-        order = " > ".join(f"{label(d)} {number(r['value_std'])} {unit} ({year_label(d, y)})"
+        order = " > ".join(f"{label(d)} {number(r['value_std'])} {unit} ({y})"
                            for d, (y, r) in ranked)  # fmt: skip
         out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
                         f" asked, in {unit}: {order} · computed by code",
@@ -319,7 +314,7 @@ def across_reports(
         schema = load_schema()
         unit = schema.dimensions[schema.metrics[metric].dimension].unit
         order = " > ".join(f"{label(d)} {change_text(by, unit)}"
-                           f" ({year_label(d, a)} to {year_label(d, b)})"
+                           f" ({a} to {b})"
                            for d, (a, b, by) in ranked)  # fmt: skip
         out.append(Fact(f"change_ranking:{metric}",
                         f"Ranking by change in {name}: {order} · computed by code",
