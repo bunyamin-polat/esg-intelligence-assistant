@@ -49,6 +49,7 @@ eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and ques
 	uv run python -m esg.eval.search --set reports25 --rerank app --across --check
 	uv run python -m esg.eval.answers --context retrieved --wording question paraphrase --origin hand --check
 	uv run python -m esg.eval.corpus --set esg5 --system graph --wording question --check
+	uv run python -m esg.eval.corpus --set targets5 --system graph --wording question --check
 	uv run python -m esg.eval.summary score --docs nvidia_fy2025_sr --method map_reduce --no-judge --check
 	uv run python -m esg.eval.ner --extractor llm --docs nvidia_fy2025_sr --check
 	uv run python -m esg.eval.understand --code-only --check

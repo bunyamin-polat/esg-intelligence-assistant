@@ -31,6 +31,10 @@ qa_corpus:  # questions across the five companies' latest reports (eval/qa_corpu
   paraphrase:
     correctness: {min: 0.93}
     false_abstention: {max: 0.07}
+  targets5:  # targets alone or after a KPI (E34): measured 0.936 over three runs (0.897-0.974),
+    # 0.825 without the targets of the database; one question moves it 0.08
+    correctness: {min: 0.82}
+    false_abstention: {max: 0.19}
 # The checks added after the review (T171, T172). Each limit sits about one item below the value
 # measured on 23.12, or below the spread of earlier runs where the model's answers vary.
 kpi:  # llm_mapper on every gold file (dev + held-out test): measured P 0.977 · R 1.000 · F1 0.988;

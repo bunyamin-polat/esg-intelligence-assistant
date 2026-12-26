@@ -4,10 +4,11 @@
 A set names the reports it covers (`scope`); its questions compare companies, follow one
 company across years, or add values up. Their answers come from the hand-checked KPI gold sets
 (eval/kpi): code computes the changes, unit conversions and sums, so no model drafted them.
-Evidence is written "doc_id page element_id".
+Evidence is written "doc_id page element_id", or "doc_id page" for a target of the text.
 
 An answer is scored on what a correct one must contain:
-- key_facts: strings it must hold, such as the company that ranks first;
+- key_facts: strings it must hold, such as the company that ranks first (`any_of_facts`: one
+  wording of each group);
 - changes: changes in %, each found in the answer within half a percentage point;
 - amounts: values, each group found within 0.5 % in any of its forms: as the report writes it
   or in metric tons (15.37 MMT CO2e or 15,370,000 t), or a sum (15,469,052 or 15.47 million).
@@ -37,7 +38,7 @@ from esg.eval.qa import Origin
 
 CORPUS_DIR = paths.EVAL / "qa_corpus"
 EXPERIMENT = "qa_corpus"
-CorpusType = Literal["compare", "trend", "total", "unanswerable"]
+CorpusType = Literal["compare", "trend", "total", "target", "unanswerable"]
 COLUMNS = ("correctness", "false_abstention", "citation_recall", "numeric_faithfulness",
            "context_recall", "seconds")  # fmt: skip
 
@@ -47,7 +48,7 @@ class Place(BaseModel):
 
     doc_id: str
     page: int
-    element_id: str
+    element_id: str = ""  # empty: the page, for a fact of the running text (a target)
 
 
 class CorpusQuestion(BaseModel):
@@ -60,6 +61,7 @@ class CorpusQuestion(BaseModel):
     paraphrase: str | None = None
     answer: str | None
     key_facts: tuple[str, ...] = ()
+    any_of_facts: tuple[tuple[str, ...], ...] = ()  # each: one fact in its accepted wordings
     cells: tuple[str, ...] = ()  # the values as written, to recognise the evidence's table rows
     changes: tuple[float, ...] = ()  # in %, signed
     amounts: tuple[tuple[float, ...], ...] = ()  # each: the same value in its accepted forms
@@ -73,8 +75,8 @@ class CorpusQuestion(BaseModel):
             places = []
             for text in group:
                 doc_id, page, element_id = (str(text).split(" ") + ["", ""])[:3]
-                if not page.isdigit() or not element_id.startswith("#/"):
-                    raise ValueError(f"{text!r} is not 'doc_id page element_id'")
+                if not page.isdigit() or (element_id and not element_id.startswith("#/")):
+                    raise ValueError(f"{text!r} is not 'doc_id page' or 'doc_id page element_id'")
                 places.append(Place(doc_id=doc_id, page=int(page), element_id=element_id))
             out.append(places)
         return out
@@ -121,6 +123,7 @@ def checks(q: CorpusQuestion, text: str) -> list[bool]:
     lower = text.lower()
     stated = [float(n.replace(",", "")) for n in numbers_in(text)]
     found = [f.lower() in lower for f in q.key_facts]
+    found += [any(form.lower() in lower for form in group) for group in q.any_of_facts]
     found += [any(abs(abs(x) - abs(c)) <= CHANGE_TOLERANCE for x in stated) for c in q.changes]
     found += [
         any(abs(x - a) <= TOLERANCE * abs(a) for a in group for x in stated) for group in q.amounts
@@ -130,7 +133,12 @@ def checks(q: CorpusQuestion, text: str) -> list[bool]:
 
 def holds(chunk: Any, group: Sequence[Place], key_facts: Sequence[str]) -> bool:
     """Whether a chunk holds one place of an evidence group; a table row also needs a key fact."""
-    if not any(p.doc_id == chunk.doc_id and p.element_id in chunk.element_ids for p in group):
+
+    def at(p: Place) -> bool:
+        there = p.element_id in chunk.element_ids if p.element_id else p.page in chunk.pages
+        return p.doc_id == chunk.doc_id and there
+
+    if not any(at(p) for p in group):
         return False
     return chunk.row is None or not key_facts or any(f in chunk.text for f in key_facts)
 
@@ -256,7 +264,8 @@ def main(argv: list[str] | None = None) -> int:
                 means = aggregate(rows)
                 print("  " + " · ".join(f"{k} {v:.3f}" for k, v in means.items()), flush=True)
                 if args.check:
-                    code |= gate.verdict("qa_corpus", wording, means)
+                    key = wording if gold.name == "esg5" else gold.name
+                    code |= gate.verdict("qa_corpus", key, means)
                 if not args.no_mlflow:
                     params = {"system": name, "set": gold.name, "wording": wording,
                               "scope": ",".join(gold.scope), "model": settings["model"],

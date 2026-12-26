@@ -72,3 +72,19 @@ def test_an_unanswerable_question_is_right_only_when_the_answer_abstains() -> No
 def test_inconsistent_questions_are_rejected(fields: dict) -> None:
     with pytest.raises(ValidationError):
         CorpusQuestion(id="c9", question="?", **fields)
+
+
+def test_a_target_question_stands_on_pages_and_takes_a_fact_in_any_wording() -> None:
+    q = CorpusQuestion(id="m1", type="target", question="?", answer="2050", key_facts=["Micron"],
+                       any_of_facts=[["CY50", "2050"]],
+                       evidence=[["amazon_fy2025_sr 46"]])  # fmt: skip
+    assert q.evidence[0][0].element_id == ""
+    assert checks(q, "Micron: net zero by 2050") == [True, True]
+    assert checks(q, "Micron: net zero by 2040") == [True, False]
+
+
+def test_the_target_set_loads() -> None:
+    gold = load_corpus("targets5")
+    assert len(gold.questions) == 13 and {q.type for q in gold.questions} == {
+        "target", "unanswerable",
+    }  # fmt: skip
