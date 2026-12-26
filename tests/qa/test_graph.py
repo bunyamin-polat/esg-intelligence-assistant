@@ -52,7 +52,8 @@ def db(tmp_path: Path) -> Path:
     return path
 
 
-COMPARE = {"intent": "compare", "metrics": ["scope1"], "companies": [], "years": []}
+NO_TARGETS = {"target_topics": [], "target_statuses": []}
+COMPARE = {"intent": "compare", "metrics": ["scope1"], "companies": [], "years": []} | NO_TARGETS
 
 
 def test_a_flagged_repeat_of_a_year_gives_way_to_the_clean_value(db: Path) -> None:
@@ -129,6 +130,70 @@ def test_a_year_a_report_does_not_give_is_stated_as_missing(db: Path) -> None:
         "[F1] Scope 1 emissions, NVIDIA 2018: not given; its reports' tables cover 2024 to 2025.",
         "[F2] Scope 1 emissions, Amazon 2018: not given; its reports' tables cover 2024 to 2025.",
     ]
+
+
+def target(topic: str, goal: str, status: str, year: str = "FY30", pages=(12,), unverified=()):
+    return {"topic": topic, "goal": goal, "target_value": "50%", "base_year": "FY23",
+            "target_year": year, "status": status, "progress": "", "pages": list(pages),
+            "unverified": list(unverified)}  # fmt: skip
+
+
+@pytest.fixture
+def with_targets(tmp_path: Path) -> Path:
+    (tmp_path / "kpi").mkdir()
+    summaries = tmp_path / "summaries"
+    summaries.mkdir()
+    listed = {
+        "nvidia_fy2024_sr": [target("climate", "An older report's goal", "on_track")],
+        "nvidia_fy2025_sr": [target("climate", "Halve Scope 1 and 2", "new", pages=(12, 39)),
+                             target("water", "Reuse water", "not_met")],
+        "amazon_fy2025_sr": [target("climate", "Net zero", "not_stated", "2040", (7,), ("99",))],
+    }  # fmt: skip
+    for doc, targets in listed.items():
+        body = {"doc_id": doc, "topics": [], "targets": targets}
+        (summaries / f"{doc}.json").write_text(json.dumps(body))
+        (summaries / f"{doc}.meta.json").write_text(json.dumps({"method": "m", "model": "x"}))
+    path = tmp_path / "esg.db"
+    build(path, tmp_path / "kpi", tmp_path / "entities", summaries)
+    return path
+
+
+THREE = ["nvidia_fy2024_sr", *DOCS]
+TEXT = COMPARE | {"intent": "text", "metrics": []}
+
+
+def test_a_question_about_targets_gets_each_companys_latest(with_targets: Path) -> None:
+    facts = graph.gather_facts(TEXT | {"target_topics": ["climate"]}, THREE, with_targets)
+    assert [f.text for f in facts] == [
+        "[F1] Target, NVIDIA: Halve Scope 1 and 2 · level 50% · base year FY23 · by FY30"
+        " · status new · NVIDIA, FY25 Sustainability Report, pp. 12, 39",
+        "[F2] Target, Amazon: Net zero · level 50% · base year FY23 · by 2040 · status not stated"
+        " · caution: 99 not found on the cited page · Amazon, 2025 Sustainability Report, p. 7",
+    ]
+    assert facts[0].doc_id == "nvidia_fy2025_sr" and facts[0].pages == (12, 39)
+    assert graph.cautions(facts) == ["Amazon 2025: 99 not found on the cited page"]
+
+
+def test_a_status_asked_for_and_a_company_without_such_a_target(with_targets: Path) -> None:
+    route = TEXT | {"target_topics": ["climate", "water"], "target_statuses": ["not_met"]}
+    texts = [f.text for f in graph.gather_facts(route, THREE, with_targets)]
+    assert "Reuse water" in texts[0] and len(texts) == 2
+    assert (
+        "Amazon: no target with status not met listed on climate and emissions, water" in texts[1]
+    )
+
+
+def test_a_question_can_need_values_and_targets(with_targets: Path) -> None:
+    route = COMPARE | {"companies": ["amazon"], "target_topics": ["climate"]}
+    texts = [f.text for f in graph.gather_facts(route, THREE, with_targets)]
+    assert "no value in its reports' KPI tables" in texts[0] and "[F2] Target, Amazon" in texts[1]
+
+
+def test_more_targets_than_fit_are_counted(with_targets: Path, monkeypatch) -> None:
+    monkeypatch.setattr(graph, "TARGETS_A_COMPANY", 1)
+    route = TEXT | {"companies": ["nvidia"], "target_topics": ["climate", "water"]}
+    texts = [f.text for f in graph.gather_facts(route, THREE, with_targets)]
+    assert len(texts) == 2 and "NVIDIA: 1 more targets listed on" in texts[1]
 
 
 def test_a_text_question_gets_no_facts(db: Path) -> None:

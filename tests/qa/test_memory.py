@@ -13,7 +13,8 @@ NVIDIA = "nvidia_fy2025_sr"
 DOCS = [NVIDIA, "amazon_fy2025_sr"]
 CHUNKS = [Chunk(f"{NVIDIA}:section:0", NVIDIA, "section", "We cut emissions by 4%.", (11,),
                 ("#/texts/1",), ())]  # fmt: skip
-TEXT = {"intent": "text", "metrics": [], "companies": [], "years": []}
+TEXT = {"intent": "text", "metrics": [], "companies": [], "years": [],
+        "target_topics": [], "target_statuses": []}  # fmt: skip
 
 
 class Retriever:

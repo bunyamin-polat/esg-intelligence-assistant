@@ -21,6 +21,8 @@ from esg.summarization.check import years
 # of a name, not a value (nor is the rest of such a name read as a number of its own)
 NUMBER = re.compile(r"(?<![A-Za-z\d.,])\d[\d,]*(?:\.\d+)?")
 
+CALENDAR_YEAR = re.compile(r"\bCY\s?(\d{4}|\d{2})\b", re.IGNORECASE)
+
 # a page number: never the start of a value ("p. 29, 12,952" names page 29 alone)
 PAGE = r"\d{1,3}(?![\d%]|[.,]\d)"
 # a reference to pages: "p. 29", "pp. 11, 30", "page 29"
@@ -51,9 +53,10 @@ def without_dates(text: str, days: set[tuple[int, int]]) -> str:
 
 
 def plain_numbers(text: str) -> list[str]:
-    """The numbers `text` writes, without thousands separators, a fiscal-year label as its year
-    ("FY25" is 2025, as the summaries' check reads it, E31)."""
-    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(years(text))]
+    """The numbers `text` writes, without thousands separators, a year's label as its year ("FY25"
+    is 2025, as the summaries' check reads it, E31; "CY50" is 2050)."""
+    text = CALENDAR_YEAR.sub(lambda m: m[1] if len(m[1]) == 4 else f"20{m[1]}", years(text))
+    return [n.rstrip(",").replace(",", "") for n in NUMBER.findall(text)]
 
 
 def unsupported(answer: str, source: str, question: str) -> list[str]:

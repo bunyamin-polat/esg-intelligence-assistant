@@ -4,13 +4,15 @@
     retrieve ──────┴→ answer → verify → (one retry: answer → verify) → end
 
 - route: the model reads the question and names what it needs from the KPI tables: an intent
-  (metric · trend · compare · text), KPI keys, companies and fiscal years. The keys are
-  constrained to the schema's, the companies to those in scope.
+  (metric · trend · compare · text), KPI keys, companies and fiscal years; and from the reports'
+  targets: their topics and, if the question asks for one, their status. The keys are constrained
+  to the schema's, the companies to those in scope, the topics to the summaries' template.
 - retrieve: runs beside route, over the reports in scope, as in the Phase 4 chain.
 - facts: for a KPI question, code adds facts from SQLite (esg.storage.queries.company_series):
   each value as the report writes it, with its page and table cell, and the changes, conversions
   to a common unit, rankings and sums computed from them. A year or company with no value is
-  stated as missing.
+  stated as missing. For a question about targets, the targets each company's newest report lists
+  on the topics (esg.storage.queries.company_targets), with level, years, status and pages.
   Router mistakes cost little: the passages are there either way.
 - answer: the model answers from the facts and passages, citing them, and is told not to
   calculate. Numbers come from SQLite and code; the model phrases them.
@@ -27,9 +29,11 @@ import argparse
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cache
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
+import yaml
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, create_model
 
@@ -45,9 +49,11 @@ from esg.qa.answer import (
     report_period,
 )
 from esg.qa.verify import unsupported
-from esg.storage.queries import company_series, written
+from esg.storage.queries import company_series, company_targets, written
 
 INTENTS = ("metric", "trend", "compare", "text")
+STATUSES = ("achieved", "on_track", "not_met", "new", "not_stated")  # of a target, as summarized
+TARGETS_A_COMPANY = 12  # the most given for one question; more are counted, not listed
 
 Ask = Callable[[str, type[BaseModel], dict[str, Any]], Any]
 
@@ -143,7 +149,20 @@ def route_model(doc_ids: Sequence[str]) -> type[BaseModel]:
         metrics=(list[Literal[keys]], ...),  # type: ignore[valid-type]
         companies=(list[Literal[companies]], ...),  # type: ignore[valid-type]
         years=(list[int], ...),
+        target_topics=(list[Literal[tuple(target_topics())]], ...),  # type: ignore[valid-type]
+        target_statuses=(list[Literal[STATUSES]], ...),  # type: ignore[valid-type]
     )
+
+
+@cache
+def target_topics() -> dict[str, str]:
+    """The topics targets are listed under (configs/summary.yaml) and what each covers."""
+    topics = yaml.safe_load((paths.ROOT / "configs" / "summary.yaml").read_text("utf-8"))["topics"]
+    return {key: f"{t['title']} ({t['covers']})" for key, t in topics.items()}
+
+
+def topic_lines() -> str:
+    return "\n".join(f"- {key}: {text}" for key, text in target_topics().items())
 
 
 def metric_lines() -> str:
@@ -215,6 +234,56 @@ def change_text(value: float, unit: str | None) -> str:
 
 
 def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
+    """What the question needs from the database, numbered as the model cites it: KPI values and
+    what code computes from them, then targets."""
+    facts = kpi_facts(route, doc_ids, db_path) + target_facts(route, doc_ids, db_path)
+    return [replace(f, text=f"[F{n}] {f.text}") for n, f in enumerate(facts, start=1)]
+
+
+def in_question(route: dict[str, Any], doc_ids: Sequence[str]) -> list[str]:
+    """The reports of the companies the question names; all when it names none in scope."""
+    return [d for d in doc_ids if company(d) in route["companies"]] or list(doc_ids)
+
+
+def target_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
+    """The targets each company's newest report in scope lists on the question's topics, those of
+    the statuses it asks for, if any. A company with none is a fact too."""
+    topics, statuses = route.get("target_topics") or [], route.get("target_statuses") or []
+    if not topics:
+        return []
+    about = ", ".join(target_topics()[t].split(" (")[0].lower() for t in topics)
+    asked = f" with status {' or '.join(statuses).replace('_', ' ')}" if statuses else ""
+    facts: list[Fact] = []
+    for key, (doc_id, listed) in company_targets(db_path, in_question(route, doc_ids)).items():
+        found = [t for t in listed if t["topic"] in topics]
+        found = [t for t in found if not statuses or t["status"] in statuses]
+        facts += [target_fact(doc_id, t) for t in found[:TARGETS_A_COMPANY]]
+        rest = len(found) - TARGETS_A_COMPANY
+        if rest > 0 or not found:
+            many = f"{rest} more targets" if found else "no target"
+            note = f"{label(key)}: {many}{asked} listed on {about} · {report_name(doc_id)}."
+            facts.append(Fact(f"missing:{key}:targets", note))
+    return facts
+
+
+def target_fact(doc_id: str, target: dict[str, Any]) -> Fact:
+    """A target as its report's summary lists it: the goal, then what it gives of level, base year,
+    deadline, status and progress."""
+    told = [("level", target["target_value"]), ("base year", target["base_year"]),
+            ("by", target["target_year"]), ("status", target["status"].replace("_", " ")),
+            ("progress", target["progress"])]  # fmt: skip
+    text = f"Target, {label(doc_id)}: {target['goal']}"
+    text += "".join(f" · {name} {value}" for name, value in told if value)
+    pages = tuple(target["pages"])
+    where = f"{'p.' if len(pages) == 1 else 'pp.'} {', '.join(map(str, pages))}"
+    unread = f"{', '.join(target['unverified'])} not found on the cited page"
+    known = ((label(doc_id), coverage_year(doc_id) or 0, unread),) if target["unverified"] else ()
+    text += f" · caution: {unread}" if known else ""
+    return Fact(f"target:{doc_id}:{target['id']}", f"{text} · {report_name(doc_id)}, {where}",
+                doc_id, (), pages, warnings=known)  # fmt: skip
+
+
+def kpi_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> list[Fact]:
     """Facts for a KPI question: values per company and year, their changes, and across
     companies their ranking and sum in a common unit. Each company has one series (D95): a
     year's value comes from its newest report in scope that gives it, so two reports of one
@@ -222,7 +291,7 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
     the model can say what is missing."""
     if route["intent"] == "text" or not route["metrics"]:
         return []
-    docs = [d for d in doc_ids if company(d) in route["companies"]] or list(doc_ids)
+    docs = in_question(route, doc_ids)
     schema = load_schema()
     facts: list[Fact] = []
     for metric in route["metrics"]:
@@ -276,7 +345,7 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
         moved = [f for f in facts if f.fact_id.startswith("change:") and f":{metric}:" in f.fact_id]
         known = tuple(w for f in moved for w in f.warnings)
         facts += across_reports(name, metric, focus, changes, known)
-    return [replace(f, text=f"[F{n}] {f.text}") for n, f in enumerate(facts, start=1)]
+    return facts
 
 
 def across_reports(
@@ -343,13 +412,16 @@ def build_graph(
 
     def route(state: State) -> State:
         prompt = llm.fill(settings["router_prompt"], reports=report_lines(state["doc_ids"]),
-                      metrics=metric_lines(), question=state["question"])  # fmt: skip
+                      metrics=metric_lines(), topics=topic_lines(),
+                      question=state["question"])  # fmt: skip
         out = ask_model(prompt, route_model(state["doc_ids"]), settings)
         decided = out.model_dump() if out is not None else {}
         return {"route": {"intent": decided.get("intent", "text"),
                           "metrics": decided.get("metrics", []),
                           "companies": decided.get("companies", []),
-                          "years": decided.get("years", [])}}  # fmt: skip
+                          "years": decided.get("years", []),
+                          "target_topics": decided.get("target_topics", []),
+                          "target_statuses": decided.get("target_statuses", [])}}  # fmt: skip
 
     def retrieve(state: State) -> State:
         context = build_context(state["question"], chunks, retriever, "retrieved",
