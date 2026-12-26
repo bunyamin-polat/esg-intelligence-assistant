@@ -2,6 +2,8 @@
 
 import dataclasses
 
+import pytest
+
 from esg.indexing.chunks import Chunk
 from esg.qa import answer as chain
 from esg.qa import cache, flow, understand
@@ -13,6 +15,16 @@ CHUNK = Chunk(f"{NVIDIA}:section:0", NVIDIA, "section", "Scope 1 was 12,952 MT C
               ("#/texts/1",), ())  # fmt: skip
 ANSWER = Answer("Scope 1?", "12,952 MT CO2e.", True, 12952.0, "MT CO2e", (CHUNK.chunk_id,),
                 (CHUNK.chunk_id,), "ctx", 1.7)  # fmt: skip
+
+
+TEXT = {"intent": "text", "metrics": [], "companies": [], "years": [],
+        "target_topics": [], "target_statuses": []}  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def nothing_in_the_database(monkeypatch) -> None:
+    """The router finds no value to read, so one report is answered from its passages."""
+    monkeypatch.setattr("esg.llm.ask", lambda prompt, output, config: output.model_validate(TEXT))
 
 
 class Retriever:
@@ -78,7 +90,9 @@ def test_an_answer_from_before_a_build_is_not_kept_after_it(monkeypatch) -> None
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [CHUNK])
     # a build ends while the model writes
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: built.append("after") or ANSWER)
+    monkeypatch.setattr(
+        chain, "answer_from_context", lambda *a, **k: built.append("after") or ANSWER
+    )
     flow.run("Scope 1?", [NVIDIA], [], [CHUNK], Retriever())
     assert cache.lookup("Scope 1?", [NVIDIA], print_="after") is None
 
@@ -87,11 +101,11 @@ def test_a_question_asked_again_is_answered_from_the_cache(monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [CHUNK])
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: calls.append(1) or ANSWER)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *a, **k: calls.append(1) or ANSWER)
     first, again = [], []
     flow.run("Scope 1?", [NVIDIA], [], [CHUNK], Retriever(), on_step=first.append)
     _, out = flow.run("Scope 1?", [NVIDIA], [], [CHUNK], Retriever(), on_step=again.append)
-    assert first == ["understand", "retrieve", "answer"] and again == ["understand", "cached"]
+    assert first[-1] == "verify" and again == ["understand", "cached"]
     assert calls == [1] and out.answer == ANSWER.answer
 
 
@@ -99,8 +113,8 @@ def test_the_cache_can_be_switched_off(monkeypatch) -> None:
     monkeypatch.setattr(cache, "wanted", lambda: False)
     monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
     monkeypatch.setattr(chain, "build_context", lambda *args: [CHUNK])
-    monkeypatch.setattr(chain, "answer_from_context", lambda *args: ANSWER)
+    monkeypatch.setattr(chain, "answer_from_context", lambda *a, **k: ANSWER)
     for _ in range(2):
         steps: list[str] = []
         flow.run("Scope 1?", [NVIDIA], [], [CHUNK], Retriever(), on_step=steps.append)
-        assert steps == ["understand", "retrieve", "answer"]
+        assert steps[-1] == "verify"

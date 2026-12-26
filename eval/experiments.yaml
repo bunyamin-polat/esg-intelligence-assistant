@@ -172,3 +172,10 @@ experiments:
     decisions: [D149]
     mlflow: [qa_corpus]
     section: Targets across reports (E34)
+  - id: E35
+    area: One way for every question
+    question: Should questions over one report read the database too
+    chosen: The query graph for every question, passages alone when the database does not answer
+    decisions: [D150]
+    mlflow: [qa]
+    section: One way for every question (E35)

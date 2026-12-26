@@ -146,7 +146,7 @@ def with_targets(tmp_path: Path) -> Path:
     listed = {
         "nvidia_fy2024_sr": [target("climate", "An older report's goal", "on_track")],
         "nvidia_fy2025_sr": [target("climate", "Halve Scope 1 and 2", "new", pages=(12, 39)),
-                             target("water", "Reuse water", "not_met")],
+                             target("water", "Reuse water", "not_met", "FY25")],
         "amazon_fy2025_sr": [target("climate", "Net zero", "not_stated", "2040", (7,), ("99",))],
     }  # fmt: skip
     for doc, targets in listed.items():
@@ -236,6 +236,13 @@ def test_an_unverified_number_gets_one_retry(db: Path) -> None:
     assert out.route["intent"] == "compare" and "[C1] (NVIDIA, FY25" in model.prompts[0]
 
 
+def test_a_ranking_brings_the_values_it_ranks_as_sources(db: Path) -> None:
+    said = {"answer": "Amazon emits most.", "found": True, "citations": ["F7"]}
+    out = graph.answer_question("Who?", DOCS, CHUNKS, Retriever(), db, ask=Model(COMPARE, [said]))
+    assert out.citations == ("ranking:scope1", "fact:nvidia_fy2025_sr:scope1:2025",
+                             "fact:amazon_fy2025_sr:scope1:2025")  # fmt: skip
+
+
 def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
     wrong = {"answer": "About 16,000,000 t.", "found": True, "citations": ["F7"]}
     out = graph.answer_question("Who?", DOCS, CHUNKS, Retriever(), db,
@@ -305,3 +312,42 @@ def test_two_reports_of_a_company_make_one_series(tmp_path: Path) -> None:
 def test_an_answer_may_write_a_number_the_source_groups_with_spaces() -> None:
     source = "Total waste 1 811 947 1 564 810"
     assert verify.unsupported("Waste fell to 1,564,810 t.", source, "Waste?") == []
+
+
+ONE = ["nvidia_fy2025_sr"]
+
+
+def test_a_kpi_question_over_one_report_is_answered_from_the_database(db: Path) -> None:
+    said = {"answer": "Up 8.9%, from 11,896 to 12,952 MT CO2e.", "found": True, "citations": ["F3"]}
+    trend = COMPARE | {"intent": "trend", "years": [2024, 2025]}
+    out = graph.answer_question("How did it change?", ONE, CHUNKS, Retriever(), db,
+                                ask=Model(trend, [said]))  # fmt: skip
+    assert out.verified  # and the two values the change was computed from are sources too
+    assert out.citations == ("change:nvidia:scope1:2024:2025", "fact:nvidia_fy2025_sr:scope1:2024",
+                             "fact:nvidia_fy2025_sr:scope1:2025")  # fmt: skip
+
+
+def test_when_the_values_do_not_answer_one_report_its_passages_may(db: Path) -> None:
+    """A metric near a KPI, such as an intensity, can be routed to the KPI."""
+    none = {"answer": "The reports do not say.", "found": False, "citations": []}
+    text = {"answer": "It fell by 64.8%.", "found": True, "citations": ["C1"]}
+    out = graph.answer_question("Energy per revenue?", ONE, CHUNKS, Retriever(), db,
+                                ask=Model(COMPARE, [none, text]))  # fmt: skip
+    assert out.answer == "It fell by 64.8%." and out.citations == (CHUNKS[0].chunk_id,)
+    assert out.unverified == ("64.8",)  # worked out by the model: still marked
+    out = graph.answer_question("Scope 1?", ONE, CHUNKS, Retriever(), db,
+                                ask=Model(COMPARE, [none, dict(none)]))  # fmt: skip
+    assert not out.found
+
+
+def test_a_trend_between_two_years_gives_the_years_between(tmp_path: Path) -> None:
+    (tmp_path / "kpi").mkdir()
+    rows = [kpi(ONE[0], y, v, "MT CO2e", v, str(v)) for y, v in ((2023, 1), (2024, 5), (2025, 3))]
+    lines = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
+    (tmp_path / "kpi" / f"{ONE[0]}.jsonl").write_text(lines)
+    path = tmp_path / "esg.db"
+    build(path, tmp_path / "kpi", tmp_path / "entities", tmp_path / "summaries")
+    route = COMPARE | {"intent": "trend", "years": [2023, 2025]}
+    texts = [f.text for f in graph.gather_facts(route, ONE, path)]
+    assert ["2023:" in texts[0], "2024:" in texts[1], "2025:" in texts[2]] == [True] * 3
+    assert "2023 to 2025: +200.0%" in texts[3]

@@ -15,7 +15,8 @@
   on the topics (esg.storage.queries.company_targets), with level, years, status and pages.
   Router mistakes cost little: the passages are there either way.
 - answer: the model answers from the facts and passages, citing them, and is told not to
-  calculate. Numbers come from SQLite and code; the model phrases them.
+  calculate. Numbers come from SQLite and code; the model phrases them. A question over one report
+  for which the database gives nothing is answered from the passages alone (esg.qa.answer, E35).
 - verify: code checks every number in the answer against the facts and passages, and that the
   citations exist. On a problem the model answers once more, told what was wrong; if the problem
   stays, the answer is kept and marked unverified, with the numbers not found.
@@ -26,6 +27,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -40,9 +42,10 @@ from pydantic import BaseModel, create_model
 from esg import llm, paths
 from esg.extraction.schema import load_schema
 from esg.indexing.chunks import Chunk
+from esg.qa import answer as chain
 from esg.qa.answer import (
+    Answer,
     AnswerOutput,
-    build_context,
     cut_off,
     passages,
     report_name,
@@ -71,6 +74,7 @@ class Fact:
     boxes: tuple[tuple[int, tuple[float, ...]], ...] = ()  # (page, cell box), to frame it
     # the check flags of the values it states or is computed from: (company, year, warning)
     warnings: tuple[tuple[str, int, str], ...] = ()
+    made_of: tuple[str, ...] = ()  # the ids of the values it was computed from
 
 
 @dataclass
@@ -103,6 +107,7 @@ class State(TypedDict, total=False):
     context_text: str
     problems: list[str]
     attempts: int
+    result: Any  # the Answer, when one report's passages alone answer (`from_passages`)
 
 
 def config() -> dict[str, Any]:
@@ -195,6 +200,10 @@ def cautions(facts: Iterable[Fact]) -> list[str]:
     return [f"{who} {', '.join(map(str, sorted(y)))}: {text}" for (who, text), y in years.items()]
 
 
+def value_id(metric: str, year: int, row: dict[str, Any]) -> str:
+    return f"fact:{row['doc_id']}:{metric}:{year}"
+
+
 def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact:
     name = load_schema().metrics[metric].name
     unit = " ".join((row["unit"] or "").split())
@@ -214,7 +223,7 @@ def value_fact(doc_id: str, metric: str, year: int, row: dict[str, Any]) -> Fact
             f" · restated: {report_name(old['doc_id'])} gave {old['written']} (p. {old['page']})"
         )
     boxes = ((row["page"], tuple(row["bbox"])),) if row.get("bbox") else ()
-    return Fact(f"fact:{doc_id}:{metric}:{year}", text, doc_id, (row["element_id"],),
+    return Fact(value_id(metric, year, {"doc_id": doc_id}), text, doc_id, (row["element_id"],),
                 (row["page"],), row["row"], boxes, flagged(doc_id, year, row))  # fmt: skip
 
 
@@ -238,6 +247,13 @@ def gather_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -
     what code computes from them, then targets."""
     facts = kpi_facts(route, doc_ids, db_path) + target_facts(route, doc_ids, db_path)
     return [replace(f, text=f"[F{n}] {f.text}") for n, f in enumerate(facts, start=1)]
+
+
+def from_passages(doc_ids: Sequence[str], facts: Sequence[Fact]) -> bool:
+    """Whether a question is answered from passages alone (esg.qa.answer): it is about one report
+    and the database gives nothing for it. The passages may still hold a value the KPI tables do
+    not, and that prompt lets the model work out a change the question asks for (E35)."""
+    return len(doc_ids) == 1 and all(f.fact_id.startswith("missing:") for f in facts)
 
 
 def in_question(route: dict[str, Any], doc_ids: Sequence[str]) -> list[str]:
@@ -314,6 +330,8 @@ def kpi_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> l
                                       f"{name}, {label(key)} {y}: not given; its"
                                       f" reports' tables cover {span}."))  # fmt: skip
             years = [y for y in asked if y in series]
+            if route["intent"] == "trend" and len(asked) == 2:  # "from 2023 to 2025": 2024 too
+                years = [y for y in have if asked[0] <= y <= asked[1]]
             if not years:
                 if asked:
                     continue
@@ -340,11 +358,11 @@ def kpi_facts(route: dict[str, Any], doc_ids: Sequence[str], db_path: Path) -> l
                             f" {years[-1]}: {change_text(pct, b['unit_std'])}"
                             f" ({values}) · computed by code")  # fmt: skip
                     known = flagged(key, years[0], a) + flagged(key, years[-1], b)
+                    ends = value_id(metric, years[0], a), value_id(metric, years[-1], b)
                     facts.append(Fact(f"change:{key}:{metric}:{years[0]}:{years[-1]}", text,
-                                      warnings=known))  # fmt: skip
+                                      warnings=known, made_of=ends))  # fmt: skip
         moved = [f for f in facts if f.fact_id.startswith("change:") and f":{metric}:" in f.fact_id]
-        known = tuple(w for f in moved for w in f.warnings)
-        facts += across_reports(name, metric, focus, changes, known)
+        facts += across_reports(name, metric, focus, changes, moved)
     return facts
 
 
@@ -353,10 +371,10 @@ def across_reports(
     metric: str,
     focus: dict[str, tuple[int, dict]],
     changes: dict[str, tuple[int, int, float]],
-    of_changes: tuple[tuple[str, int, str], ...] = (),
+    moved: Sequence[Fact] = (),
 ) -> list[Fact]:
-    """Ranking and sum of the companies' values in one unit, and the ranking of their changes,
-    whose values' warnings are `of_changes`."""
+    """Ranking and sum of the companies' values in one unit, and the ranking of their changes
+    (`moved`: the facts that state them)."""
     out: list[Fact] = []
     units = {row["unit_std"] for _, row in focus.values()}
     if (
@@ -366,18 +384,20 @@ def across_reports(
     ):
         unit = units.pop()
         known = tuple(w for key, (y, r) in focus.items() for w in flagged(key, y, r))
+        values = tuple(value_id(metric, y, r) for y, r in focus.values())
         ranked = sorted(focus.items(), key=lambda kv: -kv[1][1]["value_std"])
         order = " > ".join(f"{label(d)} {number(r['value_std'])} {unit} ({y})"
                            for d, (y, r) in ranked)  # fmt: skip
         out.append(Fact(f"ranking:{metric}", f"Ranking by {name}, each company's latest year"
                         f" asked, in {unit}: {order} · computed by code",
-                        warnings=known))  # fmt: skip
+                        warnings=known, made_of=values))  # fmt: skip
         if unit != "%" and not unit.startswith("per "):  # shares and rates do not add up
             total = sum(r["value_std"] for _, r in focus.values())
             who = ", ".join(label(d) for d in focus)
             millions = f" ({total / 1_000_000:,.2f} million)" if abs(total) >= 1_000_000 else ""
             out.append(Fact(f"sum:{metric}", f"Sum of {name} over {who}: {number(total)} {unit}"
-                            f"{millions} · computed by code", warnings=known))  # fmt: skip
+                            f"{millions} · computed by code", warnings=known,
+                            made_of=values))  # fmt: skip
     if len(changes) > 1:
         ranked = sorted(changes.items(), key=lambda kv: -kv[1][2])
         schema = load_schema()
@@ -387,7 +407,8 @@ def across_reports(
                            for d, (a, b, by) in ranked)  # fmt: skip
         out.append(Fact(f"change_ranking:{metric}",
                         f"Ranking by change in {name}: {order} · computed by code",
-                        warnings=of_changes))  # fmt: skip
+                        warnings=tuple(w for f in moved for w in f.warnings),
+                        made_of=tuple(i for f in moved for i in f.made_of)))  # fmt: skip
     return out
 
 
@@ -409,12 +430,17 @@ def build_graph(
 ) -> Any:
     settings = settings or config()
     ask_model = ask or llm.ask
+    alone = llm.model_config("qa_answer") | {"model": settings["model"]}  # passages alone
 
     def route(state: State) -> State:
         prompt = llm.fill(settings["router_prompt"], reports=report_lines(state["doc_ids"]),
                       metrics=metric_lines(), topics=topic_lines(),
                       question=state["question"])  # fmt: skip
-        out = ask_model(prompt, route_model(state["doc_ids"]), settings)
+        try:
+            out = ask_model(prompt, route_model(state["doc_ids"]), settings)
+        except Exception as e:  # the passages still answer: a failed route must not stop them
+            print(f"route: {type(e).__name__}: {e}; answering from passages", file=sys.stderr)
+            out = None
         decided = out.model_dump() if out is not None else {}
         return {"route": {"intent": decided.get("intent", "text"),
                           "metrics": decided.get("metrics", []),
@@ -424,7 +450,7 @@ def build_graph(
                           "target_statuses": decided.get("target_statuses", [])}}  # fmt: skip
 
     def retrieve(state: State) -> State:
-        context = build_context(state["question"], chunks, retriever, "retrieved",
+        context = chain.build_context(state["question"], chunks, retriever, "retrieved",
                                 settings["budget_words"])  # fmt: skip
         return {"context": context}
 
@@ -432,7 +458,14 @@ def build_graph(
         found = gather_facts(state["route"], state["doc_ids"], db_path)
         return {"facts": found, "attempts": 0, "problems": []}
 
+    def passages_answer(state: State) -> Answer:
+        question, docs = state["question"], state["doc_ids"]
+        return chain.answer_from_context(question, docs, state["context"], alone, ask=ask_model)
+
     def answer(state: State) -> State:
+        docs, attempts = state["doc_ids"], state["attempts"] + 1
+        if from_passages(docs, state["facts"]):
+            return {"result": passages_answer(state), "attempts": attempts}
         names = {d: report_name(d) for d in state["doc_ids"]}
         context_text, labels = passages(state["context"], names)
         facts_text = "\n".join(f.text for f in state["facts"]) or "(none)"
@@ -446,10 +479,17 @@ def build_graph(
                       facts=facts_text, context=context_text or "(none)",
                       question=state["question"], feedback=feedback)  # fmt: skip
         draft = ask_model(prompt, AnswerOutput, settings)
-        return {"draft": draft, "labels": labels, "attempts": state["attempts"] + 1,
+        if len(docs) == 1 and draft is not None and not draft.found:
+            # the values read did not answer it; the passages may (a metric near a KPI)
+            other = passages_answer(state)
+            if other.found:
+                return {"result": other, "attempts": attempts}
+        return {"draft": draft, "labels": labels, "attempts": attempts,
                 "context_text": facts_text + "\n\n" + context_text}  # fmt: skip
 
     def verify(state: State) -> State:
+        if state.get("result") is not None:
+            return {"problems": []}  # checked as it was written
         draft = state["draft"]
         if draft is None:
             return {"problems": ["The answer did not parse as the required JSON object."]}
@@ -500,7 +540,7 @@ def answer_question(
     settings: dict[str, Any] | None = None,
     ask: Ask | None = None,
     mode: str | None = None,  # noqa: ARG001 - the chain's signature, so evals can swap them
-) -> GraphAnswer:
+) -> GraphAnswer | Answer:
     """Run the query graph on one question over the reports in `doc_ids`."""
     docs = [doc_ids] if isinstance(doc_ids, str) else list(doc_ids)
     start = time.perf_counter()
@@ -509,8 +549,21 @@ def answer_question(
     return package(question, docs, state, round(time.perf_counter() - start, 1))
 
 
-def package(question: str, docs: Sequence[str], state: State, seconds: float) -> GraphAnswer:
+def with_values(cited: Sequence[str], sources: dict[str, Any]) -> tuple[str, ...]:
+    """The ids an answer cites, each computed fact followed by the values it was computed from: a
+    reader checks a change on the pages of its two values, whichever the model cited."""
+    out: dict[str, None] = {}
+    for i in cited:
+        out |= dict.fromkeys((i, *(v for v in getattr(sources[i], "made_of", ()) if v in sources)))
+    return tuple(out)
+
+
+def package(
+    question: str, docs: Sequence[str], state: State, seconds: float
+) -> GraphAnswer | Answer:
     """The answer from the graph's final state: its sources, citations and the numbers checked."""
+    if state.get("result") is not None:
+        return replace(state["result"], seconds=seconds)
     sources: dict[str, Any] = {c.chunk_id: c for c in state["context"]}
     sources |= {f.fact_id: f for f in state["facts"]}
     draft = state.get("draft")
@@ -529,7 +582,7 @@ def package(question: str, docs: Sequence[str], state: State, seconds: float) ->
         found=draft.found,
         value=draft.value,
         unit=draft.unit,
-        citations=tuple(dict.fromkeys(c for c in cited if c)),
+        citations=with_values([c for c in cited if c], sources),
         context=ids,
         context_text=state["context_text"],
         seconds=seconds,

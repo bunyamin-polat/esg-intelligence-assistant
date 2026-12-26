@@ -42,8 +42,9 @@ def kept(tmp_path, monkeypatch):
         return Understood(question)
 
     monkeypatch.setattr(understand, "understand", read)
+    monkeypatch.setattr(query.llm, "ask", Model())
     monkeypatch.setattr(chain, "build_context", lambda *args: CHUNKS)
-    monkeypatch.setattr(chain, "answer_from_context", lambda question, *args: Answer(
+    monkeypatch.setattr(chain, "answer_from_context", lambda question, *args, **kwargs: Answer(
         question, f"answer to {question}", True, None, None, (), (), "", 0.1))  # fmt: skip
     return heard
 
@@ -134,5 +135,6 @@ def test_nothing_of_one_question_stays_for_the_next(kept, monkeypatch) -> None:
     ask("Scope 1?")
     kept_state = state()
     assert isinstance(kept_state["result"], Answer) and kept_state["draft"] is None
-    assert kept_state["facts"] == [] and kept_state["problems"] == [] and kept_state["route"] == {}
+    assert kept_state["facts"] == [] and kept_state["problems"] == []
+    assert kept_state["route"]["intent"] == "text"  # this question's own
     assert [t.question for t in kept_state["turns"]] == ["What did they cut?", "Scope 1?"]

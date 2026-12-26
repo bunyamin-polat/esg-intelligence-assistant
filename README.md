@@ -75,8 +75,8 @@ The `llm` line of [`configs/models.yaml`](configs/models.yaml) names the model o
 
 1. **Built once, offline.** `make pipeline` reads each report with Docling: text, tables and the position of every element on its page. KPIs, entities, a summary and a search index are then built from the clean report at the same time. The results go into SQLite and ChromaDB.
 2. **Answered at request time.** A question is first written out in full, so a follow-up stands on its own.
-   - **One report:** a hybrid search (Voyage embeddings + BM25, then a reranker) finds the passages, and the model answers with their pages.
-   - **Several reports:** a LangGraph query graph takes the values and the companies' targets from SQLite. Code computes changes, rankings and sums.
+   - **Two lookups at once:** a LangGraph query graph takes the values and the companies' targets the question needs from SQLite, while a hybrid search (Voyage embeddings + BM25, then a reranker) finds passages.
+   - **Numbers by code:** changes, rankings and sums are computed by code. The model phrases the answer and cites the pages.
    - **Every answer:** code checks each number it writes against the text the model was given, and names any it cannot find.
 3. **Checked by a jury.** Reference sets and quality checks come from three model families (GPT, Gemini, Claude), two of which must agree. None of them is of the app's own model family (Qwen).
 
@@ -84,7 +84,7 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. The experiments (E1–E34) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. The experiments (E1–E35) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ Each choice was made by experiment against measured alternatives. The experiment
 
 - **English reports, US number format.** KPI tables are read as "12,952" and "1,234.5". A report that writes "1.234,5" gets no KPIs rather than wrong ones, and its page says why. Scanned pages without a text layer are not read (no OCR).
 - **Values as reported.** The figures are what each company reports about itself, shown with the report and page they come from, not verified facts.
-- **Calculated numbers.** An answer over one report may work out a change itself ("down about 81.6%"). That number is not written in the report, so the answer shows it under ⚠ as not found in its sources, even when the calculation is right. Across reports, code computes changes, rankings and sums.
+- **Calculated numbers.** Code computes the changes, rankings and sums of the thirteen KPIs. A change of a value outside them, such as energy per revenue, is worked out by the model on one report and shown under ⚠ as not found in its sources, even when the calculation is right.
 - **Memory.** Docling needs 9–13 GB on a report's heaviest pages, so the app builds one report at a time.
 - **The reports** stay the property of their publishers. The app downloads them from the companies' own sites ([`data/manifest.csv`](data/manifest.csv)), and this repository does not redistribute them.
 

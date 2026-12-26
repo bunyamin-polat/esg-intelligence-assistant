@@ -1,14 +1,12 @@
 """The one entry point for answering a question, for the app and its API.
 
-A question over one report goes to the Phase 4 chain (esg.qa.answer); one over several reports
-goes to the query graph (esg.qa.graph). E17b chose the split: on one report the chain is as
-accurate (1.000 / 0.991 against 1.000 / 0.995) and two to three times faster, since the graph
-also routes the question; across three reports the graph answers 0.990 / 1.000 where the chain
-answers 0.608 / 0.359, in the same time. `qa_graph.use_for: every_question` in
-configs/models.yaml sends every question to the graph.
-
-Before that, every question is understood (esg.qa.understand): written in the reports' terms and
-standing on its own, or found off topic, which is answered without looking anything up.
+Every question goes through the flow of esg.qa.flow. It is understood first (esg.qa.understand):
+written in the reports' terms and standing on its own, or found off topic, which is answered without
+looking anything up. The query graph (esg.qa.graph) then answers it, over one report or several,
+from the values and targets of the database and the passages a search finds; a question over one
+report for which the database has nothing is answered from the passages alone (esg.qa.answer).
+Until E35 every question over one report was, and 18% of the answers were marked for a change the
+model had worked out itself.
 """
 
 from __future__ import annotations
@@ -17,13 +15,6 @@ import queue
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
-
-from esg import llm
-
-
-def uses_graph(doc_ids: Sequence[str], settings: dict[str, Any] | None = None) -> bool:
-    settings = settings or llm.model_config("qa_graph")
-    return len(doc_ids) > 1 or settings.get("use_for") == "every_question"
 
 
 def answer_in_conversation(

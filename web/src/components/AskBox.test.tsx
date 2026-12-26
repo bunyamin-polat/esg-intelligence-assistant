@@ -253,8 +253,7 @@ describe('AskBox progress', () => {
 
   it('says what is being done from the steps that ended', () => {
     expect(doing([], false)).toBe('Understanding the question…')
-    expect(doing(['understand'], false)).toBe('Searching the report…')
-    expect(doing(['understand', 'retrieve'], false)).toBe('Writing the answer…')
+    expect(doing(['understand', 'retrieve'], false)).toBe('Looking up values and passages in the report…')
     expect(doing(['understand', 'route'], true)).toBe('Looking up values and passages in the reports…')
     expect(doing(['understand', 'route', 'retrieve', 'facts'], true)).toBe('Writing the answer…')
     const written = ['understand', 'route', 'retrieve', 'facts', 'answer']

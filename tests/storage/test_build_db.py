@@ -3,9 +3,11 @@ import sqlite3
 from dataclasses import asdict
 from pathlib import Path
 
+import pytest
+
 from esg.extraction.records import Observation
 from esg.ingestion.manifest import load_reports
-from esg.storage.build_db import build
+from esg.storage.build_db import build, target_status
 
 
 def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> None:
@@ -140,3 +142,20 @@ def test_a_report_keeps_the_note_on_why_it_has_no_kpis(tmp_path: Path) -> None:
     with sqlite3.connect(db) as con:
         notes = dict(con.execute("SELECT doc_id, kpi_note FROM documents"))
     assert notes["amd_fy2025_crr"] == "No KPIs read" and notes["nvidia_fy2025_sr"] is None
+
+
+@pytest.mark.parametrize(
+    ("deadline", "status", "kept"),
+    [
+        ("2030", "not_met", "not_stated"),  # five years to go: short of it, not missed
+        ("FY30", "not_met", "not_stated"),
+        ("CY2030", "not_met", "not_stated"),
+        ("2025", "not_met", "not_met"),
+        ("FY24", "not_met", "not_met"),
+        ("", "not_met", "not_met"),  # the report says so and names no year
+        ("2030", "achieved", "achieved"),  # early
+        ("2030", "on_track", "on_track"),
+    ],
+)
+def test_no_target_is_missed_before_its_deadline(deadline: str, status: str, kept: str) -> None:
+    assert target_status({"target_year": deadline, "status": status}, 2025) == kept

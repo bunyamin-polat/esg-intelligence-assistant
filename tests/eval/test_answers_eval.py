@@ -102,3 +102,17 @@ def test_a_trend_needs_both_values_and_the_change_within_half_a_point() -> None:
     assert score(TREND, answer("Up 33.9%, to 12,952 MT."), CHUNKS)["correctness"] == 0.0
     filled = answer("From 9,672 to 12,952 MT, a large rise.", value=33.9)
     assert score(TREND, filled, CHUNKS)["correctness"] == 1.0
+
+
+def test_a_target_counts_on_its_page_and_a_computed_fact_on_none() -> None:
+    from types import SimpleNamespace
+
+    from esg.qa.graph import Fact
+
+    sources = {"t": Fact("t", "Target, NVIDIA: halve Scope 1", "r", (), (29,)),
+               "u": Fact("u", "Target, NVIDIA: reuse water", "r", (), (13,)),
+               "c": Fact("c", "Change in Scope 1: +8.9%")}  # fmt: skip
+    base = {**vars(answer("12,952", citations=("t", "c"))), "sources": sources}
+    assert score(NUMERIC, SimpleNamespace(**base), CHUNKS)["citation_precision"] == 1.0
+    base["citations"] = ("t", "u")
+    assert score(NUMERIC, SimpleNamespace(**base), CHUNKS)["citation_precision"] == 0.5

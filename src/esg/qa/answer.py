@@ -22,7 +22,7 @@ Report, p. 46)"), the prompt lists every report with its period, and the prompt 
 from __future__ import annotations
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -194,8 +194,10 @@ def answer_from_context(
     context: Sequence[Chunk],
     config: dict[str, Any] | None = None,
     mode: str | None = None,
+    ask: Callable[..., Any] | None = None,
 ) -> Answer:
     """The model's answer to `question` from the passages it is given."""
+    ask = ask or llm.ask
     config = config or llm.model_config("qa_answer")
     mode = mode or config["context"]
     names = {d: report_name(d) for d in docs} if len(docs) > 1 else None
@@ -205,9 +207,9 @@ def answer_from_context(
     run_config = config | {"num_ctx": config["full_num_ctx" if mode == "full" else "num_ctx"]}
     start = time.perf_counter()
     with tracing.span("answer", question=question, passages=len(context)) as span:
-        out = llm.ask(prompt, AnswerOutput, run_config)
+        out = ask(prompt, AnswerOutput, run_config)
         if out is not None and cut_off(out.answer):  # stopped mid-sentence: asked once more
-            out = llm.ask(prompt, AnswerOutput, run_config) or out
+            out = ask(prompt, AnswerOutput, run_config) or out
         tracing.outputs(span, out.model_dump() if out is not None else None)
     seconds = round(time.perf_counter() - start, 1)
     ids = tuple(c.chunk_id for c in context)

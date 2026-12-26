@@ -37,9 +37,11 @@ const SCOPE1: Comparison = {
   }],
 }
 
+const METRICS = [{ key: 'scope1', docs_with_values: ['nvidia_fy2025_sr', 'amazon_fy2025_sr'] }]
+
 function stubApi() {
   const fetch = vi.fn(async (url: string) => {
-    const body = url.startsWith('/api/compare') ? SCOPE1 : url === '/api/reports/nvidia_fy2025_sr' ? NVIDIA : REPORTS
+    const body = url.startsWith('/api/metrics') ? METRICS : url.startsWith('/api/compare') ? SCOPE1 : url === '/api/reports/nvidia_fy2025_sr' ? NVIDIA : REPORTS
     return { ok: true, json: async () => body }
   })
   vi.stubGlobal('fetch', fetch)
@@ -66,7 +68,7 @@ describe('AskPage', () => {
     renderAsk()
     expect(await screen.findByText(/Asking 2 reports: NVIDIA · 2025, Amazon · 2025/)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Which of NVIDIA and Amazon reported the highest Scope 1 emissions in its latest year?' }),
+      await screen.findByRole('button', { name: 'Which of NVIDIA and Amazon reported the highest Scope 1 emissions in its latest year?' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'The report in scope' })).not.toBeInTheDocument()
   })

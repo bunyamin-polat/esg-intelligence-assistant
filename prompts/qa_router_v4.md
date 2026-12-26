@@ -27,7 +27,8 @@ reports' KPI tables and which of their targets it needs. You do not answer it.
     value that is not one of the KPIs above.
 - metrics: the KPI keys the question needs, from the list above; empty for text. A part of a
   KPI is not that KPI: a single Scope 3 category such as "business travel" is text, not
-  scope3. Scope 2 without a method is scope2_market.
+  scope3. Nor is an intensity: energy or emissions per revenue, per product or per employee is
+  text. Scope 2 without a method is scope2_market.
 - companies: the companies the question names, as their keys; empty when it names none or
   means all reports in scope.
 - years: the fiscal years the question names, as four-digit numbers (FY25 is 2025); empty when it

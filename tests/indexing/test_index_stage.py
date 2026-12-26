@@ -91,3 +91,16 @@ def test_the_table_reader_is_part_of_the_index_fingerprint(monkeypatch, tmp_path
     index.inputs("d", tmp_path)
     # table rows are written by the table reader: a change to it rewrites the chunks (E29)
     assert {chunks, tables, pdf_tables, values} <= set(seen)
+
+
+def test_questions_that_come_at_once_open_the_store_one_at_a_time(tmp_path) -> None:
+    """ChromaDB's first client on a folder is not ready while another thread makes it: two
+    questions at the start of the app got "Could not connect to tenant"."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    pytest.importorskip("chromadb")
+    for n in range(5):
+        with ThreadPoolExecutor(8) as pool:
+            folder = tmp_path / str(n)
+            found = list(pool.map(lambda _, at=folder: index.store(at).count(), range(8)))
+        assert found == [0] * 8

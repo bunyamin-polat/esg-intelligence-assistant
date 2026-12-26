@@ -14,12 +14,14 @@ so a reader never sees half a database. Tables:
 - `summaries`: the method and model of each report's summary in data/processed/summaries
 - `summary_bullets`: the summary's bullets per topic (current state or targets), with their
   pages and the numbers not found on those pages
-- `targets`: the targets the summary lists (goal, level, base and target year, status, pages)
+- `targets`: the targets the summary lists (goal, level, base and target year, status, pages); one
+  whose deadline is after the report's year is never "not met" (`target_status`)
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -204,7 +206,7 @@ def build(
                 [row(record, schema) for record in records],
             )
             insert_entities(con, entities)
-            insert_summaries(con, summaries)
+            insert_summaries(con, summaries, {r.doc_id: r.coverage_fiscal_year for r in reports})
         con.close()
         tmp.replace(db_path)
     finally:
@@ -242,7 +244,24 @@ def insert_entities(con: sqlite3.Connection, entities: list[dict[str, Any]]) -> 
         )
 
 
-def insert_summaries(con: sqlite3.Connection, summaries: list[dict[str, Any]]) -> None:
+# The year of a deadline as reports write it: "2030", "FY30", "CY2030"
+DEADLINE = re.compile(r"\b(?:(20\d{2})|[FC]Y\s?'?(?:20)?(\d{2}))\b", re.IGNORECASE)
+
+
+def target_status(target: dict[str, Any], report_year: int | None) -> str:
+    """A target's status as summarized, but none is "not met" before its deadline: the model wrote
+    it for goals of 2030 that a 2025 report is still short of. Such a status is not stated; the
+    progress the report gives says how far it is."""
+    found = DEADLINE.search(target["target_year"])
+    year = int(found[1] or f"20{found[2]}") if found else None
+    early = year is not None and report_year is not None and year > report_year
+    return "not_stated" if target["status"] == "not_met" and early else target["status"]
+
+
+def insert_summaries(
+    con: sqlite3.Connection, summaries: list[dict[str, Any]], years: dict[str, int]
+) -> None:
+    """The summaries, their bullets and targets; `years` gives each report's fiscal year."""
     for s in summaries:
         values = (s["doc_id"], s["method"], s["model"])
         con.execute("INSERT INTO summaries VALUES (?, ?, ?)", values)
@@ -275,7 +294,7 @@ def insert_summaries(con: sqlite3.Connection, summaries: list[dict[str, Any]]) -
                     t["target_value"],
                     t["base_year"],
                     t["target_year"],
-                    t["status"],
+                    target_status(t, years.get(s["doc_id"])),
                     t["progress"],
                     json.dumps(t["pages"]),
                     json.dumps(t["unverified"]),

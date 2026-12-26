@@ -1,16 +1,14 @@
 """How a question is answered, as one LangGraph graph.
 
     understand ─┬─ off topic ──────────────────────────────────────────── off_topic ─┐
-                ├─ asked before ───────────────────────────────────────────── cached ─┤
-                ├─ one report ─── retrieve ── answer ─────────────────────────────────┤ remember
-                └─ several ────── query_graph ─────────────────────────── package ────┘
+                ├─ asked before ───────────────────────────────────────────── cached ─┤ remember
+                └─ else ───────── query_graph ─────────────────────────── package ────┘
                                   (route ∥ retrieve → facts → answer → verify, esg.qa.graph)
 
-The question is first understood (esg.qa.understand). Over one report it is answered from the
-passages the search finds (esg.qa.answer, the Phase 4 chain as two nodes); over several, the
-query graph runs as a subgraph and its final state is packaged as its answer. Running the graph
-with `run()` reports each step as it finishes, the query graph's own steps included, so the app
-can show the browser what is being done while the question is answered.
+The question is first understood (esg.qa.understand). Then the query graph runs as a subgraph, over
+one report or several, and its final state is packaged as its answer. Running the graph with
+`run()` reports each step as it finishes, the query graph's own steps included, so the app can
+show the browser what is being done while the question is answered.
 
 A question asked before, as understood, over the same reports and with nothing it depends on
 changed, gets the answer it got (`cached`, esg.qa.cache); `remember` keeps each new answer.
@@ -28,8 +26,7 @@ from typing import Annotated, Any
 
 from langgraph.graph import END, START, StateGraph
 
-from esg import llm, paths
-from esg.qa import answer as chain
+from esg import paths
 from esg.qa import cache
 from esg.qa import graph as query
 from esg.qa import understand as reading
@@ -42,7 +39,6 @@ class Flow(query.State, total=False):
     history: list[Any]  # earlier turns (esg.qa.understand.Turn), oldest first
     kind: str  # "reports" or "off_topic"
     started: float  # when the question was understood, for the query graph's seconds
-    result: Any  # the Answer or GraphAnswer
     cached: bool  # the answer was kept from the same question asked before
     fingerprint: str | None  # what the answer depends on, taken before it is written (cache)
     turns: Annotated[list[Any], operator.add]  # the conversation so far, kept by a checkpointer
@@ -57,9 +53,6 @@ ANEW = {  # what one question leaves in the state: cleared before the next is an
 def build(
     chunks: Sequence[Any], retriever: Any, db_path: Any = paths.DB, checkpointer: Any = None
 ) -> Any:
-    settings = llm.model_config("qa_answer")
-    mode = settings["context"]
-
     def understand(state: Flow) -> Flow:
         earlier = state.get("turns") or state.get("history", [])  # the server's, else the browser's
         before = cache.fingerprint(state["doc_ids"]) if cache.wanted() else None
@@ -76,22 +69,12 @@ def build(
             return "off_topic"
         if state.get("cached"):
             return "cached"
-        return "query_graph" if uses_graph(state["doc_ids"]) else "retrieve"
+        return "query_graph"
 
     def off_topic(state: Flow) -> Flow:
         from esg.qa.ask import off_topic as answer_off_topic
 
         return {"result": answer_off_topic(state["asked"])}
-
-    def retrieve(state: Flow) -> Flow:
-        found = chain.build_context(state["question"], chunks, retriever, mode,
-                                    settings["budget_words"])  # fmt: skip
-        return {"context": found}
-
-    def answer(state: Flow) -> Flow:
-        out = chain.answer_from_context(state["question"], state["doc_ids"], state["context"],
-                                        settings, mode)  # fmt: skip
-        return {"result": out}
 
     def package(state: Flow) -> Flow:
         seconds = round(time.perf_counter() - state["started"], 1)
@@ -115,27 +98,16 @@ def build(
     graph.add_node("understand", understand)
     graph.add_node("off_topic", off_topic)
     graph.add_node("cached", cached)
-    graph.add_node("retrieve", retrieve)
-    graph.add_node("answer", answer)
     graph.add_node("query_graph", query.build_graph(chunks, retriever, db_path))
     graph.add_node("package", package)
     graph.add_node("remember", remember)
     graph.add_edge(START, "understand")
-    graph.add_conditional_edges(
-        "understand", way, ["off_topic", "cached", "retrieve", "query_graph"]
-    )
-    graph.add_edge("retrieve", "answer")
+    graph.add_conditional_edges("understand", way, ["off_topic", "cached", "query_graph"])
     graph.add_edge("query_graph", "package")
-    for last in ("off_topic", "cached", "answer", "package"):
+    for last in ("off_topic", "cached", "package"):
         graph.add_edge(last, "remember")
     graph.add_edge("remember", END)
     return graph.compile(checkpointer=checkpointer)
-
-
-def uses_graph(doc_ids: Sequence[str]) -> bool:
-    from esg.qa.ask import uses_graph as several
-
-    return several(doc_ids)
 
 
 def run(

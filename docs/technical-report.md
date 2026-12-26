@@ -13,7 +13,7 @@ its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E34). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E35). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -245,16 +245,15 @@ Every question runs through one LangGraph flow (`esg.qa.flow`):
   up (E22–E23: 32 of 34 cases right).
 - **cached:** a question asked before over the same reports, with the same models, prompts, code
   and data, returns its kept answer: 10.3 s became 0.9 s.
-- **One report: the retrieval chain.** It searches, and the model answers from the passages with
-  the pages it used, or says that the report does not say.
-- **Several reports: the query graph** (`esg.qa.graph`), run as a subgraph.
-  - A router names the metrics, companies and years.
+- **The query graph** (`esg.qa.graph`), run as a subgraph, over one report or several.
+  - A router names the metrics, companies and years while a search finds passages.
   - Facts come from SQLite with page and cell, and code computes changes, conversions to a common
     unit, rankings and sums.
   - For a question about targets, the targets each company's newest report lists on the topic are
     facts too, with level, deadline, status and pages (E34: 0.83 → 0.94 on 13 questions).
   - The model phrases the answer from the facts and passages.
   - A verify step checks every number against the sources; on a miss, the model answers once more.
+  - When one report's database values do not answer a question, the passages alone do.
 - **remember:** a LangGraph checkpointer keeps the conversation by its id.
 
 The app streams each step to the page as it ends.
@@ -272,7 +271,11 @@ The questions were drafted from the KPI store the graph reads, so they ask only 
 pipeline had already read, which favours the graph. They show that one search cannot gather a table
 row per report; they say nothing about questions outside the KPI tables.
 
-On one report the chain is as accurate and 2–3 times faster, so it keeps those questions.
+**One report too (E35).** On one report the chain was as accurate and faster, so it first kept those
+questions. But it worked out changes itself, and 18% of its answers carried a warning for a number no
+source writes. With values from the database and passages as the fallback, 50 questions on the pilot
+are answered as well (0.998 as written, 0.990 reworded, against 1.000 and 0.991), 2% are marked, and
+an answer takes about 1.5 s longer.
 
 **Architecture over model scale (E19).**
 - With the retrieval chain, the five-company set scored 0.555 both with Qwen3.8 27B and with a much
@@ -399,8 +402,8 @@ The gate before `v1.0.0` (T192):
 | Entities | overlap F1 0.875 | pilot pages |
 | Question understanding, prompt injection | 13 of 13, 8 of 8 | fixed cases |
 
-Answer faithfulness by the jury (E19): 37 of 37 answers of the app's setup fully supported (the chain
-on one report, the graph across reports, Qwen3.8 27B). Over all 11 runs, which also cover the setups
+Answer faithfulness by the jury (E19): 37 of 37 answers of the query graph with Qwen3.8 27B fully
+supported, on one report and across five. Over all 11 runs, which also cover the setups
 it was compared with and ask the same 37 questions again, 185 of 199. Summaries: 92% of bullets supported, 99% of numbers found (E11).
 
 **Cost and time** (Qwen3.8 27B through OpenRouter):
@@ -459,8 +462,9 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 - **Language and format.** The KPI tables are read as English reports in US number format write
   them. The answer number check is also tuned to English writing (fiscal-year labels). Other
   formats fail closed, with no value rather than a wrong one, but they are not supported.
-- **Calculated numbers.** An answer over one report may calculate a change itself; the check cannot
-  tell a correct calculation from an invented number and shows it with a warning. A proposed fix
+- **Calculated numbers.** For a value outside the thirteen KPIs, such as energy per revenue, an answer
+  over one report may calculate a change itself; the check cannot tell a correct calculation from an
+  invented number and shows it with a warning. A proposed fix
   was set aside (D139): the model would declare where each number comes from, or how it was
   computed, and code would verify that exactly.
 - **Memory.** Docling needs 9–13 GB on long reports, so a machine with 8 GB cannot build them.

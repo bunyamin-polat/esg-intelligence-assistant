@@ -23,6 +23,7 @@ import hashlib
 import json
 import re
 import sys
+import threading
 import time
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -42,6 +43,9 @@ from esg.stages import code_fingerprint, each_document, only_run
 
 OUT_DIR = paths.CHUNKS
 INDEX_DIR = paths.INDEX
+# ChromaDB shares one client a folder, and is not ready while another thread makes it: questions
+# that come at once when the app has just started open it one after another
+OPENING = threading.Lock()
 COLLECTION = "chunks"  # one collection per embedding model: "chunks", "chunks__<model>"
 
 
@@ -72,11 +76,12 @@ def store(index_dir: Path = INDEX_DIR) -> Any:
     """The persistent ChromaDB collection of every report's chunk embeddings."""
     import chromadb  # the `index` dependency group
 
-    client = chromadb.PersistentClient(
-        path=str(index_dir / "chroma"), settings=chromadb.Settings(anonymized_telemetry=False)
-    )
     name = collection_name(retrieval.SETTINGS["embedding_model"])
-    return client.get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
+    with OPENING:
+        client = chromadb.PersistentClient(
+            path=str(index_dir / "chroma"), settings=chromadb.Settings(anonymized_telemetry=False)
+        )
+        return client.get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
 
 
 def is_stored(collection: Any, doc_id: str) -> bool:
