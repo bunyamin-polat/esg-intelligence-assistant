@@ -13,7 +13,7 @@ services:
     build: .
     image: esg-assistant
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"  # this computer only: the app has no login
     env_file:
       - path: .env
         required: false
@@ -39,7 +39,7 @@ services:
       --default-artifact-root ${PWD}/mlruns
       --allowed-hosts mlflow:5000,localhost:5001,127.0.0.1:5001
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - .:${PWD}
 

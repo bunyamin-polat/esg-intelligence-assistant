@@ -94,8 +94,8 @@ check-web:  ## Lint, type-check, test and build the web app (what CI runs for we
 docker-build:  ## Build the app image: the API serving the built web app (Docker must be running)
 	docker build -t esg-assistant .
 
-docker-run:  ## Run the image on http://localhost:8000 with ./data and .env; models cached in a volume
-	docker run --rm -p 8000:8000 --env-file .env -v "$(CURDIR)/data:/app/data" -v esg-models:/models esg-assistant
+docker-run:  ## Run the image on http://localhost:8000 (this computer only) with ./data and .env
+	docker run --rm -p 127.0.0.1:8000:8000 --env-file .env -v "$(CURDIR)/data:/app/data" -v esg-models:/models esg-assistant
 
 # --- Quality ----------------------------------------------------------------
 mlflow:  ## MLflow UI on http://localhost:5001 (5000 is taken by macOS AirPlay)
