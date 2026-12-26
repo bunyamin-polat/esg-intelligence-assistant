@@ -233,6 +233,8 @@ In Phase 4 every miss on the paraphrased questions was a passage the retriever d
 
 A question over several reports goes to a query graph (LangGraph, `esg.qa.graph`), because one search cannot bring the right table row of every report.
 - **Facts from the database:** the graph reads the values from the database, with page and table cell. Code puts them in one unit and computes changes, rankings and sums; the model only phrases them.
+- **Targets from the database:** a question about targets ("which climate targets have they missed?") gets the targets the summary of each company's newest report lists on the topic, with level, deadline, status and pages, alone or beside KPI values. On 13 such questions the share of right facts rose from 0.83 to 0.94 (E34).
+- **Cautions:** a value a check flagged, such as a Scope 2 whose table names no method, keeps its caution in the facts and under the answer.
 - **Number check:** code checks every number of the answer against its sources. On a miss the model answers once more, and a miss that stays is marked.
 
 On 17 questions across the five companies' latest reports (compare, trend, total and a future year no report holds), whose values come from the KPI store and were each confirmed on their table by a jury of three model families:

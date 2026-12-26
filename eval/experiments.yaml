@@ -165,3 +165,10 @@ experiments:
     decisions: [D148]
     mlflow: [kpi-extraction]
     section: Social and governance KPIs (E33)
+  - id: E34
+    area: Targets across reports
+    question: Does the query graph answer questions about targets better with the database's targets
+    chosen: Targets as facts beside the KPI values
+    decisions: [D149]
+    mlflow: [qa_corpus]
+    section: Targets across reports (E34)

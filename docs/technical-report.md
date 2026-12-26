@@ -13,7 +13,7 @@ its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E33). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E34). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -251,6 +251,8 @@ Every question runs through one LangGraph flow (`esg.qa.flow`):
   - A router names the metrics, companies and years.
   - Facts come from SQLite with page and cell, and code computes changes, conversions to a common
     unit, rankings and sums.
+  - For a question about targets, the targets each company's newest report lists on the topic are
+    facts too, with level, deadline, status and pages (E34: 0.83 → 0.94 on 13 questions).
   - The model phrases the answer from the facts and passages.
   - A verify step checks every number against the sources; on a miss, the model answers once more.
 - **remember:** a LangGraph checkpointer keeps the conversation by its id.
