@@ -15,6 +15,7 @@ export function examples(companies: string[], withKpis: string[] = companies): s
   return [
     `Which of ${list} reported the highest Scope 1 emissions in its latest year?`,
     `How did the Scope 3 emissions of ${list} change?`,
-    ...own,
+    `Which climate targets have ${list} met or missed?`,
+    own[1],
   ]
 }

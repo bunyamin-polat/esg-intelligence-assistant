@@ -42,3 +42,9 @@ def test_an_answer_may_name_the_pages_and_the_period_it_was_given() -> None:
 def test_a_value_after_a_page_is_still_a_value() -> None:
     source = "Scope 1, NVIDIA 2025 · Report, p. 29, 12,952 MT CO2e"
     assert verify.unsupported("12,952 MT CO2e", source, "?") == []
+
+
+def test_a_calendar_year_label_is_its_year() -> None:
+    source = "Target, Micron: net-zero Scope 1 and 2 · by CY50"
+    assert verify.unsupported("Micron aims for net zero by 2050.", source, "?") == []
+    assert verify.unsupported("By CY2050, not CY40.", source, "?") == ["2040"]

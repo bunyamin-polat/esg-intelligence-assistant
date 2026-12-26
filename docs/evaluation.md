@@ -2,9 +2,9 @@
 
 Every method, model and prompt choice in this project is an experiment. Each one has a question, alternatives including a simple baseline, the same gold set for every candidate, and a metric. All runs are logged to MLflow (`make mlflow` to browse). Development sets are used for tuning. A held-out test set is scored once, after the configuration is frozen, so the reported test score is not tuned to it.
 
-A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) tag.
+A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag.
 
-## Experiment summary (E1–E33)
+## Experiment summary (E1–E34)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -31,6 +31,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E31 | Summary call settings | One provider with thinking off and calls at once, against any provider at effort low, one call at a time | Any 8-bit provider, `low`, 1 at once | DeepInfra/Wafer, thinking `none`, 4 at once | Support `0.919` vs `0.868`, targets F1 `0.904` vs `0.857`, numbers found `1.000` both once the number check read fiscal-year labels; a 122-page report summarized **2.2× faster** |
 | E32 | Prompt injection | Can report text or a question steer the model? 8 attacks on the answer, the question step and the summary | Prompts without a guard: `7/8` (the summary followed the page every time) | One rule in each prompt that reads report text or a user's words | **`8/8`** in three runs; `make eval` unchanged (pilot answers `1.000` / `0.990`, `esg5` graph `1.000`) |
 | E33 | Social and governance KPIs | Which such metrics the reports' tables hold, and does the mapper read them? | Rules (F1 `0.23`) | Injury rate, women in the workforce, women on the board; `kpi_mapper_v2` and general reading rules | Blind F1 `0.842` on 51 jury-listed values, **`0.980`** after the rules; 0 wrong values; the environmental sets unchanged (`0.988`) |
+| E34 | Targets across reports | Does the query graph answer questions about targets better with the targets of the database? | The graph with KPI facts and passages (`0.825` on `targets5`) | Targets as facts, `qa_router_v3`, `qa_graph_v4` | `targets5` **`0.936`** (three runs), `esg5` stays `1.000` |
 
 ## KPI extraction
 
@@ -1196,4 +1197,29 @@ uv run python -m esg.eval.injection --check      # the configured prompts; every
 ```bash
 uv run python -m esg.eval.kpi_jury --doc nvidia_fy2025_sr --pages 33 35 36 --prompt kpi_jury_social_v1.md --out-dir eval/kpi_social
 uv run python -m esg.eval.kpi --method llm_mapper --split all --set social
+```
+
+## Targets across reports (E34)
+
+**Question.** The summaries list 519 targets with level, deadline, status and pages, but a question across companies saw only what one search brought. Does the query graph answer better when it reads them from the database?
+
+**Method.** The router (`qa_router_v3`) also names the topics whose targets a question needs and, if it asks for one, their status. Code then gives the targets the newest report of each company lists on those topics, beside any KPI facts, each with its pages; a company with none is stated. `qa_graph_v4` says what these facts are and that a caution is to be passed on.
+
+The set is `eval/qa_corpus/targets5.yaml`: the 13 questions of E26's multi-hop set that ask about targets or combine a KPI with one ("which company emitted most, and what is its net-zero year?"), two of them unanswerable. A jury confirmed their facts on the pages in E26. They were written before this change and are used as they were.
+
+| Graph | Correct, three runs | Mean | False "no answer" | `esg5`, three runs |
+| --- | --- | --- | --- | --- |
+| Before: KPI facts and passages | 0.872 · 0.821 · 0.782 | 0.825 | 0.09–0.18 | – |
+| **With targets** | 0.936 · 0.974 · 0.897 | **0.936** | 0.00–0.09 | 1.000 · 1.000 · 1.000 |
+
+**Findings.**
+
+1. **Lists became complete.** "Which companies reported a target as not met?" went from 0 of 3 facts in every run to all of them: no search brings every company's missed targets.
+2. **What still loses points** is a matter of reading. One question asks for a company's "latest reported" Scope 3 and the router asks for 2025, a year Equinix does not give; the answer says so. Another asks for a change "over the multi-year series" and gets the last two years.
+3. **The bounded agent of E26** scored 0.958 on the multi-hop questions, at about twice the time. With targets as facts, the fixed graph comes close without one.
+
+**Limitations.** Thirteen questions, so one moves the mean by 0.08. The targets were collected by a language model: their F1 against a jury's list was 0.71–0.93 on the pilot (E31). Their pages are cited, and a number not found on them is marked.
+
+```bash
+uv run python -m esg.eval.corpus --set targets5 --system graph --runs 3
 ```

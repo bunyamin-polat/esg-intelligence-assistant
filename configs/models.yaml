@@ -90,8 +90,8 @@ qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL fa
   seed: 42
   reasoning: false
   num_ctx: 16384  # passages within the budget, the facts and the prompt
-  router_prompt: qa_router_v2.md
-  prompt: qa_graph_v3.md  # v3: injection guard (T173); E17b: values with a change, found false when nothing is given
+  router_prompt: qa_router_v3.md  # v3: the targets a question needs too (E34)
+  prompt: qa_graph_v4.md  # v4: targets and cautions (E34); v3: injection guard (T173)
   budget_words: 1500  # the passages, as for the chain
   answer_again: 1  # times, when the check by code finds a problem
   use_for: several_reports  # E17b: one report -> the chain (as accurate, 2-3x faster) · every_question

@@ -467,7 +467,7 @@ function Sources({
 /** A passage's section heading and the start of its text; a fact is its text, without the
  * report and page the card already names. */
 function excerpt(c: Citation): [string, string] {
-  if (c.kind === 'fact') return ['', c.text.replace(/ · [^·]+, p\. \d+$/, '')]
+  if (c.kind === 'fact') return ['', c.text.replace(/ · [^·]+, pp?\. [\d, ]+$/, '')]
   const [first, ...rest] = c.text.split('\n')
   const body = rest.join(' ').replace(/\s+/g, ' ').trim()
   const [heading, words] = body ? [first.trim(), body] : ['', first.trim()]

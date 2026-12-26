@@ -142,6 +142,33 @@ def metric_series(db_path: Path, doc_id: str, metric: str) -> dict[int, dict[str
     return {y: {k: v for k, v in r.items() if k != "_rank"} for y, r in sorted(best.items())}
 
 
+def company_targets(
+    db_path: Path, doc_ids: Sequence[str]
+) -> dict[str, tuple[str, list[dict[str, Any]]]]:
+    """Each company's newest report among `doc_ids` that has a summary, and the targets it lists,
+    in the order of their pages: company -> (doc_id, targets), companies as in `doc_ids`."""
+    marks = ",".join("?" * len(doc_ids))
+    with closing(connect(db_path)) as con:
+        reports = con.execute(
+            "SELECT d.doc_id, d.company FROM documents d JOIN summaries s ON s.doc_id = d.doc_id"
+            f" WHERE d.doc_id IN ({marks}) ORDER BY d.coverage_fiscal_year, d.doc_id",
+            list(doc_ids),
+        ).fetchall()
+        newest = {company: doc_id for doc_id, company in reports}  # the last one is the newest
+        out = {}
+        for company in dict.fromkeys(d.split("_")[0] for d in doc_ids):
+            if company not in newest:
+                continue
+            rows = con.execute(
+                "SELECT * FROM targets WHERE doc_id = ? ORDER BY id", (newest[company],)
+            ).fetchall()
+            decoded = [
+                dict(r) | {k: json.loads(r[k]) for k in ("pages", "unverified")} for r in rows
+            ]
+            out[company] = (newest[company], decoded)
+    return out
+
+
 RESTATED = 0.005  # two values of a year more than 0.5 % apart: a report restated the other
 
 

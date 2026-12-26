@@ -36,6 +36,18 @@ const NAMES = { amazon_fy2025_sr: 'Amazon · 2025', nvidia_fy2025_sr: 'NVIDIA ·
 describe('AskBox', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('shows a target as a source with its first page', async () => {
+    const goal = 'Target, NVIDIA: Halve Scope 1 and 2 · level 50% · by FY30 · status new'
+    const target = { n: 1, id: 'target:nvidia_fy2025_sr:4', kind: 'fact' as const, doc_id: 'nvidia_fy2025_sr',
+      pages: [12, 39], text: `${goal} · NVIDIA, FY25 Sustainability Report, pp. 12, 39`, boxes: [] }
+    vi.stubGlobal('fetch', vi.fn(async () => streamed({ ...ANSWER, citations: [target] })))
+    inRouter(<AskBox chat docIds={['nvidia_fy2025_sr']} names={NAMES} placeholder="Ask" />)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Question' }), 'Targets?{Enter}')
+    const card = await screen.findByRole('button', { name: 'View source: NVIDIA · FY25, p. 12' })
+    expect(card).toHaveTextContent(goal)
+    expect(card).not.toHaveTextContent('Sustainability Report')
+  })
+
   it('says what a check flagged about the values an answer cites', async () => {
     const caution = 'Amazon 2025: The table does not say whether this is market- or location-based'
     vi.stubGlobal('fetch', vi.fn(async () => streamed({ ...ANSWER, cautions: [caution] })))
