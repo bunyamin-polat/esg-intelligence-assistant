@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from esg import paths
 
-Topic = Literal["climate", "energy", "water", "waste"]
+Topic = Literal["climate", "energy", "water", "waste", "social", "governance"]
 
 # Subscript and superscript digits, as PDFs set them in "CO₂e" or "m³".
 DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567890123456789")
@@ -46,16 +46,27 @@ CASED = [
 ]
 CO2E = re.compile(r"CO2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO2 eq
 PLURAL = re.compile(r"\b(ton|tonne|meter|metre|liter|litre|gallon)s\b")
+# "per 200,000 work hours", "per million hours worked" -> the hours alone
+PER_HOURS = re.compile(
+    r"\bper\s+(200,?000|1,?000,?000|(?:(?:1|one)\s+)?million)\b[^()]*?\bhours?\b(?:\s+worked)?",
+    re.IGNORECASE,
+)
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}  # a word before a known unit
 # "billions of gallons", "millions of" -> "billion gallons": the scale, said another way
 SCALE_OF = re.compile(r"\b(thousand|million|billion)s?(?:\s+of)?\b", re.IGNORECASE)
 
 
+def hours(match: re.Match[str]) -> str:
+    return "per 200000 hours" if match[1].startswith("200") else "per million hours"
+
+
 def unit_form(unit: str) -> str:
     """A unit without what does not change it: spacing, case, a plural, the way "CO2e" is
     written ("MTCO2-e" = "mt CO2e", "Metric ton" = "metric tons", "tCO₂-eq" = "tCO2e"), the
-    way a scale is said ("billions of gallons" = "billion gallons")."""
-    text = SCALE_OF.sub(r"\1", CO2E.sub("CO2e", unit.translate(DIGITS)))
+    way a scale is said ("billions of gallons" = "billion gallons"), the way hours worked are
+    ("per 200,000 work hours" = "per 200,000 hours")."""
+    text = PER_HOURS.sub(hours, unit.translate(DIGITS))
+    text = SCALE_OF.sub(r"\1", CO2E.sub("CO2e", text))
     for pattern, word in CASED:
         text = pattern.sub(word, text)
     return re.sub(r"\s+", "", PLURAL.sub(r"\1", text.casefold()))
@@ -66,6 +77,18 @@ class Dimension(BaseModel):
 
     unit: str  # the standard unit, used for storage and comparison
     units: dict[str, float]  # unit as written -> factor to the standard unit
+    implied: dict[str, str] = {}  # a standard a row may name -> the unit it sets
+
+    def implied_unit(self, text: str) -> str | None:
+        """The unit of a row that writes it in words outside parentheses ("Injury rate per million
+        hours worked") or names the standard that sets it ("TRIR")."""
+        written = PER_HOURS.search(text)
+        if written and self.factor(written[0]) is not None:
+            return written[0]
+        for name, unit in self.implied.items():
+            if re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE):
+                return unit
+        return None
 
     def forms(self) -> dict[str, float]:
         """`unit_form` of every unit the dimension lists -> its factor."""
@@ -104,14 +127,14 @@ class Schema(BaseModel):
     version: int
     dimensions: dict[str, Dimension]
     metrics: dict[str, Metric]
-    target_statuses: tuple[str, ...]
-    instruments: tuple[str, ...]
 
     @model_validator(mode="after")
     def _consistent(self) -> Schema:
         for key, dim in self.dimensions.items():
             if dim.factor(dim.unit) != 1:
                 raise ValueError(f"dimension {key}: standard unit {dim.unit!r} needs factor 1")
+            if unknown := [u for u in dim.implied.values() if dim.factor(u) is None]:
+                raise ValueError(f"dimension {key}: implied unit not listed: {unknown}")
             seen: dict[str, tuple[str, float]] = {}
             for unit, factor in dim.units.items():  # two spellings that read alike must agree
                 other, other_factor = seen.setdefault(unit_form(unit), (unit, factor))
@@ -144,6 +167,4 @@ def load_schema(path: Path = paths.KPI_SCHEMA) -> Schema:
         version=raw["version"],
         dimensions=raw["dimensions"],
         metrics=metrics,
-        target_statuses=raw["targets"]["statuses"],
-        instruments=raw["financial_commitments"]["instruments"],
     )

@@ -1,5 +1,5 @@
-# KPI schema: the environmental metrics the kpi stage extracts, with their units.
-# No social metrics. Loaded and checked by esg.extraction.schema.
+# KPI schema: the environmental, social and governance metrics the kpi stage extracts, with their
+# units. Loaded and checked by esg.extraction.schema.
 #
 # Per metric:
 #   name, topic, definition   shown to the model that maps table cells to metrics
@@ -8,7 +8,7 @@
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (only used to validate others)
-version: 5  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity
+version: 6  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity; 6: three social and governance metrics (D148)
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
@@ -76,6 +76,18 @@ dimensions:
     units:
       "%": 1
       percent: 1
+  # Cases per hours worked: OSHA counts per 200,000 hours (100 people working a year), the ILO
+  # and many European reports per million.
+  rate:
+    unit: per 200,000 hours
+    units:
+      per 200,000 hours: 1
+      per million hours: 0.2
+    # A row that writes no basis but names the standard that sets it
+    implied:
+      OSHA: per 200,000 hours
+      TRIR: per 200,000 hours
+      total recordable incident rate: per 200,000 hours
 
 metrics:
   # Climate: greenhouse gas emissions (GHG Protocol)
@@ -170,10 +182,38 @@ metrics:
     dimension: percent
     gri: "306-4"
 
-# Climate and environmental goals, read from text (Phase 3, step 6).
-targets:
-  statuses: [achieved, on_track, in_progress, not_met, not_stated]
+  # Social. Chosen as in D102, by what the corpus's tables hold: a recordable injury rate in three
+  # of the five companies' reports, women in the workforce in three.
+  injury_rate:
+    name: Recordable injury rate
+    topic: social
+    definition: >-
+      Work-related recordable injury (and illness) cases per hours worked, for all employees: the
+      total recordable incident rate (TRIR). A company-wide or global row wins over one of a
+      country. Not a number of cases, not the lost-time or days-away rate, not a rate of
+      contractors alone.
+    labels: [Total recordable incident rate, TRIR, OSHA recordable incident rate, Recordable injury rate, Recordable injury and illness case rate]
+    dimension: rate
+    gri: "403-9"
+  women_workforce_share:
+    name: Women in the workforce
+    topic: social
+    definition: >-
+      Women as a share of all employees, in percent: the "Female" or "Women" row of the whole
+      workforce by gender, or a headcount by gender row whose first figure is the women's share.
+      Not women among managers, leaders, engineers or technical roles, new hires, promotions or
+      leavers, not a turnover rate, not a pay ratio, not a number of employees.
+    labels: [Women in the workforce, Percentage of women in total workforce, Percentage of women in our global workforce, Women in global workforce, Total headcount by gender]
+    dimension: percent
+    gri: "405-1"
 
-# Money the company commits to environmental purposes, read from text (Phase 3, step 6).
-financial_commitments:
-  instruments: [green_bond, sustainability_bond, fund, investment, other]
+  # Governance
+  women_board_share:
+    name: Women on the board
+    topic: governance
+    definition: >-
+      Women as a share of the board of directors, in percent. Not executive officers or senior
+      management, and not the board's race, ethnicity or age groups.
+    labels: [Women on the board, Percentage of women on our board, Board of directors gender representation]
+    dimension: percent
+    gri: "405-1"

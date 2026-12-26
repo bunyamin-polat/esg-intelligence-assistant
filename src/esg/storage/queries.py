@@ -21,6 +21,7 @@ FLAG_TEXT = {
     "large_change": "More than a threefold change from the year before",
     "conflicting_values": "Another table of the report gives a different value",
     "method_not_stated": "The table does not say whether this is market- or location-based",
+    "part_of_company": "Covers a part of the company only, such as one country",
 }
 
 
