@@ -19,6 +19,7 @@ const REPORTS = [
   report('nvidia_fy2025_sr', 'nvidia', 'NVIDIA', false),
   report('amazon_fy2025_sr', 'amazon', 'Amazon', true),
   report('apple_fy2025_epr', 'apple', 'Apple', false, 0),
+  { ...report('intel_fy2025_crr', 'intel', 'Intel', false, 0), indexed: false },
 ]
 const METRICS: Metric[] = [
   { key: 'scope1', name: 'Scope 1 emissions', topic: 'climate', role: 'kpi', unit: 'tCO2e' },
@@ -81,7 +82,8 @@ describe('ComparePage', () => {
     const table = screen.getByRole('table')
     expect(within(table).getByRole('button', { name: '15,370,000' })).toBeInTheDocument()
     expect(within(table).getByText('+8.9%')).toBeInTheDocument()
-    expect(screen.getByText('Apple · not processed')).toBeInTheDocument()
+    expect(screen.getByText('Apple · 2025 has no KPI table')).toBeInTheDocument()
+    expect(screen.getByText('Intel · not processed')).toBeInTheDocument()
     expect(screen.getByText(/the month its year ends in differs/)).toBeInTheDocument()
   })
 
@@ -94,6 +96,57 @@ describe('ComparePage', () => {
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('img', { name: `Warning: ${said}` })).toHaveLength(3) // Amazon's years only
     expect(screen.getByText(/Check before comparing \(⚠\): Amazon: the table does not say/)).toBeInTheDocument()
+  })
+
+  it('names a company in scope whose report gives no KPIs, and the report that does', async () => {
+    const equinix = [report('equinix_fy2025_sr', 'equinix', 'Equinix', true, 0),
+                     { ...report('equinix_fy2024_sr', 'equinix', 'Equinix', true, 20), fiscal_year: 2024 }]
+    stubApi(COMPARISON, [...REPORTS, ...equinix])
+    renderAt('/compare')
+    await screen.findByRole('table')
+    expect(screen.getByText('Equinix · 2025 has no KPI table; its 2024 report does')).toBeInTheDocument()
+  })
+
+  it('draws a share from 0 to 100 and its change in points', async () => {
+    const share = (company: string, name: string, values: [number, number][]) => ({
+      ...COMPARISON.series[0], company, company_name: name, doc_id: `${company}_fy2025_sr`,
+      values: values.map(([year, v]) => ({ ...value(year, v, `${v}%`, '%', 30), unit_std: '%' })),
+    })
+    const series = [share('nvidia', 'NVIDIA', [[2023, 44], [2024, 76], [2025, 100]]),
+                    share('micron', 'Micron', [[2023, 4], [2024, 9], [2025, 3]])]
+    stubApi({ metric: 'renewable_electricity_share', name: 'Renewable electricity share', unit: '%', series })
+    renderAt('/compare?metric=renewable_electricity_share')
+    expect(await screen.findByRole('button', { name: 'Values' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/log scale/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Change since 2023, in points' }))
+    expect(screen.getByText('+56.0 pp (2025)')).toBeInTheDocument()
+    expect(screen.getByText('−1.0 pp (2025)')).toBeInTheDocument() // a fall is drawn below zero
+  })
+
+  it('starts the change at a year the companies share and names one without it', async () => {
+    const intel = { ...COMPARISON.series[0], company: 'intel', company_name: 'Intel', doc_id: 'intel_fy2021_upload',
+      values: [value(2020, 100, '100', 'MT CO2e', 9), value(2021, 90, '90', 'MT CO2e', 9)] }
+    stubApi({ ...COMPARISON, series: [...COMPARISON.series, intel] })
+    renderAt('/compare?view=index')
+    expect(await screen.findByRole('button', { name: 'Change, 2023 = 100' })).toBeInTheDocument()
+    expect(screen.getByText(/Not drawn, no 2023 value: Intel/)).toBeInTheDocument()
+  })
+
+  it('leaves out a value without a known unit instead of drawing it as zero', async () => {
+    const amd = { ...COMPARISON.series[0], company: 'amd', company_name: 'AMD', doc_id: 'amd_fy2025_crr',
+      values: [{ ...value(2023, 0, '6,074,646', '', 64), unit: null, value_std: null }, value(2024, 50, '50', 'MT CO2e', 9)] }
+    stubApi({ ...COMPARISON, series: [amd] })
+    const { container } = renderAt('/compare?view=index')
+    await screen.findByRole('table')
+    expect(screen.getByRole('button', { name: 'Change, 2024 = 100' })).toBeInTheDocument()
+    expect(container.querySelectorAll('figure circle')).toHaveLength(1)
+  })
+
+  it('says so when no report in scope gives the metric', async () => {
+    stubApi({ ...COMPARISON, series: COMPARISON.series.map((s) => ({ ...s, values: [] })) })
+    renderAt('/compare')
+    expect(await screen.findByText(/No report in scope gives this metric/)).toBeInTheDocument()
+    expect(screen.queryByText(/Infinity/)).not.toBeInTheDocument()
   })
 
   it('switches to the change since the common first year', async () => {

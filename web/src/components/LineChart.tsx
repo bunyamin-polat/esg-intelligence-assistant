@@ -19,6 +19,7 @@ const BOTTOM = 340
 const LABEL_GAP = 34
 
 function compact(v: number): string {
+  if (v < 0) return `−${compact(-v)}`
   if (v >= 1e9) return `${+(v / 1e9).toPrecision(3)}B`
   if (v >= 1e6) return `${+(v / 1e6).toPrecision(3)}M`
   if (v >= 1e3) return `${+(v / 1e3).toPrecision(3)}k`
@@ -58,11 +59,14 @@ export function LineChart({
     grid = []
     for (let e = lo; e <= hi; e++) grid.push({ y: y(10 ** e), label: compact(10 ** e), strong: e === lo })
   } else {
-    const step = niceStep(Math.max(...values, 1))
-    const top = Math.ceil(Math.max(...values, 1) / step) * step
-    y = (v) => BOTTOM - (v / top) * (BOTTOM - TOP)
+    // from zero, or from below it when a value fell under zero (a change in points)
+    const low = Math.min(...values, 0)
+    const high = Math.max(...values, low < 0 ? 0 : 1)
+    const step = niceStep(high - low)
+    const [from, to] = [Math.floor(low / step), Math.ceil(high / step)]
+    y = (v) => BOTTOM - ((v - from * step) / ((to - from) * step)) * (BOTTOM - TOP)
     grid = []
-    for (let v = 0; v <= top + step / 2; v += step) grid.push({ y: y(v), label: compact(v), strong: v === 0 })
+    for (let n = from; n <= to; n++) grid.push({ y: y(n * step), label: compact(n * step), strong: n === 0 })
   }
   const lines = series
     .map((s) => {
