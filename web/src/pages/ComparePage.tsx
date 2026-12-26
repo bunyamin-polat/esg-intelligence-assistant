@@ -274,6 +274,7 @@ function Results({
         />
         <span className="muted" style={{ fontSize: 12 }}>
           Values as reported, converted to {data.unit} by code. Select a point to see its cell on the page.
+          {missing.length > 0 && ` No value in the reports in scope: ${missing.map(shortName).join(', ')}.`}
           {unbased.length > 0 && ` Not drawn, no ${baseYear} value: ${unbased.map(shortName).join(', ')}.`}
           {zeroOnLog && ' A value of 0 cannot be drawn on a log scale: its line stops the year before.'}
         </span>
@@ -348,8 +349,8 @@ function Results({
         <div>
           <b>As reported</b>
           <span>
-            The companies’ own values, read from their tables with page and cell.
-            {missing.length > 0 && ` No value for this metric in ${missing.map(shortName).join(', ')}’s reports.`}
+            The companies’ own values, read from their tables with page and cell. A company without a value may give
+            one in another of its reports: tick it in the library.
           </span>
         </div>
         <div>
