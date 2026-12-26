@@ -4,6 +4,10 @@ Code checks every answer, over one report (the chain) or several (the query grap
 text the model was given: the reports' header, the facts and passages, and the question. A
 number that none of them writes is not found; the answer is kept and marked with it, so the app
 says which numbers it could not find rather than showing every answer as checked.
+
+The text also numbers its passages' pages and dates the reports' periods. Those are no values: an
+invented "81 %" must not pass because its passage stands on page 81. They only support an answer
+that names the same page or the same day.
 """
 
 from __future__ import annotations
@@ -17,6 +21,34 @@ from esg.summarization.check import years
 # of a name, not a value (nor is the rest of such a name read as a number of its own)
 NUMBER = re.compile(r"(?<![A-Za-z\d.,])\d[\d,]*(?:\.\d+)?")
 
+# a page number: never the start of a value ("p. 29, 12,952" names page 29 alone)
+PAGE = r"\d{1,3}(?![\d%]|[.,]\d)"
+# a reference to pages: "p. 29", "pp. 11, 30", "page 29"
+PAGES = re.compile(rf"\b(?:pp?\.|pages?)\s*({PAGE}(?:\s*(?:,|–|-|and|&)\s*{PAGE})*)", re.IGNORECASE)
+ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH = rf"({'|'.join(MONTHS)})[a-z]*\.?"
+DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+DAY_OF_MONTH = re.compile(rf"\b(?:{MONTH}\s+{DAY}|{DAY}\s+{MONTH})\b(?![.,]\d)", re.IGNORECASE)
+
+
+def pages_named(text: str) -> list[str]:
+    return [n for found in PAGES.findall(text) for n in re.findall(r"\d+", found)]
+
+
+def without_dates(text: str, days: set[tuple[int, int]]) -> str:
+    """The text with each ISO date, and each day of a month among `days`, left as its year or
+    month alone."""
+
+    def month(m: re.Match[str]) -> str:
+        name, day = (m[1], m[2]) if m[1] else (m[4], m[3])
+        return name if (MONTHS.index(name[:3].lower()) + 1, int(day)) in days else m[0]
+
+    def iso(m: re.Match[str]) -> str:
+        return m[1] if (int(m[2]), int(m[3])) in days else m[0]
+
+    return DAY_OF_MONTH.sub(month, ISO_DATE.sub(iso, text))
+
 
 def plain_numbers(text: str) -> list[str]:
     """The numbers `text` writes, without thousands separators, a fiscal-year label as its year
@@ -25,12 +57,17 @@ def plain_numbers(text: str) -> list[str]:
 
 
 def unsupported(answer: str, source: str, question: str) -> list[str]:
-    """The numbers of the answer that neither the source text nor the question write."""
-    known = set(plain_numbers(source)) | set(plain_numbers(question)) | set(grouped(source))
+    """The numbers of the answer that neither the source text nor the question write, then the
+    pages it names that the source does not."""
+    days = {(int(m[2]), int(m[3])) for m in ISO_DATE.finditer(source)}
+    given = without_dates(PAGES.sub(" ", source), days)
+    known = set(plain_numbers(given)) | set(plain_numbers(question)) | set(grouped(given))
     known |= {n.rstrip("0").rstrip(".") for n in known if "." in n}
     out = []
-    for n in plain_numbers(answer):
+    for n in plain_numbers(without_dates(PAGES.sub(" ", answer), days)):
         bare = n.rstrip("0").rstrip(".") if "." in n else n
         if n not in known and bare not in known:
             out.append(n)
+    pages = set(pages_named(source)) | set(pages_named(question))
+    out += [n for n in pages_named(answer) if n not in pages]
     return list(dict.fromkeys(out))
