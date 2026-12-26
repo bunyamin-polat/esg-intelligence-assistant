@@ -59,7 +59,28 @@ def test_the_fingerprint_follows_the_number_check_and_the_search(monkeypatch) ->
     monkeypatch.setattr("esg.stages.code_fingerprint", fingerprint)
     cache.fingerprint([NVIDIA])
     assert {"esg.qa.verify", "esg.numbers", "esg.summarization.check", "esg.indexing.retrieval",
-            "esg.indexing.rerank", "esg.indexing.index"} <= set(seen)  # fmt: skip
+            "esg.indexing.rerank", "esg.indexing.index", "esg.storage.queries",
+            "esg.extraction.schema", "esg.ingestion.manifest"} <= set(seen)  # fmt: skip
+
+
+def test_the_fingerprint_follows_the_catalogue(tmp_path, monkeypatch) -> None:
+    """A report's title and period and a company's name are in the prompt and the answer."""
+    before = cache.fingerprint([NVIDIA])
+    changed = tmp_path / "manifest.csv"
+    changed.write_bytes(cache.paths.MANIFEST.read_bytes() + b"\n")
+    monkeypatch.setattr("esg.paths.MANIFEST", changed)
+    assert cache.fingerprint([NVIDIA]) != before
+
+
+def test_an_answer_from_before_a_build_is_not_kept_after_it(monkeypatch) -> None:
+    built = ["before"]
+    monkeypatch.setattr(cache, "fingerprint", lambda docs: built[-1])
+    monkeypatch.setattr(understand, "understand", lambda q, history, d: Understood(q))
+    monkeypatch.setattr(chain, "build_context", lambda *args: [CHUNK])
+    # a build ends while the model writes
+    monkeypatch.setattr(chain, "answer_from_context", lambda *args: built.append("after") or ANSWER)
+    flow.run("Scope 1?", [NVIDIA], [], [CHUNK], Retriever())
+    assert cache.lookup("Scope 1?", [NVIDIA], print_="after") is None
 
 
 def test_a_question_asked_again_is_answered_from_the_cache(monkeypatch) -> None:
