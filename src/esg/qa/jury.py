@@ -36,6 +36,7 @@ from esg import llm, paths
 
 PATH = paths.DATA / "app" / "jury.sqlite"
 ROLE = "qa_jury"
+CALL_SETTINGS = ("timeout", "retries")  # of a role: they change no verdict
 KEEP_DAYS = 30  # an answer is kept this long for the jury to be asked about it
 SCHEMA = """
 create table if not exists answers (
@@ -172,9 +173,11 @@ def kept(answer_id: str, path: Path | None = None) -> Kept | None:
 
 
 def key(found: Kept, role: Mapping[str, Any]) -> str:
-    """What a verdict depends on: the prompt, the jurors and their settings, and the answer."""
+    """What a verdict depends on: the prompt, the jurors and their settings, and the answer; not
+    how long a call may wait."""
     prompt = (llm.PROMPTS / role["prompt"]).read_text(encoding="utf-8")
-    parts = [prompt, dict(role), found.question, found.answer, found.found, list(found.doc_ids),
+    asked = {k: v for k, v in role.items() if k not in CALL_SETTINGS}
+    parts = [prompt, asked, found.question, found.answer, found.found, list(found.doc_ids),
              found.system, found.context]  # fmt: skip
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 

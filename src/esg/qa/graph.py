@@ -406,7 +406,8 @@ def build_graph(
         return {"problems": problems}
 
     def next_step(state: State) -> str:
-        return "answer" if state["problems"] and state["attempts"] <= settings["retries"] else END
+        again = state["attempts"] <= settings["answer_again"]
+        return "answer" if state["problems"] and again else END
 
     graph = StateGraph(State)
     graph.add_node("route", route)

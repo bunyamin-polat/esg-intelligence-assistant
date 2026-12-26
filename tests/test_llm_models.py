@@ -37,3 +37,9 @@ def test_a_server_of_your_own_is_called_at_its_address_with_its_key(monkeypatch)
     assert chat.max_tokens == 512 and chat.openai_api_key.get_secret_value() == "k"
     assert retrieval.prompts_of("mine:bge-m3") == ("{text}", "{text}")
     assert retrieval.prompts_of("ollama:embeddinggemma-2:740m")[0].startswith("task:")
+
+
+def test_no_role_someone_waits_for_waits_as_long_as_a_build() -> None:
+    for role in ("qa_answer", "qa_understand", "qa_graph", "qa_jury"):
+        config = llm.models()[role]
+        assert config["timeout"] * (config["retries"] + 1) <= 180, role  # seconds, at worst

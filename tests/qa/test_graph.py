@@ -166,6 +166,14 @@ def test_an_answer_still_wrong_after_the_retry_is_marked(db: Path) -> None:
     assert out.found and out.answer == "About 16,000,000 t."
 
 
+def test_answering_again_and_retrying_a_call_are_set_apart(db: Path) -> None:
+    wrong = {"answer": "About 16,000,000 t.", "found": True, "citations": ["F7"]}
+    settings = graph.config() | {"answer_again": 0}
+    out = graph.answer_question("Who?", DOCS, CHUNKS, Retriever(), db, settings,
+                                ask=Model(COMPARE, [wrong]))  # fmt: skip
+    assert out.attempts == 1 and settings["retries"] == 1
+
+
 def test_a_change_runs_from_the_earlier_year_whatever_the_order_asked(db: Path) -> None:
     route = COMPARE | {"intent": "trend", "years": [2025, 2024], "companies": ["nvidia"]}
     texts = [f.text for f in graph.gather_facts(route, DOCS, db)]
