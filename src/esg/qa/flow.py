@@ -100,7 +100,8 @@ def build(
     def remember(state: Flow) -> Flow:
         if state["kind"] == "reports" and not state.get("cached") and cache.wanted():
             cache.keep(state["question"], state["doc_ids"], state["result"])
-        turn = reading.Turn(state["asked"], state["result"].answer)
+        # as understood: the next follow-up builds on a question that names what it is about
+        turn = reading.Turn(state["question"], state["result"].answer)
         if not state.get("turns") and state.get("history"):  # the browser's turns come first
             return {"turns": [*state["history"], turn]}
         return {"turns": [turn]}
