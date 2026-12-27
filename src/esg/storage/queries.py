@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from esg import paths
+from esg.extraction.checks import COMPUTED
 from esg.extraction.schema import load_schema
 
 # What each check flag (esg.extraction.checks) means, for people.
@@ -22,6 +23,7 @@ FLAG_TEXT = {
     "conflicting_values": "Another table of the report gives a different value",
     "method_not_stated": "The table does not say whether this is market- or location-based",
     "part_of_company": "Covers a part of the company only, such as one country",
+    "computed_share": "Computed by the app from the numbers of women and men in the table",
 }
 
 
@@ -176,9 +178,10 @@ def company_series(
     db_path: Path, doc_ids: Sequence[str], metric: str
 ) -> dict[str, dict[int, dict[str, Any]]]:
     """One series per company of `doc_ids` (D95), in their order: each year's value from the
-    newest report that gives it with a unit, its company's latest statement of that year. Older
-    reports that gave another value are listed under `restated`, each with its report, value
-    and page, so an answer can say "as restated in ..."."""
+    newest report that gives it with a unit, its company's latest statement of that year; a share
+    code computed only where no report states it. Older reports that gave another value are
+    listed under `restated`, each with its report, value and page, so an answer can say "as
+    restated in ..."."""
     with closing(connect(db_path)) as con:
         marks = ",".join("?" * len(doc_ids))
         rows = con.execute(
@@ -198,6 +201,8 @@ def company_series(
         merged: dict[int, dict[str, Any]] = {}
         for year in sorted({y for series in per_doc.values() for y in series}):
             given = [per_doc[d][year] for d in newest_first if year in per_doc[d]]
+            stated = [r for r in given if COMPUTED not in r["flags"]]
+            given = stated or given
             chosen = next((r for r in given if r["value_std"] is not None), given[0])
             merged[year] = chosen | {"restated": [
                 {"doc_id": r["doc_id"], "value_std": r["value_std"], "written": written(r),
@@ -238,7 +243,10 @@ def kpi_notes(db_path: Path) -> dict[str, str]:
 
 
 def written(row: dict[str, Any]) -> str:
-    """A value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952"."""
+    """A value as its cell writes it, without a footnote marker: "12,952 1" -> "12,952". A share
+    code computed is no cell's text: its cell holds the number of women."""
+    if COMPUTED in (row.get("flags") or []):
+        return f"{row['value']:g}%"
     text = " ".join(row["cell_text"].split())
     marker = row.get("footnote")
     if marker and text.endswith(" " + marker):

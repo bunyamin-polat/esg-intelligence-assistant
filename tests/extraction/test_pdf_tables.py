@@ -6,7 +6,7 @@ from fpdf import FPDF
 
 from esg import llm
 from esg.extraction import mapper
-from esg.extraction.pdf_tables import readable
+from esg.extraction.pdf_tables import carry_headers, readable
 from esg.extraction.schema import load_schema
 from esg.extraction.values import parse_value
 
@@ -132,3 +132,54 @@ def test_a_footnote_digit_drawn_smaller_and_raised_stays_apart(monkeypatch) -> N
     monkeypatch.setattr(pdf_tables, "page_chars", lambda path, page: chars)
     assert cell_text(Path("x.pdf"), 1, [0, 100, 25, 118]) == "3.31 1"
     assert cell_text(Path("x.pdf"), 1, [40, 100, 55, 118]) == "CO2"
+
+
+def test_rows_between_the_year_line_and_a_piece_belong_to_the_table(water_pdf: Path) -> None:
+    lower = piece(4) | {"bbox": [30.0, 128.0, 600.0, 150.0]}  # the parser took the last row alone
+    table, grid, _ = readable(lower, water_pdf)
+    assert [grid.text(r, 0) for r in grid.rows] == ["Metric", "Water withdrawal", "Scope 1"]
+    assert grid.text(1, 1) == "409,814" and table["element_id"] == "#/tables/5"
+
+
+def paged(
+    page: int, rows: list[list[str]], section: str = "Environmental data", shift: float = 0.0
+):
+    cells = [
+        {"row": r, "col": c, "text": text,
+         "bbox": [100.0 * c + shift, 20.0 * r, 100.0 * c + 60 + shift, 20.0 * r + 10]}
+        for r, row in enumerate(rows) for c, text in enumerate(row)
+    ]  # fmt: skip
+    return {"type": "table", "page": page, "element_id": f"#/tables/{page}", "cells": cells,
+            "bbox": [0.0, 0.0, 400.0, 200.0], "section_path": [section]}  # fmt: skip
+
+
+REST = [["Total Scope 1 Emissions (MTCO2e)", "2,335", "2,892"], ["Atlanta", "43", "7 64"]]
+
+
+def test_a_table_that_goes_on_over_the_page_keeps_its_years() -> None:
+    first = paged(86, [["", "2020", "2021"], ["Total Absolute Energy Use (GWh)", "124", "108"]])
+    text = {"type": "text", "page": 87, "text": "a caption", "bbox": [0, 0, 1, 1]}
+    elements = [first, text, paged(87, REST), paged(88, REST)]
+    out = carry_headers(elements, None)
+    assert out[0] is first and out[1] is text
+    for table in out[2:]:  # page 88 takes them from page 87, which has them from page 86
+        _, grid, lay = readable(table, None)
+        assert lay.years == {1: 2020, 2: 2021} and lay.header_row == -1
+        assert (grid.text(0, 0), grid.text(0, 2)) == (REST[0][0], "2,892")
+
+
+@pytest.mark.parametrize(
+    "rest",
+    [
+        paged(88, REST),  # a page lies between
+        paged(87, REST, section="Social data"),
+        paged(87, [[*row, "x"] for row in REST]),  # another number of columns
+        paged(87, REST, shift=60.0),  # its columns stand elsewhere
+        paged(87, [["Goal", "Actions", "Status"], ["Cut emissions", "New tools", "On track"]]),
+        paged(87, [["", "FY22", "Target"], *REST]),  # it names a year of its own
+    ],
+    ids=["page", "section", "columns", "place", "words", "own year"],
+)
+def test_another_table_takes_no_years_from_the_page_before(rest) -> None:
+    first = paged(86, [["", "2020", "2021"], ["Total Absolute Energy Use (GWh)", "124", "108"]])
+    assert carry_headers([first, rest], None)[1] is rest

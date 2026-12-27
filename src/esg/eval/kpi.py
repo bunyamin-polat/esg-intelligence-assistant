@@ -11,7 +11,8 @@ two tables counts once.
 - errors: wrong_value (metric and year in gold, other value), no_unit (no unit found, so no
   standard value), extra (metric and year not in gold), missing (gold fact not found)
 - ungrounded: predicted values that the cited cell does not hold; zero for the rules by
-  construction, the measure that matters once an LLM writes values
+  construction, the measure that matters once an LLM writes values. A share code computed from
+  numbers of employees (`computed_share`) is not one: its cell holds the number of women
 - out_of_scope: predictions on pages a gold file does not cover (its `pages`), not scored;
   methods only see the tables on those pages anyway, so an LLM is not asked in vain
 - variant: values on a company-specific boundary (Alphabet's "Ambition-based"), not scored
@@ -192,7 +193,8 @@ def score(predicted: list[Observation], gold: Gold) -> Score:
         elif obs.flags:
             result.flagged_errors += 1
         cell = parse_value(obs.cell_text)
-        if cell is None or not same(cell.value, obs.value):
+        computed = checks.COMPUTED in obs.flags  # its cell holds one of the numbers behind it
+        if not computed and (cell is None or not same(cell.value, obs.value)):
             result.ungrounded += 1
         result.rows.append(
             {

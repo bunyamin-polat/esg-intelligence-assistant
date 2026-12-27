@@ -23,9 +23,9 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from esg import llm
-from esg.extraction import pdf_tables
-from esg.extraction.checks import method_not_stated, neighbour, part_of_company
-from esg.extraction.pdf_tables import readable
+from esg.extraction import counts, pdf_tables
+from esg.extraction.checks import method_not_stated, neighbour, other_method, part_of_company
+from esg.extraction.pdf_tables import carry_headers, readable
 from esg.extraction.records import Observation
 from esg.extraction.rules import match_metric
 from esg.extraction.schema import Schema
@@ -165,8 +165,10 @@ def checked_rows(
             grid, header_of(found, mapping.row), mapping.row
         ):
             stats["rejected_share_of_all_energy"] += 1
-        elif mapping.metric in OF_ALL_ENERGY and electricity_only(grid.text(mapping.row, 0)):
-            stats["rejected_electricity_only"] += 1
+        elif mapping.metric in OF_ALL_ENERGY and part_of_energy(grid.text(mapping.row, 0)):
+            stats["rejected_part_of_energy"] += 1
+        elif other_method(mapping.metric, grid.text(mapping.row, 0)):
+            stats["rejected_other_method"] += 1
         elif neighbour(
             mapping.metric,
             [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1], *section],
@@ -233,7 +235,8 @@ def apply_rows(
 ) -> list[Observation]:
     """Observations from the rows the model mapped, values read from the year columns. With the
     PDF, a value cell is read from its characters (`as_set`). A total row left unmapped that adds
-    up the table's Scope 1 and Scope 2 is read too (`scope_total`)."""
+    up the table's Scope 1 and Scope 2 is read too (`scope_total`), and a share of women that the
+    table gives as numbers of employees (`counts.shares`)."""
     out = []
     found = sections(grid, lay)
     mapped = set()
@@ -284,7 +287,9 @@ def apply_rows(
                 )
             )
     out += scope_total(doc_id, table, grid, found, out, mapped, schema, stats, pdf_path)
-    return out
+    computed = counts.shares(doc_id, table, grid, found, schema, section)
+    stats["share_of_counts"] += len(computed)
+    return out + computed
 
 
 OF_ELECTRICITY = ("renewable_electricity_share",)  # its definition: electricity, not all energy
@@ -311,12 +316,17 @@ def share_of_all_energy(grid: Grid, lay: Layout, row: int) -> bool:
 
 
 ENERGY = re.compile(r"\benergy\b", re.IGNORECASE)
+ASIDE = re.compile(r"\([^()]*\)")
+DIRECT = re.compile(r"\b(direct|indirect)\b", re.IGNORECASE)
 
 
-def electricity_only(label: str) -> bool:
-    """Whether a row names electricity and not energy: a part of the energy used, not the total
-    of fuels, electricity and heat (Equinix's "Electricity Consumption", T124)."""
-    return bool(ELECTRIC.search(label)) and not ENERGY.search(label)
+def part_of_energy(label: str) -> bool:
+    """Whether a row names a part of the energy used, not the total of fuels, electricity and heat:
+    electricity and not energy (Equinix's "Electricity Consumption", T124; what stands in
+    parentheses does not count, as in AMD's "Electricity (Indirect Energy, GWh)"), or direct or
+    indirect energy alone (AMD's "Energy Use (Direct)")."""
+    electricity = bool(ELECTRIC.search(label)) and not ENERGY.search(ASIDE.sub(" ", label))
+    return electricity or len({m.casefold() for m in DIRECT.findall(label)}) == 1
 
 
 TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)
@@ -414,6 +424,18 @@ def majority(answers: Sequence[Any], output: type[BaseModel]) -> Any:
     return output(rows=list(kept.values()))
 
 
+def once(found: list[Observation]) -> list[Observation]:
+    """Each cell's value once: two pieces of a table under one header both read the rows between
+    the header and the lower piece. Of two readings of a cell the one with a unit counts: the
+    share computed from a number of women, not the number the model took for a share."""
+    out: dict[tuple, Observation] = {}
+    for n, o in enumerate(found):
+        key = (o.metric, o.fiscal_year, o.page, o.bbox or n)
+        if key not in out or (out[key].value_std is None and o.value_std is not None):
+            out[key] = o
+    return list(out.values())
+
+
 def extract(
     method: str,
     doc_id: str,
@@ -444,7 +466,7 @@ def extract(
     pdf_path = pdf_of(doc_id) if pdf_fallback else None
     output, apply = output_model(tuple(schema.metrics)), apply_rows
     jobs = []
-    for table in elements:
+    for table in carry_headers(elements, pdf_path):
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):
             continue
         found = readable(table, pdf_path)
@@ -470,4 +492,4 @@ def extract(
             stats["invalid_output"] += 1
             continue
         out.extend(apply(doc_id, table, grid, lay, answer, schema, stats, one_row, pdf_path))
-    return out
+    return once(out)
