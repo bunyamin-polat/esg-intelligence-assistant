@@ -1,4 +1,5 @@
-"""The numbers an answer writes that its sources do not (T184).
+"""What code checks in an answer: the numbers its sources do not write (T184), and values it ranks
+that are written in different units.
 
 Code checks every answer, over one report (the chain) or several (the query graph), against the
 text the model was given: the reports' header, the facts and passages, and the question. A
@@ -8,12 +9,17 @@ says which numbers it could not find rather than showing every answer as checked
 The text also numbers its passages' pages and dates the reports' periods. Those are no values: an
 invented "81 %" must not pass because its passage stands on page 81. They only support an answer
 that names the same page or the same day.
+
+Companies write one quantity in units far apart ("62,033 thousand m³", "409,814 m³", "266 million
+liters"), and a model that ranks them by their numbers names the wrong one. For the KPIs the
+database puts them in one unit; for values of the text `in_one_unit` does (E36).
 """
 
 from __future__ import annotations
 
 import re
 
+from esg.extraction.schema import load_schema
 from esg.numbers import grouped
 from esg.summarization.check import years
 
@@ -74,3 +80,32 @@ def unsupported(answer: str, source: str, question: str) -> list[str]:
     pages = set(pages_named(source)) | set(pages_named(question))
     out += [n for n in pages_named(answer) if n not in pages]
     return list(dict.fromkeys(out))
+
+
+# words of a comparison: "the highest", "more than", "exceeds"
+RANKS = re.compile(
+    r"\b(?:(?:high|low|larg|small|great|bigg|few)(?:er|est)|most|least|more|less|exceed\w*)\b",
+    re.IGNORECASE,
+)
+UNIT_WORDS = 4  # the longest unit written: "thousand metric tons CO2e"
+
+
+def in_one_unit(answer: str) -> list[str]:
+    """For an answer that ranks quantities written in different units: each quantity with its value
+    in the standard unit of its dimension ("62,033 thousand m³ = 62,033,000 m3"); else nothing."""
+    if not RANKS.search(answer):
+        return []
+    out: dict[str, None] = {}
+    for dimension in load_schema().dimensions.values():
+        factors: dict[str, float] = {}
+        for found in NUMBER.finditer(answer):
+            words = re.split(r"\s*[,;()]|\.(?:\s|$)", answer[found.end() :], maxsplit=1)[0].split()
+            for n in range(min(UNIT_WORDS, len(words)), 0, -1):
+                unit = " ".join(words[:n])
+                if (factor := dimension.factor(unit)) is not None:
+                    value = float(found[0].replace(",", "")) * factor
+                    factors[f"{found[0]} {unit} = {value:,.10g} {dimension.unit}"] = factor
+                    break
+        if len(set(factors.values())) > 1:
+            out |= dict.fromkeys(factors)
+    return list(out)

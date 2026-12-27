@@ -18,8 +18,9 @@
   calculate. Numbers come from SQLite and code; the model phrases them. A question over one report
   for which the database gives nothing is answered from the passages alone (esg.qa.answer, E35).
 - verify: code checks every number in the answer against the facts and passages, and that the
-  citations exist. On a problem the model answers once more, told what was wrong; if the problem
-  stays, the answer is kept and marked unverified, with the numbers not found.
+  citations exist. An answer that ranks values of the text written in different units gets them
+  back in one unit (E36). On a problem the model answers once more, told what was wrong; if the
+  problem stays, the answer is kept and marked unverified, with the numbers not found.
 
 `python -m esg.qa.graph "question" --docs <doc_id> ...` asks one question from the shell.
 """
@@ -51,7 +52,7 @@ from esg.qa.answer import (
     report_name,
     report_period,
 )
-from esg.qa.verify import unsupported
+from esg.qa.verify import in_one_unit, unsupported
 from esg.storage.queries import company_series, company_targets, written
 
 INTENTS = ("metric", "trend", "compare", "text")
@@ -107,6 +108,7 @@ class State(TypedDict, total=False):
     context_text: str
     problems: list[str]
     attempts: int
+    one_unit: list[str]  # values the first answer ranked, put in one unit by code
     result: Any  # the Answer, when one report's passages alone answer (`from_passages`)
 
 
@@ -420,7 +422,12 @@ def across_reports(
 # --- verify -----------------------------------------------------------------------------------
 
 
-# the check itself is esg.qa.verify.unsupported, shared with the chain
+# the checks themselves are in esg.qa.verify; `unsupported` is shared with the chain
+
+
+def ranked_by_code(facts: Iterable[Fact]) -> bool:
+    """Whether the facts already rank the companies, in one unit."""
+    return any(f.fact_id.startswith("ranking:") for f in facts)
 
 
 # --- the graph --------------------------------------------------------------------------------
@@ -489,8 +496,9 @@ def build_graph(
             other = passages_answer(state)
             if other.found:
                 return {"result": other, "attempts": attempts}
+        read = [facts_text, context_text, *state.get("one_unit", [])]
         return {"draft": draft, "labels": labels, "attempts": attempts,
-                "context_text": facts_text + "\n\n" + context_text}  # fmt: skip
+                "context_text": "\n\n".join(read)}  # fmt: skip
 
     def verify(state: State) -> State:
         if state.get("result") is not None:
@@ -515,7 +523,13 @@ def build_graph(
             problems.append("These numbers are in neither the facts nor the passages: "
                             f"{', '.join(missing)}. Write numbers exactly as the facts write"
                             " them and do not calculate.")  # fmt: skip
-        return {"problems": problems}
+        first = state["attempts"] == 1 and draft.found and not ranked_by_code(state["facts"])
+        one_unit = in_one_unit(draft.answer) if first else []
+        if one_unit:
+            problems.append("The values you compare are written in different units. In one unit:"
+                            f" {'; '.join(one_unit)}. Compare them by these, and write each value"
+                            " as its report does.")  # fmt: skip
+        return {"problems": problems, "one_unit": one_unit or state.get("one_unit", [])}
 
     def next_step(state: State) -> str:
         again = state["attempts"] <= settings["answer_again"]
