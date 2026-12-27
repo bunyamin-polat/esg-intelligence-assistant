@@ -1,0 +1,148 @@
+# Blind KPI reference set: Broadcom, 2025 Corporate Responsibility Report
+# https://docs.broadcom.com/doc/corporate-responsibility-report
+# Written before the system read the report (E39): three model families (GPT, Gemini, Claude) each
+# read an image of every page below; a value needs two of three votes. No page, prompt or rule was
+# chosen after seeing what the system reads. Do not tune on this set.
+# The report writes its injury rate per 100 employees, who work 200,000 hours a year: OSHA's basis.
+doc_id: broadcom_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 18
+- 31
+- 62
+observations:
+- metric: energy_consumption
+  fiscal_year: 2025
+  value: 640515091
+  unit: kWh
+  page: 18
+  label: Total Energy Consumption
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.11
+  unit: per 200,000 hours
+  page: 31
+  label: Global total injury and illness recordable case rate
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.04
+  unit: per 200,000 hours
+  page: 31
+  label: Global total injury and illness recordable case rate
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.05
+  unit: per 200,000 hours
+  page: 31
+  label: Global total injury and illness recordable case rate
+  votes: 3
+- metric: scope1
+  fiscal_year: 2023
+  value: 58764
+  unit: tCO₂e
+  page: 62
+  label: Scope 1 Emissions
+  votes: 3
+- metric: scope1
+  fiscal_year: 2024
+  value: 53649
+  unit: tCO₂e
+  page: 62
+  label: Scope 1 Emissions
+  votes: 3
+- metric: scope1
+  fiscal_year: 2025
+  value: 44167
+  unit: tCO₂e
+  page: 62
+  label: Scope 1 Emissions
+  votes: 3
+- metric: scope1_2_market
+  fiscal_year: 2023
+  value: 198769
+  unit: tCO₂e
+  page: 62
+  label: Total Scope 1 and 2 Emissions (market-based)
+  votes: 3
+- metric: scope1_2_market
+  fiscal_year: 2024
+  value: 220401
+  unit: tCO₂e
+  page: 62
+  label: Total Scope 1 and 2 Emissions (market-based)
+  votes: 3
+- metric: scope1_2_market
+  fiscal_year: 2025
+  value: 180152
+  unit: tCO₂e
+  page: 62
+  label: Total Scope 1 and 2 Emissions (market-based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2023
+  value: 186061
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (location-based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2024
+  value: 247381
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (location-based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2025
+  value: 204014
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (location-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 140005
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 166752
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 135985
+  unit: tCO₂e
+  page: 62
+  label: Scope 2 Emissions (market-based)
+  votes: 3
+- metric: scope3
+  fiscal_year: 2023
+  value: 1847962
+  unit: tCO₂e
+  page: 62
+  label: Total Reported Scope 3 Emissions
+  votes: 3
+- metric: scope3
+  fiscal_year: 2024
+  value: 2410880
+  unit: tCO₂e
+  page: 62
+  label: Total Reported Scope 3 Emissions
+  votes: 3
+- metric: scope3
+  fiscal_year: 2025
+  value: 2909646
+  unit: tCO₂e
+  page: 62
+  label: Total Reported Scope 3 Emissions
+  votes: 3
