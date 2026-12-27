@@ -129,6 +129,29 @@ def one_series(numbers: list[str], extra: bool = False) -> Drawing:
     return d
 
 
+def test_a_total_beyond_a_stacked_bar_is_of_no_series(tmp_path: Path) -> None:
+    d = Drawing()  # the parts carry no numbers, only the total above them (Equinix FY2025)
+    for n, total in enumerate(["2,507", "2,509"]):
+        left = 120 + 90 * n
+        d.bar(GREEN, left, 390, left + 40, 400)
+        d.bar(PINK, left, 200, left + 40, 390)
+        d.word(total, left + 6, 186)
+        d.word(str(2024 + n), left + 9, 410)
+    d.legend({"Scope 1": GREEN, "Scope 2": PINK}, 280, 250)
+    assert d.read(tmp_path) == []
+
+
+def test_years_in_the_legend_are_no_axis(tmp_path: Path) -> None:
+    d = Drawing()  # two bars a region, one per year (Equinix's employees by region)
+    for n, (number, colour) in enumerate([("5,056", PINK), ("5,493", GREEN)]):
+        d.bar(colour, 120 + 60 * n, 200, 170 + 60 * n, 380)
+        d.word(number, 130 + 60 * n, 186)
+    d.word("Americas", 150, 384)
+    d.legend({"2021": PINK}, 130, 400)
+    d.legend({"2022": GREEN}, 190, 400)
+    assert d.read(tmp_path) == []
+
+
 def test_a_chart_without_a_legend_is_read_by_its_title(tmp_path: Path) -> None:
     [chart] = one_series(["6.7", "5.1", "4.7"]).read(tmp_path)
     grid = Grid.from_table(chart)

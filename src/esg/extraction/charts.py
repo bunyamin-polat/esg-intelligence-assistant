@@ -149,6 +149,33 @@ class Page:
                 return towards_foot((step + 1) * size / 8)  # further in: a bar's edge is a blend
         return None
 
+    def stacked(self, w: Word, axis: Axis, paper: Colour) -> bool:
+        """Whether the bar a number stands beyond has parts of several colours down to its foot:
+        then the number is their total, of no single series."""
+        label = min((y for y, _ in axis.years), key=lambda y: abs(axis.place(y) - axis.place(w)))
+        start, end = (w.left, label.right) if axis.lying else (w.bottom, label.top)
+        steps = [start + (end - start) * k / 60 for k in range(1, 60)]
+        seen = [self.at(s, middle(w)) if axis.lying else self.at(w.center, s) for s in steps]
+        parts: list[Colour] = []
+        for a, b in zip(seen, seen[1:], strict=False):  # two points alike: a part, not an edge
+            if (
+                apart(a, b) < 12
+                and apart(a, paper) >= SAME
+                and all(apart(a, p) >= SAME for p in parts)
+            ):
+                parts.append(a)
+        return len(parts) > 1
+
+    def square(self, w: Word) -> bool:
+        """Whether a filled mark stands left of a word: a stretch of one colour, which the thin
+        strokes of the word before it do not make."""
+        size, paper = w.bottom - w.top, self.ground(w)
+        seen = [self.at(w.left - k * size / 10, middle(w)) for k in range(1, 18)]
+        return any(
+            apart(a, b) < 12 and apart(b, c) < 12 and apart(b, paper) >= SAME
+            for a, b, c in zip(seen, seen[1:], seen[2:], strict=False)
+        )
+
     def mark(self, w: Word) -> Colour | None:
         """The colour of the legend's mark left of a word, if there is one."""
         size, paper = w.bottom - w.top, self.ground(w)
@@ -210,8 +237,8 @@ def read(
             loose.append(w)
         elif not any(between(axis, other, w) for other in others):  # else at another chart's axis
             numbers.append((w, year))
-    if len({year for _, year in numbers}) < 2:
-        return None
+    if len({year for _, year in numbers}) < 2 or all(page.square(w) for w, _ in axis.years):
+        return None  # years with marks are a legend: the bars stand for something else
     bounds = box_of([w for w, _ in numbers] + [w for w, _ in axis.years])
     legend: dict[str, Colour] = {}
     paper = page.ground(axis.years[0][0])
@@ -266,18 +293,26 @@ def by_colour(
 ) -> dict[str, dict[int, Word]]:
     """The numbers by series, told by the colour of their bars; nothing when one is not sure."""
     series: dict[str, dict[int, Word]] = {}
-    for w, year in sorted(numbers, key=lambda n: not page.on_bar(n[0], paper)):  # on bars first
+    totals: set[int] = set()  # years with a number beyond a bar of several parts
+    for w, year in numbers:
         colour = page.beside(w, axis.lying, paper)
         if colour is None:
             continue  # a number of the scale: it has no bar
+        if not page.on_bar(w, paper) and page.stacked(w, axis, paper):
+            totals.add(year)
+            continue
         close = sorted((apart(colour, c), name) for name, c in legend.items())
         if close[0][0] >= SAME or (len(close) > 1 and close[1][0] < SAME):
             return {}  # of no series, or of two of one colour
         row = series.setdefault(close[0][1], {})
         if year not in row:
             row[year] = w
-        elif page.on_bar(w, paper) or not page.on_bar(row[year], paper):
-            return {}  # two numbers alike; beyond a bar with its own number stands the total
+        else:
+            return {}  # two numbers of one series in a year
+    if any(name not in series for name in legend):
+        return {}  # a series without a number: another's may be a total with it
+    if any(year not in series[name] for year in totals for name in legend):
+        return {}  # a total, or a line's number at a bar: only beside every part's it is told
     return {name: row for name, row in series.items() if len(row) >= 2}
 
 
