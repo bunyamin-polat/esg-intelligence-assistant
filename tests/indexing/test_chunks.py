@@ -164,3 +164,13 @@ def test_a_table_without_years_is_rebuilt_from_the_pdf_when_one_is_given(monkeyp
     assert "Scope 1: FY25 12,952 1; FY24 11,896" in c.text
     [plain] = chunk_elements([broken], "section", tables="sentences")
     assert "Scope 1" not in plain.text
+
+
+def test_a_rows_chunk_says_the_unit_that_stands_above_its_table() -> None:
+    from esg.indexing.chunks import unit_above
+
+    table = {"section_path": ["Emissions"], "above": ["Emissions", "By type (MTCO 2 e)"]}
+    assert unit_above(table) == "By type (MTCO 2 e)"
+    assert unit_above(table | {"section_path": ["By type (MTCO 2 e)"]}) == ""  # already there
+    assert unit_above({"above": ["Our sites by region (2025)"]}) == ""  # no unit in it
+    assert unit_above({"above": ["We cut emissions (tCO2e) " + "at our sites " * 10]}) == ""

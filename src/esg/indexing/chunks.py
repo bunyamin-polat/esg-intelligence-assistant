@@ -24,18 +24,21 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 from esg.extraction import charts
 from esg.extraction.pdf_tables import carry_headers, readable
-from esg.extraction.tables import Grid, layout
+from esg.extraction.schema import Dimension, load_schema
+from esg.extraction.tables import Grid, layout, unit_candidates
 
 STRATEGIES = ("element", "fixed", "section")
 TABLES = ("markdown", "sentences", "rows")
 MIN_WORDS = 30
 SIZE = 380
 OVERLAP = 50
+TITLE_WORDS = 25  # a table's title; a longer text above it is a paragraph
 
 Box = tuple[int, tuple[float, ...]]  # page, [left, top, right, bottom] in PDF points
 
@@ -119,6 +122,22 @@ def table_sentences(
     return out
 
 
+@cache
+def dimensions() -> tuple[Dimension, ...]:
+    return tuple(load_schema().dimensions.values())
+
+
+def unit_above(table: dict[str, Any]) -> str:
+    """The title above a table when it writes the unit of its values ("GHG emissions (tCO2e)"),
+    which the rows then lack; "" when it is the section's own, already in the chunk."""
+    for text in reversed(table.get("above", [])):
+        if n_words(text) > TITLE_WORDS or text in (table.get("section_path") or []):
+            continue
+        if any(d.factor(u) is not None for u in unit_candidates(text) for d in dimensions()):
+            return text
+    return ""
+
+
 def grouped(
     groups: Iterable[list[dict]],
     doc_id: str,
@@ -133,6 +152,8 @@ def grouped(
         path = section_of(group[0])
         is_table = group[0]["type"] == "table" and tables != "markdown"
         lines = table_sentences(group[0], pdf_path) if is_table else []
+        if lines and (title := unit_above(group[0])):
+            path = f"{path}\n{title}" if path else title
         parts: list[tuple[str, tuple[Box, ...], int | None]]  # body, boxes, table row
         if tables == "rows" and lines:
             parts = [(line, boxes, row) for row, line, boxes in lines]
