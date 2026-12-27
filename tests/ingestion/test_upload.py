@@ -1,11 +1,12 @@
 import csv
+from dataclasses import replace
 from datetime import UTC, date
 from pathlib import Path
 
 import pytest
 import yaml
 
-from esg.ingestion.manifest import load_reports, parse_report
+from esg.ingestion.manifest import COLUMNS, load_manifest, load_reports, parse_report
 from esg.ingestion.register import add_to_registry, read_registry, register_pdf
 from esg.ingestion.upload import (
     MIN_ENGLISH,
@@ -86,6 +87,8 @@ def test_recognises_a_report_already_in_the_library(make_pdf, tmp_path: Path) ->
     add_to_registry(register_pdf(make_pdf("nvidia_fy2025_sr.pdf", pages), "official"), registry)
     same_text = make_pdf("other.pdf", pages, title="re-exported")
     assert inspect(same_text, registry, [], COMPANIES).duplicate == "nvidia_fy2025_sr"
+    kept_for_tests = replace(NVIDIA_FY2025, use="test")  # not in the library: it can be added
+    assert inspect(same_text, registry, [kept_for_tests], COMPANIES).duplicate is None
 
 
 def test_adds_a_new_company_and_its_report(make_pdf, tmp_path: Path) -> None:
@@ -116,6 +119,18 @@ def test_adds_a_new_company_and_its_report(make_pdf, tmp_path: Path) -> None:
 
     again = add(make_pdf("incoming/def.pdf", ["Acme other"]), ACME, reports=[report], **files)
     assert again.doc_id == "acme_fy2024_upload2"
+
+
+def test_an_upload_joins_a_manifest_that_marks_reports_for_the_tests(make_pdf, tmp_path) -> None:
+    manifest = tmp_path / "manifest.csv"
+    columns = [*COLUMNS[:-1], "use", COLUMNS[-1]]
+    old = "nestle_fy2023_upload,nestle,Report,sustainability,2023,2023-01-01,2023-12-31,2024,upload"
+    manifest.write_text(f"{','.join(columns)}\n{old},,test,tried\n")
+    add(make_pdf("incoming/abc.pdf", ["Acme report"]), ACME, tmp_path / "raw", manifest,
+        tmp_path / "companies.yaml", tmp_path / "registry.csv", [NVIDIA_FY2025])  # fmt: skip
+    nestle, acme = load_manifest(manifest)
+    assert (nestle.use, nestle.notes) == ("test", "tried")
+    assert (acme.use, acme.notes) == ("library", "uploaded through the app")
 
 
 def test_a_known_company_keeps_its_key(make_pdf, tmp_path: Path) -> None:

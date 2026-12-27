@@ -218,6 +218,9 @@ def inspect(
         report_type="environmental" if re.search(r"environment", text, re.I) else "sustainability",
         coverage=tuple(_coverage(companies[company])) if company else ("E", "S", "G"),
     )
+    # a report kept for the evaluation sets is not in the library: uploading it adds it
+    hidden = {r.doc_id for r in reports if r.use == "test"}
+    registered = [r for r in read_registry(registry) if r["doc_id"] not in hidden]
     notes = [] if row["text_fingerprint"] else ["No text on the first pages: a scanned PDF?"]
     share = english_share(first_pages_text(path))
     if share is not None and share < MIN_ENGLISH:
@@ -229,7 +232,7 @@ def inspect(
     return Inspection(
         upload_id=str(row["sha256"]),
         pages=int(row["n_pages"]),
-        duplicate=find_duplicate(row, read_registry(registry)),
+        duplicate=find_duplicate(row, registered),
         guess=guess,
         company=company,
         notes=notes,
@@ -328,8 +331,9 @@ def _add_company(path: Path, key: str, details: Details, coverage: list[str]) ->
 def _append_row(path: Path, report: Report) -> None:
     new = not path.is_file()
     path.parent.mkdir(parents=True, exist_ok=True)
+    columns = COLUMNS if new else path.read_text(encoding="utf-8").splitlines()[0].split(",")
     with path.open("a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+        writer = csv.DictWriter(f, fieldnames=columns)
         if new:
             writer.writeheader()
         writer.writerow({

@@ -2,6 +2,9 @@
 
 The manifest holds human-curated facts, one row per report. Facts computed from the PDF
 files live in the registry (see register.py).
+
+A report's `use` says what it is for: `library`, shown in the app, or `test`, built like the others
+but read by the evaluation sets alone. The column is optional, so an upload is always `library`.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ COLUMNS = (
 )
 REPORT_TYPES = frozenset({"environmental", "sustainability", "corporate_responsibility"})
 SOURCES = frozenset({"official", "responsibilityreports", "upload"})
+USES = frozenset({"library", "test"})
 DOC_ID = re.compile(r"^(?P<company>[a-z]+)_fy(?P<year>\d{4})_[a-z0-9]+$")
 
 
@@ -48,6 +52,7 @@ class Report:
     source: str
     source_url: str
     notes: str = ""
+    use: str = "library"
 
     def pdf_path(self, raw_root: Path | None = None) -> Path:
         """Where the PDF lives: data/raw/<source>/<doc_id>.pdf."""
@@ -83,6 +88,7 @@ def parse_report(row: dict[str, str]) -> Report:
         source=row["source"].strip(),
         source_url=row["source_url"].strip(),
         notes=row.get("notes", "").strip(),
+        use=(row.get("use") or "library").strip(),
     )
 
     if match["company"] != report.company:
@@ -95,6 +101,8 @@ def parse_report(row: dict[str, str]) -> Report:
         raise ValueError(f"report_type {report.report_type!r} not in {sorted(REPORT_TYPES)}")
     if report.source not in SOURCES:
         raise ValueError(f"source {report.source!r} not in {sorted(SOURCES)}")
+    if report.use not in USES:
+        raise ValueError(f"use {report.use!r} not in {sorted(USES)}")
     if report.period_start >= report.period_end:
         raise ValueError(f"period_start {report.period_start} is not before {report.period_end}")
     return report
@@ -105,7 +113,8 @@ def load_manifest(path: Path = paths.MANIFEST) -> list[Report]:
 
 
 def load_reports(manifest: Path = paths.MANIFEST, uploads: Path | None = None) -> list[Report]:
-    """Every report the app knows: the curated catalogue, then those uploaded through the app."""
+    """Every report there is: the curated catalogue, then those uploaded through the app. The app
+    shows those whose `use` is `library` (esg.api.library.documents)."""
     uploads = paths.UPLOAD_MANIFEST if uploads is None else uploads
     return load_manifest(manifest) + (load_manifest(uploads) if uploads.is_file() else [])
 

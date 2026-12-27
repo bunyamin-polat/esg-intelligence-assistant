@@ -17,10 +17,11 @@ chosen by an experiment against measured alternatives (E1–E36). The scoring us
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
-On the corpus of 25 reports (NVIDIA, AMD, Micron, Equinix and Amazon, FY2021–2025):
+The app's library holds 15 reports of three chip companies: NVIDIA, AMD and Micron, FY2021–2025. It was
+tested on these and on reports of five more companies:
 - KPI extraction reached F1 0.95 with no wrong value on test tables it had never seen, and read every
   gold value right after general rules for the errors those tables showed.
-- 17 of 17 KPI questions across the five companies are answered correctly, against 0.95 for plain
+- 17 of 17 KPI questions across five companies are answered correctly, against 0.95 for plain
   retrieval-augmented generation with the same search (0.57 before the search was improved). The
   questions were drafted from the KPI store the system reads.
 - All 37 answers of the app's own setup were fully supported by their sources, claim by claim,
@@ -66,16 +67,23 @@ deployment (decision D140: the app runs locally and in a Docker image).
 
 ### 2.1 Corpus
 
-The corpus covers five companies of the AI infrastructure chain, each with one yearly report that
-covers environment, social and governance in one document with its own data tables:
+The app's library covers three chip companies, each with one yearly report that covers environment,
+social and governance in one document with its own data tables:
 
 | Company | Role | Fiscal years |
 | --- | --- | --- |
 | NVIDIA | compute chips | FY2021–FY2025 (ends late January) |
 | AMD | compute chips | calendar 2021–2024, FY2025 (ends late December) |
 | Micron | memory | calendar 2021–2023, FY2024–FY2025 (ends late August) |
-| Equinix | data centres | 2021–2025 (calendar year) |
-| Amazon | cloud | 2021–2025 (calendar year) |
+
+NVIDIA and AMD design chips and have them made, while Micron runs its own factories. Its emissions and
+energy use are therefore far higher: a comparison shows this difference in business as much as anyone's
+progress.
+
+**Reports for testing only.** Ten more reports, of Amazon (cloud) and Equinix (data centres) for
+2021–2025, are built by the same pipeline and read by the evaluation sets, but the app does not list
+them. They were part of the library until the last version. Keeping them as test data shows how the
+system does on companies outside its library, and keeps every measured result valid.
 
 `data/manifest.csv` is the hand-curated catalogue, with one row per report from the company's
 official site. The `register` stage computes facts from each PDF: hash, page count, dates, cover
@@ -85,7 +93,7 @@ The reports stay the property of their publishers. The pipeline downloads them f
 URLs, and the repository does not redistribute them. A site that refuses automated download gets
 its PDF by hand; the project does not work around a refusal.
 
-Three further reports served as uploads the code had never seen: Alphabet's FY2025 Environmental
+Three further test reports served as uploads the code had never seen: Alphabet's FY2025 Environmental
 Report, Intel's 2021 report and Nestlé's 2023 report.
 
 ### 2.2 Pitfalls in the data
@@ -99,8 +107,8 @@ Five properties of the reports shaped the data model:
   show the exact period, and the model is told it with every question. The Compare chart puts
   values under one plain year and says that the month a year ends in differs, so two values of
   "2025" can cover periods up to eleven months apart.
-- **One report holds several years,** and later reports restate earlier values. In the corpus, 24
-  of 176 KPI values per company and year were restated. Every observation keeps its source report, and the
+- **One report holds several years,** and later reports restate earlier values. In the 25 reports,
+  24 of 176 KPI values per company and year were restated. Every observation keeps its source report, and the
   comparison takes each year from the newest report that gives it.
 - **Scope 2 comes market-based and location-based,** and some tables do not say which. A Scope 2
   value whose row, group rows and title name no method is flagged.
@@ -495,7 +503,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 ```bash
 make setup     # Python environment (Docling included)
 make app       # the app on http://localhost:8000; build reports from the Reports page
-make pipeline  # build all 25 catalogue reports (~2.5 h, ~$7)
+make pipeline  # build the 15 reports of the library and the 10 of the tests (~2.5 h, ~$7)
 make eval      # the quality gate (~10 min, ~$0.2)
 make check     # lint and tests
 ```

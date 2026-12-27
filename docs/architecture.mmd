@@ -17,7 +17,7 @@ config:
 %% (fixed prompt + schema), white cards are code, amber ones storage.
 flowchart TB
     subgraph SRC["<b>Reports</b>"]
-        CAT("far:fa-file-pdf-box <b>Catalogue</b><br/>25 reports · 5 companies<br/>downloaded from official sites")
+        CAT("far:fa-file-pdf-box <b>Catalogue</b><br/>15 reports · 3 chip companies<br/>downloaded from official sites")
         UPL("far:fa-upload <b>Your PDF</b><br/>duplicate, language and<br/>number-format checks")
     end
 
@@ -35,7 +35,7 @@ flowchart TB
     end
 
     subgraph KB["<b>Knowledge base</b>"]
-        DB[("fas:fa-sqlite <b>SQLite</b><br/>E, S and G KPIs · entities<br/>summaries · targets")]
+        DB[("fas:fa-sqlite <b>SQLite</b><br/>7 KPIs · entities<br/>summaries · targets")]
         VEC[("fab:fa-chroma <b>ChromaDB</b><br/>chunks + vectors")]
     end
 

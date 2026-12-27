@@ -37,7 +37,7 @@ Jury     3 of 3 supported (GPT · Gemini · Claude) · $0.04
 - **Compare companies over the years.** Put a KPI of every company in scope on one chart. Values a later report restated are marked, with what the older report said.
 - **Read any report the same way.** Each report gets a summary on one template: the year's KPIs, eight topics (climate to governance), its targets with their status, and the standards it names.
 - **Seven core KPIs from the tables.** Scope 1, 2 (market-based) and 3, energy, renewable electricity share, injury rate and women in the workforce. Everything else, such as water, waste or governance, is answered from the text. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
-- **Build the library you need.** Pick companies from a catalogue of 25 reports (NVIDIA, AMD, Micron, Equinix, Amazon, FY2021–2025), or upload any company's PDF.
+- **Build the library you need.** Pick from a catalogue of 15 reports of three chip companies (NVIDIA, AMD and Micron, FY2021–2025), or upload any company's PDF.
 - **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers, 257 judged summary bullets and every answer you put to the jury.
 - **Your models, your key.** Runs through OpenRouter by default, offline through Ollama, or on an OpenAI-compatible server of your own.
 
@@ -53,7 +53,7 @@ cp .env.example .env     # then set OPENROUTER_API_KEY in .env
 make app                 # http://localhost:8000
 ```
 
-The app opens on the **Reports** page. Pick the companies or reports you want. Each one is downloaded from its company's site and built on your computer, one at a time. A typical 84-page report takes about 5 minutes and $0.30, and the page shows each estimate before you add it. To build all 25 reports at once, run `make pipeline` (about 2.5 hours and $7).
+The app opens on the **Reports** page. Pick the companies or reports you want. Each one is downloaded from its company's site and built on your computer, one at a time. A typical 84-page report takes about 5 minutes and $0.30, and the page shows each estimate before you add it. `make pipeline` builds them all at once, with the 10 reports of Amazon and Equinix that the tests read (about 2.5 hours and $7).
 
 <details>
 <summary><b>Other ways to run it</b></summary>
@@ -84,15 +84,15 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. The experiments (E1–E36) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. To show that the system is not fitted to three companies, it is also tested on reports the app does not list, of Amazon, Equinix, Alphabet, Intel and Nestlé. The experiments (E1–E36) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
 | KPI extraction | **F1 0.95 blind**, no wrong value; every gold value right after general rules for the errors it showed | 68 values of today's KPIs in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24, E36) |
 | Social KPIs | **F1 0.84 blind**, no wrong value; every gold value right after general rules | blind on 51 values in 7 reports, listed by a jury, with a third metric since dropped (E33) |
-| Answers across reports | **17 of 17** correct in three runs, vs 0.95 for plain retrieval with the same search (0.57 before the reranker) | KPI questions over the five companies' latest reports, drafted from the same KPI store the query graph reads (E36) |
+| Answers across reports | **17 of 17** correct in three runs, vs 0.95 for plain retrieval with the same search (0.57 before the reranker) | KPI questions over the latest reports of the three companies and of Amazon and Equinix, drafted from the same KPI store the query graph reads (E36) |
 | Answers on one report | **20 of 20** correct, also when reworded | hand-checked questions on one report (E13b) |
-| Retrieval | **98.5 %** of reworded questions find their evidence | 68 questions over all 25 reports, with the reranker (E28) |
+| Retrieval | **98.5 %** of reworded questions find their evidence | 68 questions over 25 reports of five companies, with the reranker (E28) |
 | Answer faithfulness | **37 of 37** answers of the app's setup fully supported | jury of three model families, claim by claim (E19); 185 of 199 with the setups it was compared with |
 | Entities | **F1 0.87**, vs 0.50 for a dictionary | 235 hand-annotated mentions in three reports, mean of three runs; the prompt was tuned on them |
 | Summaries | **92 %** of bullets supported, 99 % of numbers found | jury of three, three runs on the pilot report (E11) |

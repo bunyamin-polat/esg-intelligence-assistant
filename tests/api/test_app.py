@@ -15,7 +15,7 @@ from esg.qa import jury
 from esg.qa.graph import Fact, GraphAnswer
 from esg.storage.build_db import build
 
-NVIDIA, AMAZON = "nvidia_fy2025_sr", "amazon_fy2025_sr"
+NVIDIA, AMD = "nvidia_fy2025_sr", "amd_fy2025_crr"
 SHARE = "renewable_electricity_share"
 
 
@@ -62,11 +62,11 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
                  kpi(NVIDIA, 2025, 12952, "MT CO2e", 12952, "12,952", 29),
                  kpi(NVIDIA, 2024, 76, "%", 76, "76%", 30, metric=SHARE),
                  kpi(NVIDIA, 2025, 100, "%", 100, "100%", 30, metric=SHARE)],
-        AMAZON: [kpi(AMAZON, 2024, 15.13, "MMT CO2e", 15130000, "15.13", 46),
-                 kpi(AMAZON, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
-                 kpi(AMAZON, 2025, 99, "MMT CO2e", 99000000, "99", 91,
+        AMD: [kpi(AMD, 2024, 15.13, "MMT CO2e", 15130000, "15.13", 46),
+                 kpi(AMD, 2025, 15.37, "MMT CO2e", 15370000, "15.37", 46),
+                 kpi(AMD, 2025, 99, "MMT CO2e", 99000000, "99", 91,
                      flags=("conflicting_values",)),
-                 kpi(AMAZON, 2025, 3.74, "MMT CO2e", 3740000, "3.74", 46,
+                 kpi(AMD, 2025, 3.74, "MMT CO2e", 3740000, "3.74", 46,
                      flags=("method_not_stated",), metric="scope2_market")],
         "nvidia_fy2024_sr": [kpi("nvidia_fy2024_sr", 2024, 14390, "MT CO2e", 14390, "14,390", 29)],
     }  # fmt: skip
@@ -85,12 +85,22 @@ def client(tmp_path: Path, make_pdf) -> TestClient:
 
 def test_the_catalogue_lists_every_report_with_what_is_processed(client) -> None:
     reports = {r["doc_id"]: r for r in client.get("/api/reports").json()}
-    assert len(reports) == 25
+    assert len(reports) == 15 and {r["company"] for r in reports.values()} == {
+        "nvidia", "amd", "micron",
+    }  # fmt: skip
     assert reports[NVIDIA]["kpis"] == 4 and reports[NVIDIA]["indexed"]
     assert reports[NVIDIA]["coverage"] == ["E", "S", "G"]
     assert reports["micron_fy2025_sr"]["kpis"] == 0 and not reports["micron_fy2025_sr"]["indexed"]
     assert reports["micron_fy2025_sr"]["kpi_note"] == NOTE and reports[NVIDIA]["kpi_note"] is None
-    assert reports[AMAZON]["period_end"] == "2025-12-31"
+    assert reports[AMD]["period_end"] == "2025-12-27"
+
+
+def test_a_report_kept_for_the_tests_is_not_in_the_app(client) -> None:
+    doc = "amazon_fy2025_sr"  # in data/manifest.csv with `use` test
+    assert client.get(f"/api/reports/{doc}").status_code == 404
+    assert client.get("/api/compare", params={"metric": "scope1", "docs": [doc]}).status_code == 404
+    asked = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [doc]})
+    assert asked.status_code == 404
 
 
 def test_a_report_gives_its_kpis_with_the_year_before(client) -> None:
@@ -105,20 +115,20 @@ def test_a_report_gives_its_kpis_with_the_year_before(client) -> None:
 
 
 def test_compare_gives_each_report_its_series_in_the_standard_unit(client) -> None:
-    out = client.get("/api/compare", params={"metric": "scope1", "docs": [NVIDIA, AMAZON]}).json()
+    out = client.get("/api/compare", params={"metric": "scope1", "docs": [NVIDIA, AMD]}).json()
     assert out["unit"] == "tCO2e"
-    nvidia, amazon = out["series"]
+    nvidia, amd = out["series"]
     assert [v["year"] for v in nvidia["values"]] == [2024, 2025]
-    assert amazon["values"][-1]["value_std"] == 15370000  # the flagged repeat gives way
+    assert amd["values"][-1]["value_std"] == 15370000  # the flagged repeat gives way
     bad = client.get("/api/compare", params={"metric": "nope", "docs": [NVIDIA]})
     assert bad.status_code == 404
 
 
 def test_a_flagged_value_keeps_its_warning_on_compare_and_the_overview(client) -> None:
-    only = client.get("/api/compare", params={"metric": "scope2_market", "docs": [AMAZON]}).json()
+    only = client.get("/api/compare", params={"metric": "scope2_market", "docs": [AMD]}).json()
     said = ["The table does not say whether this is market- or location-based"]
     assert only["series"][0]["values"][0]["warnings"] == said
-    latest = client.get(f"/api/reports/{AMAZON}").json()["kpis_latest"]
+    latest = client.get(f"/api/reports/{AMD}").json()["kpis_latest"]
     assert {k["metric"]: k["warnings"] for k in latest} == {"scope1": [], "scope2_market": said}
 
 
@@ -157,7 +167,7 @@ def test_ask_answers_with_its_sources_and_refuses_unindexed_reports(client, monk
     assert kept is not None and (kept.context, kept.system) == ("ctx", "graph")
     assert kept.doc_ids == (NVIDIA,)
     assert out["cautions"] == ["NVIDIA 2025: Another table gives a different value"]
-    refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
+    refused = client.post("/api/ask", json={"question": "Scope 1?", "doc_ids": [AMD]})
     assert refused.status_code == 409
     assert client.post("/api/ask", json={"question": "", "doc_ids": [NVIDIA]}).status_code == 422
 
@@ -230,7 +240,7 @@ def test_the_stream_sends_each_step_then_the_answer(client, monkeypatch) -> None
     last = events[-1]
     assert last["type"] == "answer" and last["answer"] == "12,952 MT CO2e."
     assert last["citations"][0]["pages"] == [29] and last["understood_as"] is None
-    refused = client.post("/api/ask/stream", json={"question": "Scope 1?", "doc_ids": [AMAZON]})
+    refused = client.post("/api/ask/stream", json={"question": "Scope 1?", "doc_ids": [AMD]})
     assert refused.status_code == 409  # before any event
 
 
@@ -280,14 +290,14 @@ def test_the_metrics_say_which_reports_give_a_value(client) -> None:
     metrics = {m["key"]: m for m in client.get("/api/metrics").json()}
     assert metrics["scope1"]["unit"] == "tCO2e" and "docs_with_values" not in metrics["scope1"]
     covered = {
-        m["key"]: m for m in client.get("/api/metrics", params={"docs": [NVIDIA, AMAZON]}).json()
+        m["key"]: m for m in client.get("/api/metrics", params={"docs": [NVIDIA, AMD]}).json()
     }
-    assert covered["scope1"]["docs_with_values"] == [AMAZON, NVIDIA]
+    assert covered["scope1"]["docs_with_values"] == [AMD, NVIDIA]
     assert covered["scope3"]["docs_with_values"] == []
 
 
 def test_two_reports_of_a_company_make_one_series(client) -> None:
-    docs = [NVIDIA, "nvidia_fy2024_sr", AMAZON]
+    docs = [NVIDIA, "nvidia_fy2024_sr", AMD]
     out = client.get("/api/compare", params={"metric": "scope1", "docs": docs}).json()
     nvidia = next(s for s in out["series"] if s["company"] == "nvidia")
     assert len(out["series"]) == 2 and nvidia["doc_ids"] == [NVIDIA, "nvidia_fy2024_sr"]
