@@ -36,7 +36,7 @@ Jury     3 of 3 supported (GPT · Gemini · Claude) · $0.04
 - **Ask in plain language.** Hold a conversation with one report or many. Every answer cites its pages and table cells. A source opens the PDF page with the cell framed.
 - **Compare companies over the years.** Put a KPI of every company in scope on one chart. Values a later report restated are marked, with what the older report said.
 - **Read any report the same way.** Each report gets a summary on one template: the year's KPIs, eight topics (climate to governance), its targets with their status, and the standards it names.
-- **Thirteen core KPIs from the tables.** Environment: Scope 1, 2 and 3, energy, renewable share, water and waste. Social: injury rate and women in the workforce. Governance: women on the board. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
+- **Seven core KPIs from the tables.** Scope 1, 2 (market-based) and 3, energy, renewable electricity share, injury rate and women in the workforce. Everything else, such as water, waste or governance, is answered from the text. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
 - **Build the library you need.** Pick companies from a catalogue of 25 reports (NVIDIA, AMD, Micron, Equinix, Amazon, FY2021–2025), or upload any company's PDF.
 - **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers, 257 judged summary bullets and every answer you put to the jury.
 - **Your models, your key.** Runs through OpenRouter by default, offline through Ollama, or on an OpenAI-compatible server of your own.
@@ -84,13 +84,13 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. The experiments (E1–E35) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. The experiments (E1–E36) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
-| KPI extraction | **F1 0.92 blind**, no wrong value; 0.98 after three general rules for the errors it showed | 101 values in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24) |
-| Social and governance KPIs | **F1 0.84 blind**, no wrong value; 0.98 after general rules | 51 values in 7 reports, listed by a jury (E33) |
-| Answers across reports | **17 of 17** correct, vs 0.57 for plain retrieval | KPI questions over the five companies' latest reports, drafted from the same KPI store the query graph reads |
+| KPI extraction | **F1 0.95 blind**, no wrong value; every gold value right after general rules for the errors it showed | 68 values of today's KPIs in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24, E36) |
+| Social KPIs | **F1 0.84 blind**, no wrong value; every gold value right after general rules | blind on 51 values in 7 reports, listed by a jury, with a third metric since dropped (E33) |
+| Answers across reports | **17 of 17** correct in three runs, vs 0.95 for plain retrieval with the same search (0.57 before the reranker) | KPI questions over the five companies' latest reports, drafted from the same KPI store the query graph reads (E36) |
 | Answers on one report | **20 of 20** correct, also when reworded | hand-checked questions on one report (E13b) |
 | Retrieval | **98.5 %** of reworded questions find their evidence | 68 questions over all 25 reports, with the reranker (E28) |
 | Answer faithfulness | **37 of 37** answers of the app's setup fully supported | jury of three model families, claim by claim (E19); 185 of 199 with the setups it was compared with |
@@ -156,7 +156,7 @@ Each choice was made by experiment against measured alternatives. The experiment
 
 - **English reports, US number format.** KPI tables are read as "12,952" and "1,234.5". A report that writes "1.234,5" gets no KPIs rather than wrong ones, and its page says why. Scanned pages without a text layer are not read (no OCR).
 - **Values as reported.** The figures are what each company reports about itself, shown with the report and page they come from, not verified facts.
-- **Calculated numbers.** Code computes the changes, rankings and sums of the thirteen KPIs. A change of a value outside them, such as energy per revenue, is worked out by the model on one report and shown under ⚠ as not found in its sources, even when the calculation is right.
+- **Calculated numbers.** Code computes the changes, rankings and sums of the seven KPIs. A change of a value outside them, such as water use or energy per revenue, is worked out by the model on one report and shown under ⚠ as not found in its sources, even when the calculation is right.
 - **Memory.** Docling needs 9–13 GB on a report's heaviest pages, so the app builds one report at a time.
 - **The reports** stay the property of their publishers. The app downloads them from the companies' own sites ([`data/manifest.csv`](data/manifest.csv)), and this repository does not redistribute them.
 

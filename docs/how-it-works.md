@@ -114,7 +114,7 @@ CI builds the image on every push and checks that the app and the pipeline's sta
 Each report table goes through three steps:
 
 1. **The LLM names the metrics.** It is told which row reports which metric, reading group rows the way a person does ("Market-based" under "Scope 2 emissions" is Scope 2, market-based). It never writes a number.
-2. **Code reads the values.** Every number, year and unit comes from the cell, and units are converted through the table in [`configs/kpi_schema.yaml`](../configs/kpi_schema.yaml). Units are read by rules, not by a list of each company's spellings: case, spacing, plurals, "CO2-e" and scale words ("billions of gallons") do not matter, while case is kept where it changes a unit ("Mt" megatonnes, "MT" metric tons). A table the parser broke is rebuilt from the PDF's own words. A footnote mark set small after its number ("3.31¹") stays apart from it, and a table that starts a new section under its own year header reads that section by it. Where a table cannot be read safely, such as column groups that repeat each year, no value is given rather than a wrong one.
+2. **Code reads the values.** Every number, year and unit comes from the cell, and units are converted through the table in [`configs/kpi_schema.yaml`](../configs/kpi_schema.yaml). Units are read by rules, not by a list of each company's spellings: case, spacing, plurals, "CO2-e" and scale words ("millions of tonnes") do not matter, while case is kept where it changes a unit ("Mt" megatonnes, "MT" metric tons). A table the parser broke is rebuilt from the PDF's own words. A footnote mark set small after its number ("3.31¹") stays apart from it, and a table that starts a new section under its own year header reads that section by it. Where a table cannot be read safely, such as column groups that repeat each year, no value is given rather than a wrong one.
 3. **Code checks the values.** Totals must add up, shares must stay within 0–100 %, and large jumps from one year to the next are flagged. A flagged value is kept and shown with its warning. One kind of value is left out: a share read with no unit and outside 0–100 is an amount from a neighbouring row, not a share.
 
 The method was chosen by experiment. Each candidate was scored against hand-checked gold values: two development sets (NVIDIA FY2025, Alphabet's GHG table) and a held-out test set (Amazon's carbon footprint table), measured once after the method was frozen:
@@ -136,7 +136,7 @@ The method was chosen with Qwen3 30B-A3B. The model was then compared the same w
 
 Qwen3.8 27B keeps the development score, and on the test table it no longer takes Amazon's total footprint for Scope 1 + 2. It is about three times slower, which suits a pipeline that runs offline. Its remaining test errors are 7 intensity values whose unit phrasing is not in the schema. The smaller and mixture-of-experts candidates skip whole tables, such as NVIDIA's energy, waste and water tables. The gold sets, the metric and every experiment are described in [`docs/evaluation.md`](evaluation.md).
 
-The KPIs are thirteen core metrics: ten environmental ones, the recordable injury rate and women in the workforce (social), and women on the board (governance). An injury rate is put on one basis, cases per 200,000 hours, whether the report counts per 200,000 hours (OSHA, "TRIR") or per million; a rate that covers one country only ("(U.S.)") is marked. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
+The KPIs are seven core metrics: Scope 1, Scope 2 (market-based) and Scope 3 emissions, energy consumption, the renewable electricity share, the recordable injury rate and women in the workforce. They are the ones most of the companies give year after year; water, waste and women on the board were read until 27.12.2026 and left out for that reason (E36), and a question about them is answered from the report's text. Two more rows are read as checks and never shown: location-based Scope 2, so that it cannot pass for the market-based value, and the Scope 1 + 2 total, which the two parts must add up to. An injury rate is put on one basis, cases per 200,000 hours, whether the report counts per 200,000 hours (OSHA, "TRIR") or per million; a rate that covers one country only ("(U.S.)") is marked. Scope 3 categories, intensities per revenue and data-centre metrics were dropped when the whole corpus showed how few of the five companies report them in tables.
 
 ### Which reports it reads
 
@@ -157,19 +157,19 @@ The reading rules were made general by uploading reports the code had never seen
 | Uploaded report | What went wrong | Rule added |
 | --- | --- | --- |
 | Nestlé 2023 (food) | "3.31¹" read as 3.311; the renewable share of all energy taken for renewable electricity; "Million tonnes" unknown; a "Total" row read from another column group | footnote marks by the size and height of their ink; a sharper metric definition; emissions in a mass unit are CO2e; column groups are not read |
-| Alphabet FY2025 (environment only) | water rows read with another section's columns; "Metric \| tons" split over two cells | each section by its own year header; a split unit joined |
+| Alphabet FY2025 (environment only) | rows of a second section (water, a KPI then) read with another section's columns; "Metric \| tons" split over two cells | each section by its own year header; a split unit joined |
 | Intel 2021 | "(billions of gallons)" read as gallons, a billion times too small | a unit never loses its scale word |
 
 On Alphabet's GHG table, checked by hand earlier, the upload read 35 of 35 values right.
 
 ### Test sets a jury made
 
-New test reports were added without anyone's reading of the pipeline: three model families (GPT, Gemini, Claude) each read an image of the page and listed its values, and a value is in the set when two of three agree (`python -m esg.eval.kpi_jury`). On AMD FY2025, Micron FY2025 and Equinix FY2023, with Amazon's table, the extractor first scored F1 0.918 with no wrong value, its result on tables it had never seen. The misses were two general errors, and three rules fixed them: a year column with a note ("2019 (Baseline)"), a renewable share that is of electricity or of all energy depending on what the table consumes, and a Scope 1 + 2 total whose label does not say so but whose values are the sum. After them: F1 0.981, every gold value found, no wrong value; the sets that showed the errors are no longer held out, so this figure says the rules work, not how a new report would score. Details in [`docs/evaluation.md`](evaluation.md) (E24).
+New test reports were added without anyone's reading of the pipeline: three model families (GPT, Gemini, Claude) each read an image of the page and listed its values, and a value is in the set when two of three agree (`python -m esg.eval.kpi_jury`). On AMD FY2025, Micron FY2025 and Equinix FY2023, with Amazon's table, the extractor first scored F1 0.918 with no wrong value, its result on tables it had never seen. The misses were two general errors, and three rules fixed them: a year column with a note ("2019 (Baseline)"), a renewable share that is of electricity or of all energy depending on what the table consumes, and a Scope 1 + 2 total whose label does not say so but whose values are the sum. After them: F1 0.981, every gold value found, no wrong value; the sets that showed the errors are no longer held out, so this figure says the rules work, not how a new report would score. On the seven KPIs of today alone, the blind score is F1 0.946 (61 of 68 values, none wrong), and every gold value is read right now. Details in [`docs/evaluation.md`](evaluation.md) (E24).
 
 ```bash
 make eval-kpi                                                  # score the chosen method on the development sets, logged to MLflow
 uv run python -m esg.eval.kpi --method llm_mapper --split test  # the held-out test set
-uv run python -m esg.eval.kpi --method llm_mapper --split all --set social  # the social and governance metrics
+uv run python -m esg.eval.kpi --method llm_mapper --split all --set social  # the social KPIs
 uv run python -m esg.eval.kpi --method llm_mapper --model qwen3:4b-instruct  # another Ollama model
 ```
 
@@ -235,20 +235,21 @@ Measured on the 20 gold questions with passages alone, against reading the whole
 
 In Phase 4 every miss on the paraphrased questions was a passage the retriever did not find, answered with "the report does not say"; with Voyage embeddings and a light BM25 (E13b) none is missed. No answer gave a number that was not in its passages. Correctness, false abstention, citation precision and recall and numeric faithfulness are described in [`docs/evaluation.md`](evaluation.md).
 
-Over several reports the graph is what makes the difference, because one search cannot bring the right table row of every report.
+Over several reports the graph makes sure every company's value is there, because one search does not always bring the right table row of every report.
 - **Facts from the database:** the graph reads the values from the database, with page and table cell. Code puts them in one unit and computes changes, rankings and sums; the model only phrases them.
 - **Targets from the database:** a question about targets ("which climate targets have they missed?") gets the targets the summary of each company's newest report lists on the topic, with level, deadline, status and pages, alone or beside KPI values. On 13 such questions the share of right facts rose from 0.83 to 0.94 (E34).
 - **Cautions:** a value a check flagged, such as a Scope 2 whose table names no method, keeps its caution in the facts and under the answer.
 - **Number check:** code checks every number of the answer against its sources. On a miss the model answers once more, and a miss that stays is marked.
+- **Unit check:** for a value that is no KPI, such as water, companies' values come from the text in the units they wrote ("62,033 thousand m³", "409,814 m³"). When an answer compares such values, code puts them in one unit and the model answers again (E36).
 
-On 17 questions across the five companies' latest reports (compare, trend, total and a future year no report holds), whose values come from the KPI store and were each confirmed on their table by a jury of three model families:
+On 17 questions across the five companies' latest reports (compare, trend, total and a future year no report holds), whose values come from the KPI store and were each confirmed on their table by a jury of three model families (mean of three runs, 27.12.2026, E36):
 
-| | Correct | False "no answer" | Seconds per question |
-| --- | --- | --- | --- |
-| Retrieval chain over the five reports | 0.57 | 0.27 | 7.8 |
-| **Query graph** | **1.00** | **0.00** | **3.6** |
+| | Correct | Evidence cited | Numbers found in the sources | Seconds per question |
+| --- | --- | --- | --- | --- |
+| Retrieval chain over the five reports, today's search | 0.95 | 0.82 | 0.89 | 2.3 |
+| **Query graph** | **1.00** | **1.00** | **0.99** | **3.2** |
 
-The questions were drafted from the store the graph reads, so they favour it: they ask only for values the pipeline had already read. They show that a search cannot gather one table row per report, not how the graph does on a question outside the KPI tables. Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
+When the graph was chosen, the chain scored 0.57: a search per company (E25) and the reranker (E28) came later and closed most of the gap. What the graph still adds is the last question in 17, the source of every value, and changes and sums computed by code instead of the model. The questions were drafted from the store the graph reads, so they favour it: they ask only for values the pipeline had already read. Earlier, on 16 questions across NVIDIA's, Alphabet's and Amazon's reports with answers from hand-checked KPI tables (E17b, three runs), the graph answered 0.99 as written and 1.00 paraphrased, the chain 0.61 and 0.36.
 
 The whole way is one LangGraph graph (`esg.qa.flow`, [diagram](langgraph_query_flow.png)): the question is understood first (a follow-up written out in full, an off-topic question answered without looking anything up), then answered by the query graph, which runs inside it as a subgraph. The app streams each step as it ends (`POST /api/ask/stream`, server-sent events), so while a question is answered the page says what is being done: understanding the question, looking up values and passages, writing the answer, checking every number.
 
