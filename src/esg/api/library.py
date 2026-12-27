@@ -103,13 +103,16 @@ def known(request: Request, doc_id: str) -> dict[str, Any]:
 
 
 def documents(settings: Settings) -> list[dict[str, Any]]:
-    """Every report in the catalogue, newest first, with what the pipeline produced for it."""
+    """Every report of the library, newest first, with what the pipeline produced for it. A report
+    kept for the evaluation sets alone is not part of it."""
     companies = settings.companies()
     pages = page_counts(settings.registry)
     counts = queries.report_counts(settings.db_path) if settings.db_path.exists() else {}
     notes = queries.kpi_notes(settings.db_path) if settings.db_path.exists() else {}
     out = []
     for r in settings.reports():
+        if r.use == "test":
+            continue
         n = counts.get(r.doc_id, {})
         out.append({
             "doc_id": r.doc_id, "company": r.company, "source": r.source,

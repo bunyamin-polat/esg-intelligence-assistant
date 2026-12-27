@@ -27,6 +27,13 @@ VALID = {
 }
 
 
+def test_a_report_is_of_the_library_unless_marked_for_the_tests() -> None:
+    assert parse_report(VALID).use == "library"  # the column is optional
+    assert parse_report(VALID | {"use": "test"}).use == "test"
+    with pytest.raises(ValueError, match="use 'demo' not in"):
+        parse_report(VALID | {"use": "demo"})
+
+
 def test_parses_a_valid_row() -> None:
     report = parse_report(VALID)
     assert report.coverage_fiscal_year == 2025
@@ -68,7 +75,9 @@ def test_project_manifest_is_valid() -> None:
     assert {(r.company, r.coverage_fiscal_year) for r in core} == {
         (c, y) for c in five for y in range(2021, 2026)
     }
-    assert set(COLUMNS) == set(read_rows()[0])
+    assert {r.company for r in reports if r.use == "library"} == {"nvidia", "amd", "micron"}
+    assert {r.company for r in reports if r.use == "test"} == {"equinix", "amazon"}
+    assert {*COLUMNS, "use"} == set(read_rows()[0])
 
 
 def write_manifest(path: Path, rows: list[dict[str, str]]) -> Path:
