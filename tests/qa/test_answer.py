@@ -109,7 +109,7 @@ def test_passages_from_several_reports_name_their_report() -> None:
     assert text.startswith("[C1] (NVIDIA, FY25 Sustainability Report, p. 29) Scope 1: 12,952")
     assert "[C2] (amazon_fy2025_sr, p. 46)" in text and labels["C2"] == two[1].chunk_id
     assert passages(two)[0].startswith("[C1] (p. 29)")  # one report: as before
-    prompt = build_prompt("qa_answer_corpus_v1.md", ["nvidia_fy2025_sr", "amazon_fy2025_sr"],
+    prompt = build_prompt("qa_answer_corpus_v2.md", ["nvidia_fy2025_sr", "amazon_fy2025_sr"],
                           text, "Who emits more?")  # fmt: skip
     assert "- NVIDIA, FY25 Sustainability Report: FY2025, 2024-01-29 to 2025-01-26" in prompt
     assert "- Amazon, 2025 Sustainability Report: FY2025, 2025-01-01 to 2025-12-31" in prompt
