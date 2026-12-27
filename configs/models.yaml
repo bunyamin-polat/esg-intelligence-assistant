@@ -80,7 +80,7 @@ qa_understand:  # every question written as the reports can answer it, or found 
   reasoning_effort: none  # a short rewrite; E21: thinking off is steadier and faster
   num_ctx: 8192
   num_predict: 256  # one question
-  prompt: qa_understand_v5.md  # v5: injection guard (T173); E23: v3 refused report questions as off topic
+  prompt: qa_understand_v6.md  # v6: water and waste named, no KPIs since D152; v5: injection guard (T173); E23: v3 refused report questions as off topic
 qa_graph:  # the query graph (Phase 6, E17): route -> gather (retrieval + SQL facts) -> answer -> verify
   model: llm  # the QA model (E12)
   timeout: 60
