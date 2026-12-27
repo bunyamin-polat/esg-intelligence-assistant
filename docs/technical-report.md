@@ -13,7 +13,7 @@ back to its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E36). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E37). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -218,6 +218,11 @@ listed its values, and a value entered the set when two of three agreed.
 **Social metrics (E33).** The injury rate and women in the workforce were added last, with women on the
 board, which E36 dropped again. On 51 values of the three that the jury listed, the mapper scored F1
 0.84 blind with no wrong value, and 0.98 after general rules for what it missed.
+
+**Values in other forms (E37).** Not every value stands in a table with its own year header. Rows the
+parser left above a table piece are read with it, and a table that goes on over the page takes the
+years of the page before. Where a table gives employees by gender in numbers only, code computes the
+share of women and marks it as computed. With these rules AMD has all seven KPIs for 2021–2025.
 
 Reports from outside the corpus were uploaded to make the reading rules general, and each problem
 was fixed by a rule rather than a company-specific entry. Examples:
