@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag. The tools that built the reference sets (`esg.eval.kpi_jury`, `ner_jury`, `reference_jury`, `retrieval_draft`, `corpus_draft`), the retrieval ablation of E25 (`corpus_retrieval`), their prompts and the jury's recorded verdicts (`eval/judged/`) did their work and were removed on 27.12.2026; they are at commit [`d7b894e`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/d7b894e).
 
-## Experiment summary (E1–E36)
+## Experiment summary (E1–E37)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -34,6 +34,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E34 | Targets across reports | Does the query graph answer questions about targets better with the targets of the database? | The graph with KPI facts and passages (`0.825` on `targets5`) | Targets as facts, `qa_router_v3`, `qa_graph_v4` | `targets5` **`0.936`** (three runs), `esg5` stays `1.000` |
 | E35 | One way for every question | Should one report's questions read the database too? | The chain on one report (`1.000` / `0.991`, `18.2 %` of answers marked) | The query graph for every question, passages alone when the database does not answer | `0.998` / `0.990` right (three runs), **`2.3 %`** marked, about 1.5 s longer |
 | E36 | Seven KPIs | What does it cost to keep only the KPIs that can be compared, and how good is plain retrieval today? | Thirteen KPIs; the chain (`0.571` in December) | Seven KPIs, two check metrics; `kpi_mapper_v2` unchanged, `qa_understand_v6` | No shown value changed in 28 reports; gold sets `1.000`; blind F1 **`0.946`** on the seven; `esg5` graph **`1.000`** against chain `0.951` (three runs each) |
+| E37 | Values in other forms | Which KPI values stand in the reports but were not read, and why? | Tables with a year header of their own, shares as printed | Rows left above a table piece, tables that go on over a page, a share computed from numbers of employees | AMD complete on all seven KPIs for 2021–2025 (four gaps closed); gold sets stay `1.000`; search and answers unchanged |
 
 ## KPI extraction
 
@@ -1314,3 +1315,26 @@ The last row is computed from the recorded runs of E24, where all metrics togeth
 uv run python -m esg.eval.kpi --method llm_mapper --split all
 uv run python -m esg.eval.corpus --set esg5 --system chain graph --runs 3
 ```
+
+## Values in other forms (E37)
+
+**Question.** The app showed no share of women for AMD after 2021, though AMD's reports give it every year. Which other KPI values stand in the reports and were not read, and is there a rule for each cause rather than a fix for AMD?
+
+**Method.** For the five companies, every KPI and year without a value was looked up in the PDFs' text. Then every table the KPI stage skips for want of a year header was listed when it names a KPI, and every cell of a row it reads that holds digits but gave no value.
+
+| Cause | Example | Rule |
+| --- | --- | --- |
+| The parser cut a table into pieces and left out rows between the year header and a piece | AMD FY2022–2024: total energy, employees by gender, Scope 1 and 2 | The lines between that header and the piece are read with it |
+| A table goes on over the page and the years are not repeated | AMD FY2021: four pages of energy and emissions | It takes the header of the table before it, if section, number of columns and their places agree |
+| The table gives numbers of people, the share only stands in a chart | AMD since FY2022 | Code computes women among the employees the breakdown counts, and marks the value as computed |
+| A value with two footnote letters | "12,346 a, b", NVIDIA FY2023 | Read as the number and its notes |
+
+**Result.** AMD now has all seven KPIs for each year from 2021 to 2025. Missing before were its energy use of 2022 (208 GWh), its renewable electricity share of 2021 (27%) and the share of women for 2022–2025 (23.6, 23.5, 23.3 and 23.1%). AMD's own charts print 24, 24, 23 and 23%.
+
+- **No earlier value changed.** The rows of the pieces are counted anew, so the row numbers of AMD's values differ; the values, pages and cells are the same.
+- **Two new misreadings were caught by comparing the reports before and after.** "Electricity (Indirect Energy, GWh)" and "Energy Use (Direct)" were taken for the total energy, and a location-based total for the market-based one. A row that names only direct or only indirect energy, or the other method, is now refused.
+- **The computed share is strict.** It needs a row of women and one of men side by side, under words that speak of employees, and none that speak of managers, engineers, new hires or turnover. In 28 reports it applies to AMD's four and to nothing else. A share a report prints wins over a computed one, also over one of a newer report.
+- **Gold sets:** 138 values and 40 social ones, all right. The three computed shares of AMD FY2025 were added to the social set by hand, with the numbers behind them.
+- **Search:** the chunks of five reports changed (rows now carry their years) and were indexed again. Evidence within the budget stays at 1.000 in a report and 0.956 among 25; the 17 questions across companies stay at 17.
+
+**Not covered.** Values that stand only in a chart, such as Micron's injury rate, and tables that name a single year.

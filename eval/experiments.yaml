@@ -186,3 +186,10 @@ experiments:
     decisions: [D152]
     mlflow: [kpi-extraction, qa_corpus]
     section: Seven KPIs (E36)
+  - id: E37
+    area: Values in other forms
+    question: Which KPI values stand in the reports but were not read, and why
+    chosen: Rows above a table piece, tables that go on over a page, a share computed from numbers of employees
+    decisions: [D155]
+    mlflow: [kpi-extraction]
+    section: Values in other forms (E37)

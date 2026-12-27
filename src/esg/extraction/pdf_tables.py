@@ -7,7 +7,12 @@ lines by their height on the page, takes the columns from the line that names th
 puts each number under the nearest year column; the words left of the first year column form
 the row label. A piece of a table the parser cut up (AMD's data pages) has no such line
 inside its box: then the nearest line above it, within its width, heads it, if that line names
-one year per value column and a row has numbers under two of them.
+one year per value column and a row has numbers under two of them. The lines between that header
+and the piece are rows of the same table the parser left out (AMD's total energy use), so they
+are read with it.
+
+`carry_headers()` heads a table that goes on from the page before, where the report writes the
+years only once (AMD FY2021's environmental data, four pages long).
 
 A footnote marker set in a smaller font right after a number ("12,952¹") stays apart from it
 ("12,952 1"), so it is not read as digits of the value.
@@ -19,6 +24,7 @@ can highlight its cells.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -26,7 +32,7 @@ from typing import Any
 
 import pypdfium2 as pdfium
 
-from esg.extraction.tables import Grid, Layout, layout, year_of
+from esg.extraction.tables import Grid, Layout, layout, row_years, year_of
 from esg.extraction.values import parse_value
 from esg.pdf_lock import PDFIUM
 
@@ -163,10 +169,20 @@ def header_above(table: dict[str, Any], pdf_path: Path) -> list[Word] | None:
     return named[-1] if named else None
 
 
+def lines_between(table: dict[str, Any], header: list[Word], pdf_path: Path) -> list[list[Word]]:
+    """The lines from under a header line down to the table, within the table's width."""
+    left, top, right, _ = table["bbox"]
+    below = max(w.bottom for w in header)
+    if below >= top:
+        return []
+    return lines_of(words_in(pdf_path, table["page"], [left, below, right, top]))
+
+
 def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
     """The table rebuilt from the PDF's words, or None when neither a line inside it nor the
     nearest line above it names two years, or when no row has numbers under two of them."""
     lines = lines_of(words_in(pdf_path, table["page"], table["bbox"]))
+    left_out = 0  # rows above the piece, which the parser did not take for its table
     header = next((i for i, line in enumerate(lines) if len(years_in(line)) >= 2), None)
     if header is not None and repeats_a_year(lines[header]):
         return None  # column groups, as `tables.layout` says
@@ -181,7 +197,8 @@ def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
             or len(years_in(above)) != Grid.from_table(table).n_cols - 1
         ):
             return None
-        header_line, body = above, lines
+        between = lines_between(table, above, pdf_path)
+        header_line, body, left_out = above, between + lines, len(between)
     columns = years_in(header_line)  # (x center, word) per year, left to right
     centers = [x for x, _ in columns]
     half = min(b - a for a, b in zip(centers, centers[1:], strict=False)) / 2
@@ -206,7 +223,7 @@ def rebuild(table: dict[str, Any], pdf_path: Path) -> dict[str, Any] | None:
                 numbers += parse_value(text) is not None
                 cells.append({"row": row, "col": c + 1, "text": text,
                               "bbox": box(in_column)})  # fmt: skip
-        numbered_rows += numbers >= 2
+        numbered_rows += numbers >= 2 and row > left_out
     if header is None and not numbered_rows:  # a line above that is no header of these rows
         return None
     return {
@@ -254,3 +271,65 @@ def readable(
     grid = Grid.from_table(rebuilt)
     lay = layout(grid)
     return (rebuilt, grid, lay) if lay is not None else None
+
+
+def center(cell: dict[str, Any] | None) -> float | None:
+    return (cell["bbox"][0] + cell["bbox"][2]) / 2 if cell and cell.get("bbox") else None
+
+
+def goes_on(table: dict[str, Any], before: dict[str, Any], grid: Grid, lay: Layout) -> bool:
+    """Whether `table` is the rest of `before`, the last table of the page before it: the same
+    section and number of columns, each value nearest to the year its column has there, and a row
+    with numbers under two of them. A table that names a year itself has its own header."""
+    here = Grid.from_table(table)
+    if (
+        table["page"] != before["page"] + 1
+        or here.n_cols != grid.n_cols
+        or (table.get("section_path") or [])[-1:] != (before.get("section_path") or [])[-1:]
+        or any(row_years(here, row)[0] for row in here.rows)
+    ):
+        return False
+    heads = {col: center(grid.cell(lay.header_row, col)) for col in lay.years}
+    if any(x is None for x in heads.values()):
+        return False
+    places = sorted(heads.values())
+    width = min((b - a for a, b in zip(places, places[1:], strict=False)), default=0.0)
+    numbered = 0
+    for row in here.rows:
+        cells = {col: here.cell(row, col) for col in lay.years}
+        values = {c: cell for c, cell in cells.items() if cell and parse_value(cell["text"])}
+        for col, cell in values.items():
+            x = center(cell)
+            if x is None or abs(x - heads[col]) > width / 2:  # nearer to another year
+                return False
+        numbered += len(values) >= 2
+    return numbered > 0
+
+
+def carry_headers(
+    elements: Sequence[dict[str, Any]], pdf_path: Path | None
+) -> list[dict[str, Any]]:
+    """The elements, a table that goes on from the page before with the year header it leaves out,
+    as a row above its first (row -1 when that is 0)."""
+    out: list[dict[str, Any]] = []
+    before: tuple[dict[str, Any], Grid, Layout] | None = None  # the last table, if it is readable
+    for element in elements:
+        if element["type"] != "table":
+            out.append(element)
+            continue
+        found = readable(element, pdf_path)
+        if found is None and before is not None and goes_on(element, *before):
+            _, grid, lay = before
+            first = min(c["row"] for c in element["cells"]) - 1
+            header = [grid.cell(lay.header_row, col) for col in range(grid.n_cols)]
+            cells = [c | {"row": first, "row_span": 1} for c in unique(header)]
+            element = element | {"cells": cells + element["cells"]}
+            found = readable(element, pdf_path)
+        before = found
+        out.append(element)
+    return out
+
+
+def unique(cells: Sequence[dict[str, Any] | None]) -> list[dict[str, Any]]:
+    """The cells once each: a spanning cell stands under several columns."""
+    return list({id(c): c for c in cells if c is not None}.values())

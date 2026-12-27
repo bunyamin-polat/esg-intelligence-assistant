@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -132,3 +132,26 @@ def test_a_company_series_takes_each_year_from_its_newest_report(tmp_path: Path)
         {"doc_id": "nvidia_fy2024_sr", "value_std": 14390, "written": "14,390", "page": 29}
     ]
     assert nvidia[2023]["restated"] == [] and nvidia[2025]["restated"] == []
+
+
+def test_a_share_a_report_states_wins_over_a_newer_computed_one(tmp_path: Path) -> None:
+    def share(doc_id: str, year: int, value: float, cell: str, flags: tuple = ()) -> Observation:
+        return replace(observation(year, value, 3), doc_id=doc_id, unit="%", cell_text=cell,
+                       metric="women_workforce_share", label="Female", flags=flags)  # fmt: skip
+
+    computed = ("computed_share",)
+    found = [
+        share("amd_fy2021_crr", 2021, 24, "24%"),
+        share("amd_fy2023_crr", 2021, 24.3, "3,769", computed),
+        share("amd_fy2023_crr", 2023, 23.5, "6,064", computed),
+    ]
+    for o in found:
+        with (tmp_path / f"{o.doc_id}.jsonl").open("a", encoding="utf-8") as f:
+            f.write(json.dumps(asdict(o)) + "\n")
+    db = tmp_path / "esg.db"
+    build(db, tmp_path, tmp_path / "entities", tmp_path / "summaries")
+    docs = ["amd_fy2021_crr", "amd_fy2023_crr"]
+    amd = queries.company_series(db, docs, "women_workforce_share")["amd"]
+    assert (queries.written(amd[2021]), amd[2021]["restated"]) == ("24%", [])
+    assert queries.written(amd[2023]) == "23.5%"  # not the number of women its cell holds
+    assert amd[2023]["warnings"] == [FLAG_TEXT["computed_share"]]

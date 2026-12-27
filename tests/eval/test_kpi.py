@@ -71,6 +71,11 @@ def test_a_value_the_cited_cell_does_not_hold_is_ungrounded() -> None:
     assert score([made_up], GOLD).ungrounded == 1
 
 
+def test_a_computed_share_is_no_ungrounded_value() -> None:
+    share = obs("scope1", 2025, 12952, cell_text="7,253", flags=("computed_share",))
+    assert score([share], GOLD).ungrounded == 0
+
+
 def test_predictions_outside_the_gold_pages_are_not_scored() -> None:
     gold = replace(GOLD, pages=frozenset({29}))
     result = score([obs("scope1", 2025, 12952), obs("scope2_market", 2025, 0, page=91)], gold)

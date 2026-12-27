@@ -17,6 +17,8 @@ Alphabet's renewable electricity in MWh, read as its share in some runs). Flags:
   they give one Scope 2 figure (Amazon)
 - part_of_company: a social value whose row, group row or section names a country or region
   ("(U.S.)", NVIDIA's injury rate): not the whole company's; set while the table is read
+- computed_share: a share code computed from numbers of employees, as no row of the table states
+  it (`counts`); left out for a year whose share the report states
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from esg.extraction.schema import Schema
 TOLERANCE = 0.01
 CHANGE = 3.0
 RANGES = {"percent": (0.0, 100.0)}
+COMPUTED = "computed_share"
 
 Fact = tuple[str, int, str]  # metric, fiscal year, boundary
 # The word a table must write for a metric that one of two methods defines (GHG Protocol Scope 2
@@ -48,6 +51,14 @@ def method_not_stated(metric: str, texts: Iterable[str]) -> bool:
     the table title) names."""
     word = METHOD_WORD.get(metric)
     return word is not None and not any(word in text.casefold() for text in texts)
+
+
+def other_method(metric: str, label: str) -> bool:
+    """Whether a row's label names the other method than its metric's: AMD's "Total Scope 1 and 2
+    Location-based Emissions" is no market-based total."""
+    word = METHOD_WORD.get(metric)
+    named = {w for w in METHOD_WORD.values() if w in label.casefold()}
+    return word is not None and bool(named) and word not in named
 
 
 # Places a row names when it covers a part of the company; case matters ("us" is no country)
@@ -100,8 +111,14 @@ def not_a_share(obs: Observation, schema: Schema) -> bool:
 
 def check(observations: list[Observation], schema: Schema) -> list[Observation]:
     """The observations of one report, each with the flags that apply to it, besides those it
-    got while its table was read; a share that is not a share is left out."""
+    got while its table was read; a share that is not a share is left out, and one that code
+    computed when the report states that year's."""
     observations = [obs for obs in observations if not not_a_share(obs, schema)]
+    stated = {(o.metric, o.fiscal_year) for o in observations if COMPUTED not in o.flags}
+    observations = [
+        o for o in observations
+        if COMPUTED not in o.flags or (o.metric, o.fiscal_year) not in stated
+    ]  # fmt: skip
     flags: dict[int, set[str]] = defaultdict(set)
     facts: dict[Fact, list[int]] = defaultdict(list)
     for i, obs in enumerate(observations):

@@ -30,3 +30,24 @@ observations:
   unit: per 200,000 work hours
   page: 99
   label: Rate of Global Recordable Injury and Illness Cases (per 200,000 work hours)
+# The jury listed only values the page prints. The page prints no share of women, but the numbers
+# of employees by gender; these three were added on 2026-12-27, computed from those numbers by
+# hand and compared with the chart on page 51 (23% in 2025) and on page 50 of the FY2024 report.
+- metric: women_workforce_share
+  fiscal_year: 2023
+  value: 23.5
+  unit: '%'
+  page: 99
+  label: Female  # 6,064 of 19,703 + 6,064 + 1
+- metric: women_workforce_share
+  fiscal_year: 2024
+  value: 23.3
+  unit: '%'
+  page: 99
+  label: Female  # 6,605 of 21,737 + 6,605 + 1
+- metric: women_workforce_share
+  fiscal_year: 2025
+  value: 23.1
+  unit: '%'
+  page: 99
+  label: Female  # 7,253 of 24,105 + 7,253 + 1

@@ -20,6 +20,7 @@ from esg.extraction.values import CellValue, number_format, parse_value
         ("1,500 B", CellValue(1500, footnote="B")),
         ("35.5 *", CellValue(35.5, footnote="*")),
         ("142,909 a", CellValue(142909, footnote="a")),  # NVIDIA FY23 p. 37
+        ("12,346 a, b", CellValue(12346, footnote="a, b")),  # the same page
         ("9,475,854 lxviii", CellValue(9475854, footnote="lxviii")),  # AMD FY22 p. 64
         ("2025 216", CellValue(2025, footnote="216")),  # Alphabet: notes run past 200
         ("1,234 567", CellValue(1234, footnote="567")),

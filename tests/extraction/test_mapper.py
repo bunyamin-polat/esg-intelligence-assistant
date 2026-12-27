@@ -287,6 +287,59 @@ def share_row(rows: list[list[str]], label: str) -> tuple:
     return grid, layout(grid), next(r for r in grid.rows if grid.text(r, 0) == label)
 
 
+def test_electricity_and_a_total_by_the_other_method_are_not_the_metric(monkeypatch) -> None:
+    amd = table(
+        [
+            ["", "2020", "2021"],
+            ["Total Absolute Energy Use (GWh)", "124", "108"],
+            ["Electricity (Indirect Energy, GWh)", "116", "101"],
+            ["Energy Use (Direct, GWh)", "7", "6"],
+            ["Total Scope 1 and 2 Location-based Emissions (MTCO2e)", "50,132", "43,536"],
+        ]
+    )
+    metrics = (*["energy_consumption"] * 3, "scope1_2_market")
+    labels = [row["text"] for row in amd["cells"] if row["col"] == 0 and row["row"]]
+    canned(monkeypatch, ROWS(rows=[
+        {"row": n, "label": label, "metric": metric, "unit": "", "boundary": "ghg_protocol"}
+        for n, (label, metric) in enumerate(zip(labels, metrics, strict=True), start=1)
+    ]))  # fmt: skip
+    found = mapper.extract(mapper.MAPPER, "r", [amd], SCHEMA, stats := Counter())
+    assert [(o.metric, o.value) for o in found] == [
+        ("energy_consumption", 124), ("energy_consumption", 108),
+    ]  # fmt: skip
+    assert stats["rejected_part_of_energy"] == 2 and stats["rejected_other_method"] == 1
+    assert not mapper.part_of_energy("Total direct and indirect energy consumption")
+
+
+def test_a_cell_read_with_two_pieces_of_a_table_counts_once(monkeypatch) -> None:
+    piece = table([["", "2024", "2025"], ["Scope 1 (t)", "11", "12"]])
+    for n, cell in enumerate(piece["cells"]):
+        cell["bbox"] = [10.0 * n, 0.0, 10.0 * n + 5, 5.0]
+    row = {
+        "row": 1,
+        "label": "Scope 1 (t)",
+        "metric": "scope1",
+        "unit": "t",
+        "boundary": "ghg_protocol",
+    }
+    canned(monkeypatch, ROWS(rows=[row]))
+    other = piece | {"element_id": "#/tables/99"}  # the same rows, read with a lower piece
+    assert len(mapper.extract(mapper.MAPPER, "r", [piece, other], SCHEMA)) == 2
+
+
+def test_a_number_of_women_taken_for_their_share_gives_way_to_the_computed_one(monkeypatch) -> None:
+    amd = table(
+        [["Headcount", "2024", "2025"], ["Male", "21,737", "24,105"], ["Female", "6,605", "7,253"]]
+    )
+    for cell in amd["cells"]:
+        cell["bbox"] = [100.0 * cell["col"], 20.0 * cell["row"], 100.0 * cell["col"] + 50, 0.0]
+    row = {"row": 2, "label": "Female", "metric": "women_workforce_share", "unit": "",
+           "boundary": "ghg_protocol"}  # fmt: skip
+    canned(monkeypatch, ROWS(rows=[row]))
+    found = mapper.extract(mapper.MAPPER, "r", [amd | {"section_path": ["Workforce"]}], SCHEMA)
+    assert [(o.value, o.unit) for o in found] == [(23.3, "%"), (23.1, "%")]
+
+
 def test_of_two_rows_the_one_in_the_metrics_unit_is_read(monkeypatch) -> None:
     equinix = table(
         [
@@ -331,9 +384,9 @@ def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
 
 
 def test_an_electricity_row_is_not_all_the_energy_used() -> None:
-    assert mapper.electricity_only("Electricity Consumption")
-    assert not mapper.electricity_only("Total energy consumption")
-    assert not mapper.electricity_only("Energy use (electricity and fuels)")
+    assert mapper.part_of_energy("Electricity Consumption")
+    assert not mapper.part_of_energy("Total energy consumption")
+    assert not mapper.part_of_energy("Energy use (electricity and fuels)")
 
 
 def test_a_mapped_cell_with_digits_but_no_single_value_is_counted(monkeypatch) -> None:

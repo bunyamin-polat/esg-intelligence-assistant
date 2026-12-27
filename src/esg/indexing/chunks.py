@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from esg.extraction.pdf_tables import readable
+from esg.extraction.pdf_tables import carry_headers, readable
 from esg.extraction.tables import Grid, layout
 
 STRATEGIES = ("element", "fixed", "section")
@@ -217,6 +217,8 @@ def chunk_elements(
     doc_id = elements[0]["doc_id"]
     if strategy == "fixed":
         return fixed_chunks(elements, doc_id, size, overlap)
+    if pdf_path is not None:
+        elements = carry_headers(elements, pdf_path)
     content = [e for e in elements if e["type"] != "section_header" and e["text"].strip()]
     if strategy == "element":
         return grouped(element_groups(content), doc_id, strategy, tables, pdf_path)
