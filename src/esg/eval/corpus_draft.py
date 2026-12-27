@@ -34,18 +34,20 @@ from esg.ingestion.manifest import display_name
 from esg.storage import queries
 
 PROMPT = "corpus_values_jury_v1.md"
-COMPARE = ("scope1", "scope2_market", "scope3", "scope2_location", "renewable_electricity_share",
-           "water_withdrawal", "energy_consumption", "waste_generated")  # fmt: skip
+COMPARE = ("scope1", "scope2_market", "scope3", "renewable_electricity_share",
+           "energy_consumption", "injury_rate", "women_workforce_share")  # fmt: skip
 TOTALS = ("scope1", "scope3")  # added up in tCO2e
 
 
 def latest_reports(db_path: Path = paths.DB) -> dict[str, str]:
-    """Each company's latest report that gives KPI values for its own year: company -> doc_id."""
+    """Each company's latest report that gives its own year's Scope 1, the KPI every company
+    reports: company -> doc_id."""
     with queries.connect(db_path) as con:
         rows = con.execute(
             "SELECT d.company, d.doc_id, d.coverage_fiscal_year FROM documents d WHERE EXISTS ("
             " SELECT 1 FROM metric_observations m WHERE m.doc_id = d.doc_id"
-            " AND m.fiscal_year = d.coverage_fiscal_year) AND d.doc_id NOT LIKE '%upload'"
+            " AND m.metric = 'scope1' AND m.fiscal_year = d.coverage_fiscal_year)"
+            " AND d.doc_id NOT LIKE '%upload'"
         ).fetchall()
     best: dict[str, tuple[int, str]] = {}
     for company, doc_id, year in rows:
@@ -91,8 +93,11 @@ def written(value: dict[str, Any]) -> str:
 
 
 def kpi(metric: str, schema: Any) -> str:
-    """A KPI's name inside a sentence: "water withdrawal", "Scope 2 emissions (market-based)"."""
+    """A KPI's name inside a sentence: "energy consumption", "Scope 2 emissions (market-based)",
+    "share of women in the workforce"."""
     name = schema.metrics[metric].name
+    if schema.metrics[metric].dimension == "percent" and "share" not in name:
+        name = f"Share of {name[0].lower()}{name[1:]}"
     if ", " in name:
         name = name.replace(", ", " (", 1) + ")"
     return name if name.startswith("Scope") else name[0].lower() + name[1:]
@@ -181,10 +186,11 @@ def draft(name: str) -> dict[str, Any]:
     questions: list[dict] = []
     for metric in COMPARE:
         values = latest_values(metric, reports)
-        if len(values) >= 3:
+        if len(values) >= 2:
             questions.append(compare_question(len(questions) + 1, metric, values, schema))
-    trends = [("nvidia", "water_withdrawal"), ("amd", "scope3"), ("micron", "scope1"),
-              ("equinix", "scope2_market"), ("amazon", "scope1")]  # fmt: skip
+    trends = [("nvidia", "energy_consumption"), ("amd", "scope3"), ("micron", "scope1"),
+              ("equinix", "scope2_market"), ("amazon", "scope1"), ("amd", "injury_rate"),
+              ("micron", "energy_consumption")]  # fmt: skip
     for i, (company, metric) in enumerate(trends, start=1):
         if company not in reports:
             continue
@@ -195,7 +201,7 @@ def draft(name: str) -> dict[str, Any]:
         if len(values) >= 3:
             questions.append(total_question(i, metric, values, schema))
     latest = {c: int(d.split("_fy")[1][:4]) for c, d in reports.items()}
-    for i, (company, metric) in enumerate([("amd", "scope1"), ("micron", "water_withdrawal")], 1):
+    for i, (company, metric) in enumerate([("amd", "scope1"), ("micron", "energy_consumption")], 1):
         if company in reports:
             questions.append(unanswerable(i, company, metric, latest[company] + 2, schema))
     return {"name": name, "scope": list(reports.values()), "status": "draft",

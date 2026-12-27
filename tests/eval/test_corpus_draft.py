@@ -22,7 +22,9 @@ def test_the_highest_value_ranks_first_whatever_the_metric() -> None:
 
 
 def test_kpi_names_read_inside_a_sentence() -> None:
-    assert draft.kpi("water_withdrawal", SCHEMA) == "water withdrawal"
+    assert draft.kpi("energy_consumption", SCHEMA) == "energy consumption"
+    assert draft.kpi("women_workforce_share", SCHEMA) == "share of women in the workforce"
+    assert draft.kpi("renewable_electricity_share", SCHEMA) == "renewable electricity share"
     assert draft.kpi("scope2_market", SCHEMA) == "Scope 2 emissions (market-based)"
 
 

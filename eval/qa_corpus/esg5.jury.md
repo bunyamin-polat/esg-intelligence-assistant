@@ -18,40 +18,16 @@
 - claude-sonnet-5.5: confirmed (Amazon: 61.74 MMT CO2e (2025): confirmed, AMD: 24,078,447 mtCO2e (2025): confirmed, Equinix: 1,435,000 mtCO2e (2024): confirmed, NVIDIA: 6,912,577 MT CO2e (2025): confirmed)
 - **kept** (3 of 3)
 
-## c04: In its latest reporting year, which of AMD, Equinix and NVIDIA reported the highest Scope 2 emissions (location-based), and what were the values?
-- gpt-6.2-sol: confirmed (AMD: 106,678 mtCO2e (2025): confirmed, Equinix: 2,645,700 mtCO2e (2024): confirmed, NVIDIA: 228,378 MT CO2e (2025): confirmed)
-- gemini-4-hydrogen: confirmed (AMD: 106,678 mtCO2e (2025): confirmed, Equinix: 2,645,700 mtCO2e (2024): confirmed, NVIDIA: 228,378 MT CO2e (2025): confirmed)
-- claude-sonnet-5.5: confirmed (AMD: 106,678 mtCO2e (2025): confirmed, Equinix: 2,645,700 mtCO2e (2024): confirmed, NVIDIA: 228,378 MT CO2e (2025): confirmed)
-- **kept** (3 of 3)
-
 ## c05: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest renewable electricity share, and what were the values?
 - gpt-6.2-sol: confirmed (58%: confirmed, 13%: confirmed, 100%: confirmed)
 - gemini-4-hydrogen: confirmed (AMD: 58% (2025): confirmed, Micron: 13% (2025): confirmed, NVIDIA: 100% (2025): confirmed)
 - claude-sonnet-5.5: confirmed (AMD: 58% (2025): confirmed, Micron: 13% (2025): confirmed, NVIDIA: 100% (2025): confirmed)
 - **kept** (3 of 3)
 
-## c06: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest water withdrawal, and what were the values?
-- gpt-6.2-sol: confirmed (266 million liters (2025): confirmed, 62,033 Thousand m 3 (2025): confirmed, 409,814 m³ (2025): confirmed)
-- gemini-4-hydrogen: confirmed (AMD: 266 million liters (2025): confirmed, Micron: 62,033 Thousand m 3 (2025): confirmed, NVIDIA: 409,814 m³ (2025): confirmed)
-- claude-sonnet-5.5: confirmed (AMD: 266 million liters (2025): confirmed, Micron: 62,033 Thousand m 3 (2025): confirmed, NVIDIA: 409,814 m³ (2025): confirmed)
-- **kept** (3 of 3)
-
 ## c07: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest energy consumption, and what were the values?
 - gpt-6.2-sol: confirmed (299 GWh: confirmed, 12,428,550 MWh: confirmed, 821,200 MWh: confirmed)
 - gemini-4-hydrogen: confirmed (AMD: 299 GWh (2025): confirmed, Micron: 12,428,550 MWh (2025): confirmed, NVIDIA: 821,200 MWh (2025): confirmed)
 - claude-sonnet-5.5: confirmed (AMD: 299 GWh (2025): confirmed, Micron: 12,428,550 MWh (2025): confirmed, NVIDIA: 821,200 MWh (2025): confirmed)
-- **kept** (3 of 3)
-
-## c08: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest waste generated, and what were the values?
-- gpt-6.2-sol: confirmed (1,545: confirmed, 287,473: confirmed, 3,299: confirmed)
-- gemini-4-hydrogen: confirmed (AMD: 1,545 metric tons (2025): confirmed, Micron: 287,473 Metric ton (2025): confirmed, NVIDIA: 3,299 metric tons (2025): confirmed)
-- claude-sonnet-5.5: confirmed (AMD: 1,545 metric tons (2025): confirmed, Micron: 287,473 Metric ton (2025): confirmed, NVIDIA: 3,299 metric tons (2025): confirmed)
-- **kept** (3 of 3)
-
-## t01: How did NVIDIA's water withdrawal change from 2023 to 2025, in percent?
-- gpt-6.2-sol: confirmed (376,656 m³ (2023): confirmed, 409,814 m³ (2025): confirmed)
-- gemini-4-hydrogen: confirmed (376,656 m³ (2023): confirmed, 409,814 m³ (2025): confirmed)
-- claude-sonnet-5.5: confirmed (376,656 m³ (2023): confirmed, 409,814 m³ (2025): confirmed)
 - **kept** (3 of 3)
 
 ## t02: How did AMD's Scope 3 emissions change from 2023 to 2025, in percent?
@@ -88,4 +64,30 @@
 - gpt-6.2-sol: confirmed (61.74 MMT CO2e: confirmed, 24,078,447 mtCO2e: confirmed, 1,435,000 mtCO2e: confirmed, 6,912,577 MT CO2e: confirmed)
 - gemini-4-hydrogen: confirmed (61.74 MMT CO2e: confirmed, 24,078,447 mtCO2e: confirmed, 1,435,000 mtCO2e: confirmed, 6,912,577 MT CO2e: confirmed)
 - claude-sonnet-5.5: confirmed (Amazon 61.74 MMT CO2e (2025): confirmed, AMD 24,078,447 mtCO2e (2025): confirmed, Equinix 1,435,000 mtCO2e (2024): confirmed, NVIDIA 6,912,577 MT CO2e (2025): confirmed)
+- **kept** (3 of 3)
+
+# Jury check of the questions added on 2026-12-27
+
+## c09: In its latest reporting year, which of Micron and NVIDIA reported the highest share of women in the workforce, and what were the values?
+- gpt-6.2-sol: confirmed (30%: confirmed, 21.2%: confirmed)
+- gemini-4-hydrogen: confirmed (Micron: 30% (2025): confirmed, NVIDIA: 21.2% (2025): confirmed)
+- claude-sonnet-5.5: confirmed (Micron: 30% (2025): confirmed, NVIDIA: 21.2% (2025): confirmed)
+- **kept** (3 of 3)
+
+## t06: How did NVIDIA's energy consumption change from 2023 to 2025, in percent?
+- gpt-6.2-sol: confirmed (482,147 MWh (2023): confirmed, 821,200 MWh (2025): confirmed)
+- gemini-4-hydrogen: confirmed (482,147 MWh (2023): confirmed, 821,200 MWh (2025): confirmed)
+- claude-sonnet-5.5: confirmed (482,147 MWh (2023): confirmed, 821,200 MWh (2025): confirmed)
+- **kept** (3 of 3)
+
+## t07: How did AMD's recordable injury rate change from 2023 to 2025, in percent?
+- gpt-6.2-sol: confirmed (0.04 per 200,000 work hours (2023): confirmed, 0.06 per 200,000 work hours (2025): confirmed)
+- gemini-4-hydrogen: confirmed (0.04 per 200,000 work hours (2023): confirmed, 0.06 per 200,000 work hours (2025): confirmed)
+- claude-sonnet-5.5: confirmed (0.04 per 200,000 work hours (2023): confirmed, 0.06 per 200,000 work hours (2025): confirmed)
+- **kept** (3 of 3)
+
+## t08: How did Micron's energy consumption change from 2022 to 2025, in percent?
+- gpt-6.2-sol: confirmed (11,140,042 MWh (2022): confirmed, 12,428,550 MWh (2025): confirmed)
+- gemini-4-hydrogen: confirmed (11,140,042 MWh (2022): confirmed, 12,428,550 MWh (2025): confirmed)
+- claude-sonnet-5.5: confirmed (11,140,042 MWh (2022): confirmed, 12,428,550 MWh (2025): confirmed)
 - **kept** (3 of 3)
