@@ -46,9 +46,10 @@ CASED = [
 ]
 CO2E = re.compile(r"CO2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO2 eq
 PLURAL = re.compile(r"\b(ton|tonne|meter|metre|liter|litre|gallon)s\b")
-# "per 200,000 work hours", "per million hours worked" -> the hours alone
+# "per 200,000 work hours", "based on 200,000 hours worked" -> the hours alone
 PER_HOURS = re.compile(
-    r"\bper\s+(200,?000|1,?000,?000|(?:(?:1|one)\s+)?million)\b[^()]*?\bhours?\b(?:\s+worked)?",
+    r"\b(?:per|based on)\s+(200,?000|1,?000,?000|(?:(?:1|one)\s+)?million)\b"
+    r"[^()]*?\bhours?\b(?:\s+worked)?",
     re.IGNORECASE,
 )
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}  # a word before a known unit
@@ -83,8 +84,9 @@ class Dimension(BaseModel):
         """The unit of a row that writes it in words outside parentheses ("Injury rate per million
         hours worked") or names the standard that sets it ("TRIR")."""
         written = PER_HOURS.search(text)
-        if written and self.factor(written[0]) is not None:
-            return written[0]
+        if written and (factor := self.factor(written[0])) is not None:
+            named = written[0][:3].casefold() == "per"  # else "based on 200,000 hours worked"
+            return written[0] if named else next(u for u, f in self.units.items() if f == factor)
         for name, unit in self.implied.items():
             if re.search(rf"\b{re.escape(name)}\b", text, re.IGNORECASE):
                 return unit
@@ -153,6 +155,10 @@ class Schema(BaseModel):
     def label_index(self) -> dict[str, str]:
         """label_key of every row label -> metric key."""
         return {label_key(label): m.key for m in self.metrics.values() for label in m.labels}
+
+    def label_words(self) -> list[str]:
+        """Every row label of every metric."""
+        return [label for m in self.metrics.values() for label in m.labels]
 
     def to_standard(self, value: float, unit: str, metric: str) -> float | None:
         """`value` in `unit` converted to the metric's standard unit; None for an unknown unit."""

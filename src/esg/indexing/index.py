@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from esg import llm, paths
-from esg.extraction import pdf_tables, tables, values
+from esg.extraction import charts, pdf_tables, tables, values
 from esg.extraction.kpi import ollama_running, read_elements
 from esg.extraction.mapper import pdf_of
 from esg.indexing import chunks as chunking
@@ -68,7 +68,7 @@ def inputs(doc_id: str, clean_dir: Path = CLEAN_DIR) -> dict[str, str]:
     return {
         "clean": sha256(clean_dir / f"{doc_id}.jsonl"),
         "settings": hashlib.sha256(settings).hexdigest(),
-        "code": code_fingerprint(chunking, tables, pdf_tables, values),
+        "code": code_fingerprint(chunking, tables, pdf_tables, values, charts),
     }
 
 

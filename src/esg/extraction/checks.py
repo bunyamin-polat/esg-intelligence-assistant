@@ -53,12 +53,15 @@ def method_not_stated(metric: str, texts: Iterable[str]) -> bool:
     return word is not None and not any(word in text.casefold() for text in texts)
 
 
-def other_method(metric: str, label: str) -> bool:
-    """Whether a row's label names the other method than its metric's: AMD's "Total Scope 1 and 2
-    Location-based Emissions" is no market-based total."""
+def other_method(metric: str, texts: Iterable[str]) -> bool:
+    """Whether a row is by the other method than its metric's: AMD's "Total Scope 1 and 2
+    Location-based Emissions" is no market-based total. The first of `texts` (the row label, its
+    group row) that names a method decides."""
     word = METHOD_WORD.get(metric)
-    named = {w for w in METHOD_WORD.values() if w in label.casefold()}
-    return word is not None and bool(named) and word not in named
+    for text in texts:
+        if named := {w for w in METHOD_WORD.values() if w in text.casefold()}:
+            return word is not None and word not in named
+    return False
 
 
 # Places a row names when it covers a part of the company; case matters ("us" is no country)
@@ -73,7 +76,9 @@ WHOLE = re.compile(r"\b(?:global|worldwide|company-?wide)\b", re.IGNORECASE)
 # and not the metric: a part of the workforce, the board, another rate.
 NEIGHBOURS = {
     "injury_rate": re.compile(
-        r"lost[- ]time|days away|fatal|contractor|^(?!.*injur).*illness", re.IGNORECASE
+        r"lost[- ]time|\bLTI|days away|fatal|contractor|construction|industry|benchmark|comparison|"
+        r"^(?!.*injur).*illness",
+        re.IGNORECASE,
     ),
     "women_workforce_share": re.compile(
         r"manage|leader|executive|director|\bboard\b|engineer|technical|\bhire|promot|turnover|"
@@ -109,16 +114,29 @@ def not_a_share(obs: Observation, schema: Schema) -> bool:
     return low is not None and obs.value_std is None and not low <= obs.value <= high
 
 
+def from_chart(obs: Observation) -> bool:
+    return obs.method == "chart"
+
+
+def computed(obs: Observation) -> bool:
+    return COMPUTED in obs.flags
+
+
+def of_a_part(obs: Observation) -> bool:
+    return "part_of_company" in obs.flags
+
+
 def check(observations: list[Observation], schema: Schema) -> list[Observation]:
     """The observations of one report, each with the flags that apply to it, besides those it
-    got while its table was read; a share that is not a share is left out, and one that code
-    computed when the report states that year's."""
+    got while its table was read. A share that is not a share is left out, and so is a value the
+    report gives better for the same year: a chart's when a table has it, one code computed when
+    it is stated, one of a country when there is one of the whole company."""
     observations = [obs for obs in observations if not not_a_share(obs, schema)]
-    stated = {(o.metric, o.fiscal_year) for o in observations if COMPUTED not in o.flags}
-    observations = [
-        o for o in observations
-        if COMPUTED not in o.flags or (o.metric, o.fiscal_year) not in stated
-    ]  # fmt: skip
+    for weaker in (from_chart, computed, of_a_part):
+        better = {(o.metric, o.fiscal_year) for o in observations if not weaker(o)}
+        observations = [
+            o for o in observations if not weaker(o) or (o.metric, o.fiscal_year) not in better
+        ]
     flags: dict[int, set[str]] = defaultdict(set)
     facts: dict[Fact, list[int]] = defaultdict(list)
     for i, obs in enumerate(observations):

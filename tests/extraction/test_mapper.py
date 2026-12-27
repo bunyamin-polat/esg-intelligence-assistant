@@ -224,13 +224,13 @@ def test_a_scope_2_row_that_names_no_method_is_read_and_flagged(monkeypatch) -> 
             {"row": 2, "label": "Emissions from Purchased Electricity (Scope 2)",
              "metric": "scope2_market", "unit": "MMT CO2e", "boundary": "ghg_protocol"},
             {"row": 4, "label": "Total", "metric": "scope2_location", "unit": "MMT CO2e",
-             "boundary": "company_specific"},  # another metric, so both rows are kept
+             "boundary": "company_specific"},  # its group names the other method: refused
         ]
     )  # fmt: skip
     canned(monkeypatch, answer)
     found = mapper.extract(mapper.MAPPER, "r", [amazon_like], SCHEMA)
     flagged = {(o.row, o.flags) for o in found}
-    assert flagged == {(2, ("method_not_stated",)), (4, ("method_not_stated",))}
+    assert flagged == {(2, ("method_not_stated",))}
     # a row under a group that names the method is not flagged
     answer.rows[1].metric = "scope2_market"
     found = mapper.extract(mapper.MAPPER, "r", [amazon_like], SCHEMA, one_row=False)
