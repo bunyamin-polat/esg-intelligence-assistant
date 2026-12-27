@@ -1,11 +1,11 @@
-"""Routes that answer questions, keep what readers say about the answers, and ask the jury."""
+"""Routes that answer questions and ask the jury about an answer."""
 
 from __future__ import annotations
 
 import json
 import sqlite3
 from collections.abc import Iterator
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -32,23 +32,6 @@ class AskRequest(BaseModel):
     # the conversation's id (a UUID the browser makes): the server keeps its turns; `history`
     # stands in when the server holds none (a restart, another instance)
     conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
-
-
-class Source(BaseModel):
-    doc_id: str = Field(pattern=r"^[a-z0-9_]{3,80}$")
-    page: int = Field(ge=1, le=5000)
-
-
-class FeedbackRequest(BaseModel):
-    verdict: Literal["right", "wrong"]
-    question: str = Field(min_length=1, max_length=1000)
-    understood_as: str | None = Field(default=None, max_length=1000)
-    answer: str = Field(max_length=4000)
-    found: bool | None = None
-    doc_ids: list[str] = Field(min_length=1, max_length=MAX_REPORTS)
-    sources: list[Source] = Field(default=[], max_length=40)
-    conversation_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
-    note: str = Field(default="", max_length=1000)
 
 
 def prepared(request: Request, body: AskRequest) -> tuple[Any, Any, list[Any]]:
@@ -137,21 +120,6 @@ def conversation(conversation_id: str) -> dict[str, Any]:
             "turns": [{"question": t.question, "answer": t.answer} for t in turns]}  # fmt: skip
 
 
-@router.post("/api/feedback", status_code=201)
-def feedback(request: Request, body: FeedbackRequest) -> dict[str, int]:
-    """Keep a reader's mark on an answer (esg.qa.feedback)."""
-    from esg.qa import feedback as marks
-
-    mark = marks.Mark(
-        verdict=body.verdict, question=body.question, answer=body.answer,
-        doc_ids=body.doc_ids, sources=[s.model_dump() for s in body.sources],
-        understood_as=body.understood_as, found=body.found,
-        conversation_id=body.conversation_id, note=body.note.strip(),
-    )  # fmt: skip
-    path = cfg(request).feedback
-    return {"id": marks.record(mark) if path is None else marks.record(mark, path)}
-
-
 @router.post("/api/answers/{answer_id}/jury")
 def ask_jury(request: Request, answer_id: str) -> dict[str, Any]:
     """Ask the jury about an answer the app gave (esg.qa.jury); the verdict it gave before,
@@ -168,20 +136,6 @@ def ask_jury(request: Request, answer_id: str) -> dict[str, Any]:
     if not cfg(request).has_key():
         raise HTTPException(409, NO_JURY_KEY)
     return jury.judge(found, path=path)
-
-
-@router.get("/api/judged")
-def judged(request: Request) -> dict[str, Any]:
-    """The answers and summary bullets a jury of three model families judged, and the app's
-    answers it was asked about (none when the store cannot be read)."""
-    from esg.eval import judged as recorded
-    from esg.qa import jury
-
-    try:
-        app_answers = jury.asked(cfg(request).jury)
-    except (OSError, sqlite3.Error):
-        app_answers = []
-    return recorded.load(cfg(request).judged) | {"app": app_answers}
 
 
 def answer_json(out: Any, chunks: dict[str, Any]) -> dict[str, Any]:
