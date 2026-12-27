@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from esg.extraction.records import Observation
 from esg.indexing.chunks import Chunk
@@ -194,6 +195,15 @@ def test_more_targets_than_fit_are_counted(with_targets: Path, monkeypatch) -> N
     route = TEXT | {"companies": ["nvidia"], "target_topics": ["climate", "water"]}
     texts = [f.text for f in graph.gather_facts(route, THREE, with_targets)]
     assert len(texts) == 2 and "NVIDIA: 1 more targets listed on" in texts[1]
+
+
+def test_a_question_is_routed_to_a_kpi_and_never_to_a_check() -> None:
+    fields = {"intent": "metric", "companies": [], "years": [], "target_topics": [],
+              "target_statuses": []}  # fmt: skip
+    route = graph.route_model(["nvidia_fy2025_sr"])
+    assert route(metrics=["scope2_market"], **fields).metrics == ["scope2_market"]
+    with pytest.raises(ValidationError):
+        route(metrics=["scope2_location"], **fields)  # read as a check, answered from passages
 
 
 def test_a_text_question_gets_no_facts(db: Path) -> None:

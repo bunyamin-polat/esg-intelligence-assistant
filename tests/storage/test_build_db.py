@@ -48,7 +48,7 @@ def test_builds_documents_and_observations_with_schema_names(tmp_path: Path) -> 
         obs = con.execute("SELECT * FROM metric_observations").fetchone()
         doc = con.execute("SELECT * FROM documents WHERE doc_id = ?", (obs["doc_id"],)).fetchone()
     assert obs["metric_name"] == "Scope 2 emissions, location-based" and obs["topic"] == "climate"
-    assert obs["role"] == "kpi"
+    assert obs["role"] == "check"  # read beside the KPIs, never shown (D152)
     assert (obs["value_std"], obs["unit_std"]) == (570175, "tCO2e")
     assert json.loads(obs["bbox"]) == [40.0, 300.0, 120.0, 312.0]
     assert json.loads(obs["flags"]) == ["large_change"]

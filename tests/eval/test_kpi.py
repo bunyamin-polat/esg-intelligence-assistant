@@ -79,9 +79,9 @@ def test_predictions_outside_the_gold_pages_are_not_scored() -> None:
 
 def test_loads_the_pilot_gold_in_standard_units() -> None:
     gold = load_gold("nvidia_fy2025_sr", load_schema())
-    assert len(gold.facts) == 33  # the core metrics of the 66 (D102)
+    assert len(gold.facts) == 21  # the core metrics of the 66 (D102, D152)
     assert gold.facts[("scope1", 2025)] == 12952
-    assert gold.facts[("water_withdrawal", 2025)] == 409814
+    assert ("water_withdrawal", 2025) not in gold.facts  # left the schema: kept, not scored
     assert gold.labels[("scope1", 2025)] == (29, "Scope 1")
     assert gold.pages is None  # the pilot gold covers every data table
     assert load_gold("alphabet_fy2025_upload", load_schema()).pages == {90}

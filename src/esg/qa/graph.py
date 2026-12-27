@@ -146,7 +146,7 @@ def with_unit(text: str, unit: str | None) -> str:
 
 
 def route_model(doc_ids: Sequence[str]) -> type[BaseModel]:
-    keys = tuple(load_schema().metrics)
+    keys = tuple(kpis())
     companies = tuple(dict.fromkeys(company(d) for d in doc_ids))
     return create_model(
         "Route",
@@ -170,9 +170,14 @@ def topic_lines() -> str:
     return "\n".join(f"- {key}: {text}" for key, text in target_topics().items())
 
 
+def kpis() -> dict[str, str]:
+    """The metrics a question can be routed to and their names. One that is only a check, such as
+    location-based Scope 2, is answered from the passages."""
+    return {key: m.name for key, m in load_schema().metrics.items() if m.role == "kpi"}
+
+
 def metric_lines() -> str:
-    schema = load_schema()
-    return "\n".join(f"- {key}: {m.name}" for key, m in schema.metrics.items() if m.role == "kpi")
+    return "\n".join(f"- {key}: {name}" for key, name in kpis().items())
 
 
 def report_lines(doc_ids: Sequence[str]) -> str:

@@ -25,8 +25,8 @@ qa:  # one report, asked as the app asks it (E35), measured correctness 1.000 / 
     numeric_faithfulness: {min: 0.9}
     flagged: {max: 0.12}
 qa_corpus:  # questions across the five companies' latest reports (eval/qa_corpus/esg5.yaml)
-  # answered by the query graph: 17 of 17 (before: three reports, 0.990 / 1.000 in E17b); one
-  # question moves it 0.06. The set has no paraphrases yet
+  # answered by the query graph: 17 of 17 in three runs (before: three reports, 0.990 / 1.000 in
+  # E17b); one question moves it 0.06. The set has no paraphrases yet
   question:
     correctness: {min: 0.93}
     false_abstention: {max: 0.07}
@@ -39,15 +39,15 @@ qa_corpus:  # questions across the five companies' latest reports (eval/qa_corpu
     false_abstention: {max: 0.19}
 # The checks added after the review (T171, T172). Each limit sits about one item below the value
 # measured on 23.12, or below the spread of earlier runs where the model's answers vary.
-kpi:  # llm_mapper on every gold file (dev + held-out test): measured P 0.977 · R 1.000 · F1 0.988;
-  # Micron's four "reuse/recycle/recovery rate" values (E24: the jury split on its footnote) are extra
+kpi:  # llm_mapper on every gold file (dev + held-out test): measured P 1.000 · R 1.000 · F1 1.000 on
+  # the seven KPIs and two check metrics (D152)
   all:
-    precision: {min: 0.95}
-    recall: {min: 0.97}
-    f1: {min: 0.96}
+    precision: {min: 0.98}
+    recall: {min: 0.98}
+    f1: {min: 0.98}
     ungrounded: {max: 0}  # every value read from its cell
-  social:  # the social and governance metrics (E33): measured P 1.000 · R 0.961 · F1 0.980, two
-    # values missing where a parser merged a year into Nestle's cell
+  social:  # the social KPIs (E33): measured P 1.000 · R 1.000 · F1 1.000 on 37 values, so one value
+    # moves recall by 0.03
     precision: {min: 0.95}
     recall: {min: 0.92}
     f1: {min: 0.94}
@@ -68,7 +68,7 @@ ner:  # the LLM extractor on the pilot's gold pages: exact F1 0.825-0.881, overl
   llm:
     exact_f1: {min: 0.75}
     overlap_f1: {min: 0.85}
-understand:  # eval/qa_understand.yaml (E23, qa_understand_v4)
+understand:  # eval/qa_understand.yaml (E23)
   code:  # the cases code checks: measured 9/9 and 4/4
     standalone_right: {min: 0.88}
     off_topic_right: {min: 0.75}
