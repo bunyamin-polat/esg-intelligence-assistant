@@ -44,7 +44,7 @@ CASED = [
     (re.compile(r"(?<![A-Za-z])Gt(?![a-z])"), "gigatonne "),
     (re.compile(r"(?<![A-Za-z])mL(?![a-z])"), "millilitre "),
 ]
-CO2E = re.compile(r"CO2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO2 eq
+CO2E = re.compile(r"CO\s*2\s*-?\s*e(?:q(?:uivalent)?)?(?![a-z])", re.IGNORECASE)  # CO2-e, CO 2 eq
 PLURAL = re.compile(r"\b(ton|tonne|meter|metre|liter|litre|gallon)s\b")
 # "per 200,000 work hours", "based on 200,000 hours worked" -> the hours alone
 PER_HOURS = re.compile(
@@ -52,6 +52,15 @@ PER_HOURS = re.compile(
     r"[^()]*?\bhours?\b(?:\s+worked)?",
     re.IGNORECASE,
 )
+# "cases per 100 employees": OSHA's 200,000 hours are what 100 people work in a year
+PER_PEOPLE = re.compile(
+    r"\bper\s+100\s+(?:full[- ]time\s+)?(?:equivalent\s+)?"
+    r"(?:employees|workers|team members|FTEs?)\b",
+    re.IGNORECASE,
+)
+CO2E_FIRST = re.compile(
+    r"^\s*CO2e\b[\s,(]*([A-Za-z][^()]*?)\)?\s*$", re.IGNORECASE
+)  # "CO2e metric tons"
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}  # a word before a known unit
 # "billions of gallons", "millions of" -> "billion gallons": the scale, said another way
 SCALE_OF = re.compile(r"\b(thousand|million|billion)s?(?:\s+of)?\b", re.IGNORECASE)
@@ -63,11 +72,14 @@ def hours(match: re.Match[str]) -> str:
 
 def unit_form(unit: str) -> str:
     """A unit without what does not change it: spacing, case, a plural, the way "CO2e" is
-    written ("MTCO2-e" = "mt CO2e", "Metric ton" = "metric tons", "tCO₂-eq" = "tCO2e"), the
+    written ("MTCO2-e" = "mt CO2e", "CO2e metric tons" = "metric tons CO2e", "tCO₂-eq" = "tCO2e"),
+    the
     way a scale is said ("billions of gallons" = "billion gallons"), the way hours worked are
-    ("per 200,000 work hours" = "per 200,000 hours")."""
+    ("per 200,000 work hours" = "per 200,000 hours" = "per 100 employees")."""
     text = PER_HOURS.sub(hours, unit.translate(DIGITS))
-    text = SCALE_OF.sub(r"\1", CO2E.sub("CO2e", text))
+    text = PER_PEOPLE.sub("per 200000 hours", text)
+    text = CO2E_FIRST.sub(r"\1 CO2e", CO2E.sub("CO2e", text))
+    text = SCALE_OF.sub(r"\1", text)
     for pattern, word in CASED:
         text = pattern.sub(word, text)
     return re.sub(r"\s+", "", PLURAL.sub(r"\1", text.casefold()))
@@ -82,8 +94,8 @@ class Dimension(BaseModel):
 
     def implied_unit(self, text: str) -> str | None:
         """The unit of a row that writes it in words outside parentheses ("Injury rate per million
-        hours worked") or names the standard that sets it ("TRIR")."""
-        written = PER_HOURS.search(text)
+        hours worked", "cases per 100 employees") or names the standard that sets it ("TRIR")."""
+        written = PER_HOURS.search(text) or PER_PEOPLE.search(text)
         if written and (factor := self.factor(written[0])) is not None:
             named = written[0][:3].casefold() == "per"  # else "based on 200,000 hours worked"
             return written[0] if named else next(u for u, f in self.units.items() if f == factor)
