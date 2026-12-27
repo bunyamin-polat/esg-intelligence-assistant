@@ -26,7 +26,7 @@ describe('format', () => {
     expect(direction('scope2_market', -100)).toBe('better')
     expect(direction('scope1', null)).toBe('')
     expect(direction('injury_rate', -10)).toBe('better')
-    expect(direction('women_board_share', 5)).toBe('') // shown, not judged
+    expect(direction('women_workforce_share', 5)).toBe('') // shown, not judged
   })
 
   it('writes dates and page lists', () => {
