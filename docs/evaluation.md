@@ -37,7 +37,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E37 | Values in other forms | Which KPI values stand in the reports but were not read, and why? | Tables with a year header of their own, shares as printed | Rows left above a table piece, tables that go on over a page, a share computed from numbers of employees | AMD complete on all seven KPIs for 2021–2025 (four gaps closed); gold sets stay `1.000`; search and answers unchanged |
 | E38 | Bar charts | Can code read the values that stand only in a chart, without mixing up its series? | Tables only: no injury rate for Micron | Bar charts that print their values, read by axis and bar colour; one that is not sure gives nothing | 32 values more in the 25 reports, none lost; Micron's injury rate for 2021–2025; gold sets and search unchanged |
 | E39 | Three new companies, blind | Do the reading rules hold for companies nobody looked at while writing them? | Blind F1 `0.946` on the first test reports (E24, E36) | Nothing changed before the score; references by the jury, committed first | **5 of 54** values complete, 35 more numbers right without their unit, 14 missing, one facility's emissions shown as the company's: the rules are general in form but do not cover new layouts yet |
-| E40 | The model says where, code checks | Can the model find a row's name, its unit and what it covers, in place of layout rules? | Rules for the place of each (`5` of 54 blind, E39) | Prompt `kpi_mapper_v3`; code accepts a quote only if it stands on the page | No value of 25 reports changed; E39's set `52` of 54 (no longer blind); **four other companies, blind: `23` of 39**, `23` of 26 in tables with years and `0` of 13 elsewhere; no wrong value without a warning |
+| E40 | The model says where, code checks | Can the model find a row's name, its unit and what it covers, in place of layout rules? | Rules for the place of each (`5` of 54 blind, E39) | Prompt `kpi_mapper_v3`; code accepts a quote only if it stands on the page | No value of 25 reports changed; E39's set `52` of 54 (no longer blind); **four other companies, blind: `23` of 39**, `23` of 26 in tables with years and `0` of 13 elsewhere; one report's narrower boundary passes for the company's |
 
 ## KPI extraction
 
@@ -1430,7 +1430,7 @@ Counting only complete values, precision is 0.106, recall 0.093 and F1 0.099. A 
 | Units | | "per 100 employees" is OSHA's 200,000 hours; "CO2e metric tons" is "metric tons CO2e" |
 | The number | Code copies the cell | The same |
 
-The prompt is `kpi_mapper_v3`. It names no company, and neither does the code. A row of the search index also carries the title above its table when that holds the unit.
+The prompt is `kpi_mapper_v3`. It names no company, and no rule in the code depends on one; names stand in comments, as examples. A row of the search index also carries the title above its table when that holds the unit.
 
 **What was tried and left out.** Tables of one year were read when the text above named the report's year. In 28 reports this gave no new right value and one wrong one, so it was removed.
 
@@ -1450,7 +1450,7 @@ The prompt is `kpi_mapper_v3`. It names no company, and neither does the code. A
 | Skyworks | 0 | – | – | – |
 | **All** | **39** | **23** | **3** | **13** |
 
-Precision is 0.742, recall 0.590 and F1 0.657, against 0.106, 0.093 and 0.099 in E39. Precision counts five values the reference does not list: onsemi prints its Scope 1, 2 and 3 a second time, on the narrower boundary of its climate target, with 2022 beside.
+Precision is 0.742, recall 0.590 and F1 0.657, against 0.106, 0.093 and 0.099 in E39. Precision counts five values the reference does not list, all of onsemi (below).
 
 **It depends on the form.** Of the 26 values in tables that name their years, 23 are complete and 3 lack a unit. Of the 13 in other forms, none was read:
 
@@ -1462,7 +1462,10 @@ Precision is 0.742, recall 0.590 and F1 0.657, against 0.106, 0.093 and 0.099 in
 | A table that names no year in its header | 1 | GlobalFoundries, share of women |
 | "Total Recordable Injury Rate", not known as a name of the 200,000-hour rate | 3 (no unit) | KLA |
 
-**No wrong value is shown without a warning.** What cannot be read stays empty. For onsemi's Scope 3 of 2024 and 2025 the app shows the value on the target's boundary first and says that another table gives a different one.
+**Two errors, both in onsemi's report.** The rest of what is read is right, and what cannot be read stays empty.
+
+- **A narrower boundary.** onsemi gives its emissions twice: for the whole company, and for its climate target, which leaves out sites that do not manufacture. The app takes both for the company's. For Scope 3 of 2024 and 2025 it holds the right value but shows the target's first (746,600 for 750,800, 736,600 for 740,400), with a warning that another table differs. Its Scope 1 and 3 of 2022 stand only on the target's boundary and are shown without a warning.
+- **A method not named in the table.** Its "Scope 2" is location-based, which another page says. The app shows it as market-based, with the warning that the table does not name the method.
 
 **What it means.** For a new company, values in ordinary tables can be expected to be read; those only in charts cannot. Nothing was changed after this score.
 
