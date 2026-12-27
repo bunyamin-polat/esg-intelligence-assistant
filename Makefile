@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full experiments judged diagrams app api web docker-build docker-run mlflow
+.PHONY: help setup lint format test check check-web pipeline restamp validate-data eval-kpi eval-retrieval eval-qa eval eval-full experiments diagrams app api web docker-build docker-run mlflow
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -57,9 +57,6 @@ eval:  ## Quality gate: KPIs, search, answers, graph, summary, entities and ques
 
 experiments:  ## Write docs/experiments.md: every experiment with its decisions and MLflow runs
 	uv run python -m esg.eval.registry
-
-judged:  ## Write eval/judged/: the answers and summary bullets the jury judged, from MLflow
-	uv run python -m esg.eval.judged
 
 # Mermaid CLI and the Iconify packs whose logos the diagrams show, pinned; the packs are registered
 # under Font Awesome prefixes, the ones a Mermaid label reads (see docs/architecture.mmd)

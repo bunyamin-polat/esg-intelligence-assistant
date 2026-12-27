@@ -7,7 +7,6 @@
 !configs
 !prompts
 !data/manifest.csv
-!eval/judged
 !web
 web/node_modules
 web/dist

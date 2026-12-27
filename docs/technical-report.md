@@ -399,9 +399,6 @@ the context the answering model was given. It also judged the answer's faithfuln
 as a whole. A verdict held when two of three agreed. Where a juror belonged to the answering
 model's family, scores were also reported without it.
 
-The 199 judged answers and 257 judged summary bullets are kept in `eval/judged/` and shown on the
-app's Evaluation page.
-
 **Quality gate.** `make eval` (about 10 minutes, $0.2) scores KPIs, search, answers, the query graph,
 a summary, entities, question understanding and prompt injection, and fails below the limits in
 `configs/eval_thresholds.yaml`. It runs before a model, prompt or setting change is kept.
@@ -438,7 +435,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 
 - **Reproducible environment:** uv for Python 3.12, npm for the web app, and `make` as the entry
   point for every command.
-- **Tests:** more than 600 Python tests and 70 of the web app. They stay off the network and off the machine's own
+- **Tests:** more than 600 Python tests and 60 of the web app. They stay off the network and off the machine's own
   index and caches (T165, #110). GitHub Actions runs them on every push, together with the web
   app's lint, types, tests and build, and a Docker image build.
 - **Versioned behaviour:** prompts are files (`prompts/<role>_v<N>.md`), and models and parameters
@@ -448,8 +445,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
   - A change to a prompt or setting marks the affected outputs out of date, and the answer cache
     keys on them too.
 - **Observability:** `ESG_TRACING=1` traces every question's steps in MLflow (understanding,
-  search, reranker, model calls and the graph's nodes). The app keeps readers' right and wrong
-  marks as candidate evaluation questions.
+  search, reranker, model calls and the graph's nodes).
 - **Reproducibility of model output.** Temperature 0 and a seed did not make answers repeatable
   across providers (E21). Pinning one provider and switching thinking off made the KPI mapper
   stable on every table of its stability set. A repeat run in December showed that an ambiguous
@@ -493,8 +489,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
   KPIs.
 - **Evaluation of the judges.** A calibration of the jury, or of a single LLM judge such as RAGAS's
   faithfulness, against human labels would show how far their verdicts can be trusted.
-- **Monitoring.** Beyond optional tracing and readers' marks, answers in use are not scored
-  continuously. Sampling answers to the jury would be a light way to do it.
+- **Monitoring.** Beyond optional tracing, answers in use are not scored continuously. Sampling answers to the jury would be a light way to do it.
 - **Deployment.** The app runs locally and in a Docker image. A hosted, read-only demo was costed
   (Cloud Run within its free tier) and left out (D140).
 
@@ -509,7 +504,7 @@ make check     # lint and tests
 ```
 
 Further reading in the repository:
-- [`how-it-works.md`](how-it-works.md): each stage in detail.
+- [`guide.md`](guide.md): using, running and changing the app.
 - [`evaluation.md`](evaluation.md): every experiment with its tables.
 - [`experiments.md`](experiments.md): experiments, decisions and runs.
-- [`demo.md`](demo.md): a ten-minute walk through the app.
+- [`demo.md`](demo.md): a nine-minute walk through the app.

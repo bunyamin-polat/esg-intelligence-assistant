@@ -278,7 +278,6 @@ h1, h2, h3, p { margin: 0; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 13px; }
 .linkbtn:hover { text-decoration: underline; }
 .mark { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; margin-top: 8px; }
-.mark .select { flex: 1 1 240px; max-width: 420px; height: 30px; }
 .mark .error { padding: 0; }
 
 /* Ask as a conversation: the thread grows down, the question box stays at the bottom */
@@ -400,22 +399,10 @@ button.chip:hover { border-color: var(--accent); }
 .stages li.done .mark { color: var(--better); }
 .stages li.failed, .stages li.failed .mark { color: var(--worse); }
 
-/* Evaluation: what the jury said about each answer and summary bullet */
+/* What the jury said about an answer */
 .status.supported, .status.relevant { background: #dcfce7; color: #14532d; }
 .status.partly, .status.partial { background: #fdf3d8; color: #713f12; }
 .status.not_supported, .status.irrelevant { background: #fdecd8; color: #7c2d12; }
-.table tbody tr.picked th, .table tbody tr.picked td { background: var(--accent-tint); }
-.judged { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.judged > li { border-bottom: 1px solid var(--rule); }
-.judged summary { display: flex; gap: 12px; align-items: baseline; padding: 10px 4px; cursor: pointer; list-style: none; }
-.judged summary::-webkit-details-marker { display: none; }
-.judged summary:hover { background: var(--panel); }
-.judged summary .status { flex: none; }
-.judgedq { flex: 1; min-width: 0; }
-.judgedrun { flex: none; font-size: 12px; max-width: 40%; text-align: right; }
-.judgedbody { display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 18px; }
-.judgedbody p { margin: 4px 0 0; }
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 1100px; }
 .jurors { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .juror { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .jurorhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

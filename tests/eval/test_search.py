@@ -1,4 +1,5 @@
-from esg.eval import corpus_retrieval as cr
+import pytest
+
 from esg.eval import search
 from esg.indexing import rerank
 from esg.indexing.chunks import Chunk
@@ -11,7 +12,7 @@ def chunk(doc_id: str, n: int, text: str) -> Chunk:
 
 
 CHUNKS = [chunk(A, 1, "intro"), chunk(A, 2, "Scope 1 fell 42%"), chunk(B, 1, "Micron water")]
-BENCH = cr.RetrievalBenchmark.model_validate({
+BENCH = search.RetrievalBenchmark.model_validate({
     "name": "tiny", "status": "verified", "scope": [A, B],
     "questions": [
         {"id": "s01", "type": "target", "question": "AMD Scope 1 cut?",
@@ -89,3 +90,28 @@ def test_the_search_is_sliced_by_question_type() -> None:
 def test_app_names_the_reranker_the_app_uses(monkeypatch) -> None:
     monkeypatch.setitem(rerank.SETTINGS, "model", "openrouter:mongodb/rerank-3")
     assert search.app_reranker() == "openrouter:mongodb/rerank-3"
+
+
+def test_esg25_text_benchmark_loads_and_scores() -> None:
+    bench = search.load_benchmark("esg25_text")
+    assert len(bench.scope) == 25
+    assert len(bench.questions) == 14  # 18 drafted; 4 dropped by the jury check (17.12)
+    q0 = bench.questions[0]
+    hits = [
+        Chunk(
+            chunk_id=f"c{i}",
+            doc_id=group[0].doc_id,
+            strategy="section",
+            text=" ".join(q0.key_facts),
+            pages=(group[0].page,),
+            element_ids=(group[0].element_id,),
+            boxes=(),
+        )
+        for i, group in enumerate(q0.evidence)
+    ]
+    sc = search.score_ranking(hits, q0)
+    assert sc["recall_at_5"] == pytest.approx(1.0)
+    assert sc["recall_at_budget"] == pytest.approx(1.0)
+    assert sc["full_hit_at_budget"] == pytest.approx(1.0)
+    assert sc["mrr_at_10"] == pytest.approx(1.0)
+    assert sc["chunks_in_budget"] == len(hits)

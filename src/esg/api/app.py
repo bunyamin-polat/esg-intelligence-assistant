@@ -19,8 +19,6 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     POST /api/ask/stream                  the same, each step sent as it ends (server-sent
                                           events), then the answer
     GET  /api/conversations/{id}          the turns the server keeps for a conversation
-    POST /api/feedback                    a reader's mark on an answer: right or wrong, with a
-                                          note (esg.qa.feedback)
     POST /api/answers/{id}/jury           ask a jury of three model families whether an answer
                                           holds, claim by claim (esg.qa.jury); asked again,
                                           the verdict it gave, at no cost
@@ -36,14 +34,11 @@ their KPIs, entities and summaries from SQLite (esg.storage.queries), a KPI's ye
     GET  /api/status                      whether the OpenRouter key is set (never its value)
     GET  /api/estimates                   a build's seconds and cost a page, measured on the
                                           reports built (esg.estimates); null for too few
-    GET  /api/judged                      the answers and summary bullets the jury judged in
-                                          the evaluation runs (esg.eval.judged), and the app's
-                                          answers it was asked about (`app`, esg.qa.jury)
 
 With `ESG_WEB_DIST` set to the built web app (web/dist), it also serves the app itself, as in
 the Docker image; in development Vite serves it and forwards /api here.
 
-The routes are in `reports` (show the library), `answers` (ask, feedback, jury) and `builds`
+The routes are in `reports` (show the library), `answers` (ask, jury) and `builds`
 (upload, build, remove); `library` holds what they share.
 """
 

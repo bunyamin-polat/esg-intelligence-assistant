@@ -164,19 +164,6 @@ export interface Rates {
   typical_pages: number
 }
 
-/** A reader's mark on an answer, kept with the answer and its sources (T175). */
-export interface Mark {
-  verdict: 'right' | 'wrong'
-  question: string
-  understood_as: string | null
-  answer: string
-  found: boolean
-  doc_ids: string[]
-  sources: { doc_id: string; page: number }[]
-  conversation_id: string
-  note: string
-}
-
 /** An earlier question of the conversation and its answer, so a follow-up can be understood. */
 export interface Turn {
   question: string
@@ -269,76 +256,6 @@ export interface Claim {
 
 export type Faithfulness = 'supported' | 'partly' | 'not_supported'
 export type Relevancy = 'relevant' | 'partial' | 'irrelevant'
-
-/** An evaluation run whose answers the jury judged (E19). */
-export interface AnswerRun {
-  id: string
-  name: string
-  day: string
-  set: string // pilot: questions on NVIDIA's FY2025 report; esg5: across five companies
-  system: string // chain (one report) or graph (across reports)
-  model: string
-  prompts: string[]
-  self_juror: string | null // a juror of the answering model's family
-  metrics: Partial<Record<'correctness' | 'answer_faithful' | 'answer_relevancy' | 'unanimous_faith', number>>
-}
-
-export interface JudgedAnswer {
-  run: string
-  id: string
-  type: string | null
-  question: string
-  reference: string | null // the set's reference answer; null when the set words the question differently now
-  answer: string
-  found: boolean | null
-  correctness: number | null
-  faithfulness: Faithfulness | null // two of three jurors
-  relevancy: Relevancy | null
-  jurors: Record<string, { faithfulness: Faithfulness; relevancy: Relevancy; problem: string; claims: Claim[] }>
-}
-
-/** A summary run whose bullets the jury judged (E11, E31). */
-export interface SummaryRun {
-  id: string
-  name: string
-  day: string
-  doc_id: string
-  method: string
-  model: string
-  prompts: string[]
-  metrics: Partial<Record<'bullets' | 'support' | 'at_least_partly' | 'targets_f1', number>>
-}
-
-export interface JudgedBullet {
-  run: string
-  topic: string | null
-  kind: string | null
-  text: string
-  pages: number[]
-  verdict: Faithfulness | null
-  jurors: Record<string, { verdict: Faithfulness; problem: string }>
-}
-
-/** An answer of the app the jury was asked about ("Ask the jury"), with its verdict. */
-export interface AppJudged {
-  answer_id: string
-  at: string // when the jury gave its verdict
-  question: string // as understood
-  answer: string
-  doc_ids: string[]
-  system: 'chain' | 'graph'
-  faithfulness: Faithfulness | null
-  relevancy: Relevancy | null
-  unanimous: boolean
-  jurors: Record<string, { faithfulness: Faithfulness; relevancy: Relevancy; problem: string; claims: Claim[] }>
-  cost_usd: number | null
-}
-
-export interface Judged {
-  answers: { runs: AnswerRun[]; answers: JudgedAnswer[] }
-  summary: { runs: SummaryRun[]; bullets: JudgedBullet[] }
-  app: AppJudged[] // newest first
-}
 
 /** What went wrong, in words: the API's message, or for a request it refused what each field needs. */
 function problem(detail: unknown, response: Response): string {
@@ -434,8 +351,6 @@ export const api = {
   /** An upload goes as a whole; a catalogue report loses its build and can be processed again. */
   remove: (docId: string) => send<Removed>(`/api/reports/${docId}`, { method: 'DELETE' }),
   job: (docId: string) => get<Job>(`/api/jobs/${docId}`),
-  /** Keep a reader's mark on an answer. */
-  feedback: (mark: Mark) => post<{ id: number }>('/api/feedback', mark),
   /** The builds: the one running, those waiting in line, then those that ended. */
   jobs: () => get<Job[]>('/api/jobs'),
   /** Take a report waiting in line out of it. */
@@ -444,8 +359,6 @@ export const api = {
   status: () => get<{ key: boolean }>('/api/status'),
   /** Measured on the reports built; null while too few are. */
   estimates: () => get<Rates | null>('/api/estimates'),
-  /** The answers and summary bullets the jury judged in the evaluation runs. */
-  judged: () => get<Judged>('/api/judged'),
   /** Ask the jury about an answer; the verdict it gave before, at no cost, when it was asked. */
   askJury: (answerId: string) => post<JuryVerdict>(`/api/answers/${answerId}/jury`),
   compare: (metric: string, docIds: string[]) => {

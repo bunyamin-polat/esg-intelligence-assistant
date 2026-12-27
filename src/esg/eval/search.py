@@ -12,7 +12,7 @@ The sets: `reports25` (eval/retrieval, every report), `esg25_text` (eval/retriev
 across reports) and `qa:<doc_id>` (a report's QA gold set in eval/qa, its answerable questions).
 `--wording paraphrase` asks each question in a reader's words where the set has them.
 
-Per question, the scores of E25 (`corpus_retrieval.score_ranking`): recall at 5 and 10 and within
+Per question (`score_ranking`): recall at 5 and 10 and within
 the answering model's budget of 1,500 words, MRR@10, the share of key facts within the budget,
 and the seconds of the first stage and of the reranker. Against `none`, a reranker's questions
 that gained or lost evidence within the budget are counted. Each set, wording and reranker is
@@ -29,14 +29,19 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from esg import llm
-from esg.eval import corpus_retrieval as cr
+import yaml
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from esg import llm, paths
 from esg.eval import gate, runs
-from esg.eval.corpus import Place
+from esg.eval.corpus import CORPUS_DIR, Place, load_corpus
 from esg.eval.qa import load_gold
 from esg.indexing import index, rerank
+from esg.indexing.chunks import Chunk, within_budget
 
 EXPERIMENT = "search"
+RETRIEVAL_DIR = paths.EVAL / "retrieval"
+BUDGET = 1500  # words the answering model reads
 POOL = 50  # candidates the first stage gives, as for an answer (esg.qa.answer)
 SETS = ("reports25", "esg25_text", "qa:nvidia_fy2025_sr")
 SHOWN = (
@@ -47,14 +52,78 @@ SHOWN = (
 )
 
 
-def load_set(name: str) -> cr.RetrievalBenchmark:
+class RetrievalQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    type: str
+    question: str
+    paraphrase: str = ""  # the same question in a reader's words
+    scope: tuple[str, ...] = ()  # the reports it is asked over, when not the whole set's
+    key_facts: tuple[str, ...] = ()
+    cells: tuple[str, ...] = ()
+    evidence: tuple[tuple[Place, ...], ...]
+
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def read_places(cls, groups: list[list[Any]]) -> list[list[Place]]:
+        out = []
+        for group in groups:
+            places = []
+            for text in group:
+                if isinstance(text, Place):
+                    places.append(text)
+                    continue
+                doc_id, page, element_id = (str(text).split(" ") + ["", ""])[:3]
+                if not page.isdigit() or not element_id.startswith("#/"):
+                    raise ValueError(f"{text!r} is not 'doc_id page element_id'")
+                places.append(Place(doc_id=doc_id, page=int(page), element_id=element_id))
+            out.append(places)
+        return out
+
+
+class RetrievalBenchmark(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    status: str
+    scope: tuple[str, ...]
+    questions: tuple[RetrievalQuestion, ...]
+
+
+def load_benchmark(name: str) -> RetrievalBenchmark:
+    """Load either an `eval/retrieval/<name>.yaml` set or an `eval/qa_corpus/<name>.yaml` set
+    (keeping only answerable questions that carry evidence)."""
+    ret_path = RETRIEVAL_DIR / f"{name}.yaml"
+    if ret_path.exists():
+        raw = yaml.safe_load(ret_path.read_text(encoding="utf-8"))
+        return RetrievalBenchmark.model_validate(raw)
+    corpus = load_corpus(name, CORPUS_DIR)
+    qs = tuple(
+        RetrievalQuestion(
+            id=q.id,
+            type=q.type,
+            question=q.question,
+            key_facts=q.key_facts,
+            cells=q.cells,
+            evidence=q.evidence,
+        )
+        for q in corpus.questions
+        if q.evidence
+    )
+    return RetrievalBenchmark(
+        name=corpus.name, status=corpus.status, scope=corpus.scope, questions=qs
+    )
+
+
+def load_set(name: str) -> RetrievalBenchmark:
     """A retrieval set by name; `qa:<doc_id>` turns a QA gold set into one."""
     if not name.startswith("qa:"):
-        return cr.load_benchmark(name)
+        return load_benchmark(name)
     doc_id = name.removeprefix("qa:")
     gold = load_gold(doc_id)
     questions = tuple(
-        cr.RetrievalQuestion(
+        RetrievalQuestion(
             id=q.id, type=q.type, question=q.question, paraphrase=q.paraphrase or "",
             key_facts=q.key_facts, scope=(doc_id,),
             evidence=[[Place(doc_id=doc_id, page=loc.page, element_id=loc.element_id)
@@ -63,9 +132,7 @@ def load_set(name: str) -> cr.RetrievalBenchmark:
         for q in gold.questions
         if q.type != "unanswerable" and q.evidence
     )  # fmt: skip
-    return cr.RetrievalBenchmark(
-        name=name, status=gold.status, scope=(doc_id,), questions=questions
-    )
+    return RetrievalBenchmark(name=name, status=gold.status, scope=(doc_id,), questions=questions)
 
 
 class Remembered:
@@ -85,12 +152,45 @@ class Remembered:
         return self.found[question][:k]
 
 
-def scope_of(q: cr.RetrievalQuestion, bench: cr.RetrievalBenchmark, across: bool) -> tuple:
+def holds(chunk: Chunk, group: Sequence[Place], key_facts: Sequence[str] = ()) -> bool:
+    if not any(p.doc_id == chunk.doc_id and p.element_id in chunk.element_ids for p in group):
+        return False
+    return chunk.row is None or not key_facts or any(f in chunk.text for f in key_facts)
+
+
+def score_ranking(
+    ranking: Sequence[Chunk], q: RetrievalQuestion, budget: int = BUDGET
+) -> dict[str, float]:
+    facts = q.cells or q.key_facts
+    groups = q.evidence
+    top10 = list(ranking[:10])
+    out: dict[str, float] = {}
+    for k in (5, 10):
+        out[f"recall_at_{k}"] = sum(
+            any(holds(c, g, facts) for c in top10[:k]) for g in groups
+        ) / len(groups)
+    relevant = [any(holds(c, g, facts) for g in groups) for c in top10]
+    first = next((rank for rank, hit in enumerate(relevant, start=1) if hit), None)
+    out["mrr_at_10"] = 1.0 / first if first else 0.0
+    used = within_budget(ranking, budget)
+    r_budget = sum(any(holds(c, g, facts) for c in used) for g in groups) / len(groups)
+    out["recall_at_budget"] = r_budget
+    out["full_hit_at_budget"] = 1.0 if r_budget >= 0.999 else 0.0
+    out["chunks_in_budget"] = float(len(used))
+    if q.key_facts:
+        text = " ".join(c.text for c in used).lower()
+        out["context_recall_at_budget"] = sum(f.lower() in text for f in q.key_facts) / len(
+            q.key_facts
+        )
+    return out
+
+
+def scope_of(q: RetrievalQuestion, bench: RetrievalBenchmark, across: bool) -> tuple:
     return tuple(bench.scope) if across or not q.scope else tuple(q.scope)
 
 
 def run(
-    bench: cr.RetrievalBenchmark,
+    bench: RetrievalBenchmark,
     rerankers: Sequence[str],
     wording: str = "question",
     across: bool = False,
@@ -124,7 +224,7 @@ def run(
             ranked = [chunks[i] for i in searched.search(text, POOL) if i in chunks]
             rows.append(
                 {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranked[:10]]}
-                | cr.score_ranking(ranked, q)
+                | score_ranking(ranked, q)
                 | {
                     "first_seconds": first.took[text],
                     "rerank_seconds": searched.seconds if reranker is not None else 0.0,
@@ -183,7 +283,7 @@ HEADER = (
 
 
 def report(
-    bench: cr.RetrievalBenchmark,
+    bench: RetrievalBenchmark,
     results: dict[str, list[dict[str, Any]]],
     costs: dict[str, float],
     variant: str,

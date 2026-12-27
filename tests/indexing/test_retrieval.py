@@ -7,6 +7,9 @@ from esg.indexing.retrieval import (
     BM25Retriever,
     KeywordRetriever,
     make_retriever,
+    mentioned_companies,
+    mentioned_years,
+    round_robin,
     rrf,
     tokenize,
 )
@@ -153,3 +156,20 @@ def test_stratified_hybrid_balances_companies_and_years_with_one_embedding_call(
     years = ret.search("Compare Amazon electric vans in FY2022 vs FY2025", k=3)
     assert emb.calls == 2
     assert {cid.split(":")[0] for cid in years[:2]} == {"amazon_fy2022_sr", "amazon_fy2025_sr"}
+
+
+def test_mentioned_companies_and_years_parse_question_cleanly() -> None:
+    companies = ("amazon", "amd", "equinix", "micron", "nvidia")
+    q = "Compare NVIDIA and Equinix targets in their FY2022 and FY25 reports."
+    assert mentioned_companies(q, companies) == ["equinix", "nvidia"]
+    assert mentioned_years(q, {2021, 2022, 2023, 2024, 2025}) == [2022, 2025]
+
+    broad = "Which companies report Scope 1 emissions?"
+    assert mentioned_companies(broad, companies) == []
+
+
+def test_round_robin_interleaves_without_starvation_or_duplicates() -> None:
+    a = ["a1", "a2", "a3"]
+    b = ["b1", "a2", "b2"]
+    c = ["c1"]
+    assert round_robin([a, b, c], limit=6) == ["a1", "b1", "c1", "a2", "b2", "a3"]

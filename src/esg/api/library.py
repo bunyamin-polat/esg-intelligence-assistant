@@ -45,8 +45,6 @@ class Settings:
         raw_root: Path = paths.RAW,
         registry: Path = paths.REGISTRY,
         web_dist: Path | None = None,
-        feedback: Path | None = None,
-        judged: Path = paths.EVAL / "judged",
         jury: Path | None = None,
     ) -> None:
         self.db_path = db_path
@@ -57,8 +55,6 @@ class Settings:
         self.registry = registry
         dist = web_dist or os.environ.get("ESG_WEB_DIST")
         self.web_dist = Path(dist) if dist else None  # the built web app, if the API serves it
-        self.feedback = feedback  # where the readers' marks go; None: data/app/feedback.sqlite
-        self.judged = judged  # the jury's recorded judgements (eval/judged/)
         self.jury = jury  # answers kept for the jury, its verdicts; None: data/app/jury.sqlite
 
     def reports(self) -> list[Report]:
