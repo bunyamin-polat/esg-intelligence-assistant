@@ -158,6 +158,7 @@ def test_a_table_without_years_is_rebuilt_from_the_pdf_when_one_is_given(monkeyp
 
     monkeypatch.setattr(chunks_module, "readable", rebuilt)
     monkeypatch.setattr(chunks_module, "carry_headers", lambda elements, pdf_path: elements)
+    monkeypatch.setattr(chunks_module.charts, "charts", lambda elements, pdf: [])
     broken = table_element([["Water withdrawal Water consumption", "409,814 141,772"]])
     [c] = chunk_elements([broken], "section", tables="sentences", pdf_path=Path("r.pdf"))
     assert "Scope 1: FY25 12,952 1; FY24 11,896" in c.text

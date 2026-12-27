@@ -13,7 +13,7 @@ back to its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E37). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E38). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -139,8 +139,8 @@ modules for one document through a queue that builds one report at a time. The m
 needs on long reports is the reason for that limit.
 
 **Storage.** Each stage writes its own JSONL or JSON outputs under `data/processed/`, and only
-`build_db` writes `data/db/esg.db`. After the last build the database holds 28 documents, 742
-metric observations, 9,137 entities, 28 summaries and 519 targets. The search index is an embedded
+`build_db` writes `data/db/esg.db`. After the last build the database holds 28 documents, 651
+metric observations, 9,137 entities, 28 summaries and 547 targets. The search index is an embedded
 ChromaDB store with BM25 beside it.
 
 **Incremental builds without DVC.** Each stage skips a report whose stored output records the same
@@ -223,6 +223,13 @@ board, which E36 dropped again. On 51 values of the three that the jury listed, 
 parser left above a table piece are read with it, and a table that goes on over the page takes the
 years of the page before. Where a table gives employees by gender in numbers only, code computes the
 share of women and marks it as computed. With these rules AMD has all seven KPIs for 2021–2025.
+
+**Bar charts (E38).** Micron prints its injury rate only in a bar chart. Code reads such a chart when
+it prints its values: the years stand on an axis, and the colour of a bar says which series of the
+legend its number belongs to. The result is a table like any other, with the box of each number, and
+the model only names its rows. A chart that is not sure gives nothing. The library now holds 100 of
+its 105 values (three companies, seven KPIs, 2021–2025); the other five are Micron's Scope 3, which
+its reports leave to its CDP questionnaire.
 
 Reports from outside the corpus were uploaded to make the reading rules general, and each problem
 was fixed by a rule rather than a company-specific entry. Examples:
@@ -490,8 +497,8 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
   was set aside (D139): the model would declare where each number comes from, or how it was
   computed, and code would verify that exactly.
 - **Memory.** Docling needs 9–13 GB on long reports, so a machine with 8 GB cannot build them.
-- **Scanned reports and charts.** There is no OCR, and values shown only in charts are not read as
-  KPIs.
+- **Scanned reports and charts.** There is no OCR. Bar charts are read when they print their
+  values; pie charts and charts that only draw them are not.
 - **Evaluation of the judges.** A calibration of the jury, or of a single LLM judge such as RAGAS's
   faithfulness, against human labels would show how far their verdicts can be trusted.
 - **Monitoring.** Beyond optional tracing, answers in use are not scored continuously. Sampling answers to the jury would be a light way to do it.

@@ -193,3 +193,10 @@ experiments:
     decisions: [D155]
     mlflow: [kpi-extraction]
     section: Values in other forms (E37)
+  - id: E38
+    area: Bar charts
+    question: Can code read the values that stand only in a chart, without mixing up its series
+    chosen: Bar charts that print their values, by axis and bar colour; one that is not sure gives nothing
+    decisions: [D156]
+    mlflow: [kpi-extraction]
+    section: Bar charts (E38)

@@ -23,7 +23,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from esg import llm
-from esg.extraction import counts, pdf_tables
+from esg.extraction import charts, counts, pdf_tables
 from esg.extraction.checks import method_not_stated, neighbour, other_method, part_of_company
 from esg.extraction.pdf_tables import carry_headers, readable
 from esg.extraction.records import Observation
@@ -124,15 +124,22 @@ def boundary_of(mapping: Any, schema: Schema) -> str:
     return mapping.boundary if emissions else "ghg_protocol"
 
 
-def unit_of(grid: Grid, lay: Layout, mapping: Any, percent: bool, schema: Schema) -> str | None:
+def unit_of(
+    grid: Grid,
+    lay: Layout,
+    mapping: Any,
+    percent: bool,
+    schema: Schema,
+    notes: Sequence[str] = (),
+) -> str | None:
     """The unit of a value in the mapped row, if it is one of the metric's dimension: as the cell,
-    the Unit column, the label or a group row writes it, else as the row says it in words or names
-    the standard that sets it ("TRIR")."""
+    the Unit column, the label or a group row writes it, else as the row or a chart's `notes` say
+    it in words ("based on 200,000 hours worked") or name the standard that sets it ("TRIR")."""
     dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
     label, groups = grid.text(mapping.row, 0), group_rows_above(grid, lay, mapping.row)
     unit_cell = unit_text(grid, lay, mapping.row)
     unit = row_unit(dimension, percent, unit_cell, label, groups, mapping.unit)
-    return dimension.implied_unit(" ".join([label, *groups[:1]])) if unit is None else unit
+    return dimension.implied_unit(" ".join([label, *groups[:1], *notes])) if unit is None else unit
 
 
 def checked_rows(
@@ -167,7 +174,10 @@ def checked_rows(
             stats["rejected_share_of_all_energy"] += 1
         elif mapping.metric in OF_ALL_ENERGY and part_of_energy(grid.text(mapping.row, 0)):
             stats["rejected_part_of_energy"] += 1
-        elif other_method(mapping.metric, grid.text(mapping.row, 0)):
+        elif other_method(
+            mapping.metric,
+            [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1]],
+        ):
             stats["rejected_other_method"] += 1
         elif neighbour(
             mapping.metric,
@@ -264,7 +274,7 @@ def apply_rows(
                 if cell and any(ch.isdigit() for ch in cell["text"]):
                     stats["cells_not_read"] += 1
                 continue
-            unit = unit_of(grid, row_lay, mapping, parsed.percent, schema)
+            unit = unit_of(grid, row_lay, mapping, parsed.percent, schema, table.get("notes", ()))
             out.append(
                 Observation.at_cell(
                     schema,
@@ -278,7 +288,7 @@ def apply_rows(
                     value=parsed.value,
                     unit=unit,
                     label=label,
-                    method=MAPPER,
+                    method=charts.SOURCE if table.get("source") == charts.SOURCE else MAPPER,
                     footnote=parsed.footnote,
                     qualifier=parsed.qualifier,
                     boundary=boundary_of(mapping, schema),
@@ -466,7 +476,9 @@ def extract(
     pdf_path = pdf_of(doc_id) if pdf_fallback else None
     output, apply = output_model(tuple(schema.metrics)), apply_rows
     jobs = []
-    for table in carry_headers(elements, pdf_path):
+    drawn = [c for c in charts.charts(elements, pdf_path) if charts.about(c, schema.label_words())]
+    stats["charts"] += len(drawn)
+    for table in [*carry_headers(elements, pdf_path), *drawn]:
         if table["type"] != "table" or (pages is not None and table["page"] not in pages):
             continue
         found = readable(table, pdf_path)

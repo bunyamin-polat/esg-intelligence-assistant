@@ -164,9 +164,9 @@ metrics:
     definition: >-
       Work-related recordable injury (and illness) cases per hours worked, for all employees: the
       total recordable incident rate (TRIR). A company-wide or global row wins over one of a
-      country. Not a number of cases, not the lost-time or days-away rate, not a rate of
-      contractors alone.
-    labels: [Total recordable incident rate, TRIR, OSHA recordable incident rate, Recordable injury rate, Recordable injury and illness case rate]
+      country, and employees over employees and contractors combined. Not a number of cases, not
+      the lost-time or days-away rate, not a rate of contractors alone.
+    labels: [Total recordable incident rate, TRIR, OSHA recordable incident rate, Recordable injury rate, Recordable injury and illness case rate, Recordable incident rate (RIR)]
     dimension: rate
     gri: "403-9"
   women_workforce_share:

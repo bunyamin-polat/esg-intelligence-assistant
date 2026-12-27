@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag. The tools that built the reference sets (`esg.eval.kpi_jury`, `ner_jury`, `reference_jury`, `retrieval_draft`, `corpus_draft`), the retrieval ablation of E25 (`corpus_retrieval`), their prompts and the jury's recorded verdicts (`eval/judged/`) did their work and were removed on 27.12.2026; they are at commit [`d7b894e`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/d7b894e).
 
-## Experiment summary (E1–E37)
+## Experiment summary (E1–E38)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -35,6 +35,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E35 | One way for every question | Should one report's questions read the database too? | The chain on one report (`1.000` / `0.991`, `18.2 %` of answers marked) | The query graph for every question, passages alone when the database does not answer | `0.998` / `0.990` right (three runs), **`2.3 %`** marked, about 1.5 s longer |
 | E36 | Seven KPIs | What does it cost to keep only the KPIs that can be compared, and how good is plain retrieval today? | Thirteen KPIs; the chain (`0.571` in December) | Seven KPIs, two check metrics; `kpi_mapper_v2` unchanged, `qa_understand_v6` | No shown value changed in 28 reports; gold sets `1.000`; blind F1 **`0.946`** on the seven; `esg5` graph **`1.000`** against chain `0.951` (three runs each) |
 | E37 | Values in other forms | Which KPI values stand in the reports but were not read, and why? | Tables with a year header of their own, shares as printed | Rows left above a table piece, tables that go on over a page, a share computed from numbers of employees | AMD complete on all seven KPIs for 2021–2025 (four gaps closed); gold sets stay `1.000`; search and answers unchanged |
+| E38 | Bar charts | Can code read the values that stand only in a chart, without mixing up its series? | Tables only: no injury rate for Micron | Bar charts that print their values, read by axis and bar colour; one that is not sure gives nothing | 32 values more in the 25 reports, none lost; Micron's injury rate for 2021–2025; gold sets and search unchanged |
 
 ## KPI extraction
 
@@ -1337,4 +1338,39 @@ uv run python -m esg.eval.corpus --set esg5 --system chain graph --runs 3
 - **Gold sets:** 138 values and 40 social ones, all right. The three computed shares of AMD FY2025 were added to the social set by hand, with the numbers behind them.
 - **Search:** the chunks of five reports changed (rows now carry their years) and were indexed again. Evidence within the budget stays at 1.000 in a report and 0.956 among 25; the 17 questions across companies stay at 17.
 
-**Not covered.** Values that stand only in a chart, such as Micron's injury rate, and tables that name a single year.
+**Not covered.** Values that stand only in a chart, such as Micron's injury rate (E38), and tables that name a single year.
+
+## Bar charts (E38)
+
+**Question.** Micron prints its injury rate in a bar chart and nowhere else. Can code read such a chart as surely as a table?
+
+**Why the text alone is not enough.** The PDF holds the numbers of a chart as words, in an order that does not say which bar each one belongs to. Micron's FY2025 chart gives "0.10 0.17 0.12" for FY25, the employees' rate first, but "0.14 0.13 0.13" for FY24, the contractors' first.
+
+**Method.** `esg.extraction.charts` reads a chart as a person does, by code and without a model:
+
+- the years stand in a line, the axis, and a number belongs to the year it stands at;
+- the colour of a bar, compared with the legend, says which series its number belongs to;
+- a chart without a legend is read when each year has one number, and its title names the series;
+- of a stacked bar the numbers on its parts are read, not the total printed beyond its end.
+
+The result is a table with one row per series, and the cell of each value keeps the box of its number on the page. The language model then names the rows, as it does for every table. The search index holds these rows too, in place of the chart's loose words.
+
+**Not sure means not read.** A chart gives nothing when a colour matches no series or two of them, when a series has two numbers in a year, or when a series of the legend has none. A looser version read 121 charts in the 28 reports and mixed up series in some; the strict one reads 75, and the charts compared with their pages by eye were all right.
+
+**Result.** In the 25 reports of the five companies it reads 68 charts, of which 10 share a word with a KPI and go to the model.
+
+| Values from charts | Reports | |
+| --- | --- | --- |
+| Micron's injury rate | All five, 19 values | 0.17, 0.18, 0.15, 0.13 and 0.10 per 200,000 hours for 2021–2025, as the newest report with the year gives it |
+| Amazon's recordable incident rate | FY2022 and FY2024, 9 values | The page does not say per how many hours, so they are marked and not compared |
+| Equinix's Scope 3 | FY2025, 4 values | The unit stands on the chart's axis and is not read, so they are marked and not compared |
+
+- **The library now holds 100 of its 105 values** (three companies, seven KPIs, 2021–2025), five more than before. The five that are missing are Micron's Scope 3: its reports do not print it but point to its CDP questionnaire (FY2025, page 37).
+- **Micron restated its rates.** Its FY2023 report gives 0.12 for 2021, its FY2024 report 0.17. The app shows the newer one and keeps both with their pages.
+- **No value of the 25 reports was lost.** A value from a chart gives way to one from a table, a computed share to a stated one, and a value of one country to one of the whole company, each for the same report and year.
+- **Rows that are not the metric are refused by rule:** the rate of construction contractors, lost-time rates and the industry's averages that Amazon prints beside its own.
+- **Gold sets:** 138 values and 44 social ones, all right. The four of Micron FY2025 were added to the social set by hand, read from an image of page 66.
+- **Search:** the chunks of nine reports changed and were indexed again. Evidence within the budget stays at 1.000 in a report and 0.956 among 25.
+- **Answers:** the pilot's questions stay at 1.000 in both wordings, the questions across the five companies at 1.000 and those about targets at 0.936 (one run each).
+
+**Not covered.** Pie and ring charts, charts that draw their values without printing them, and stacked bars with a line across them, such as the carbon footprint on page 11 of Amazon's FY2022 report.

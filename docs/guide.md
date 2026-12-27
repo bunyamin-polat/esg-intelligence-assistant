@@ -27,7 +27,7 @@ work on.
 
 - **English reports with a text layer.** A scanned PDF is refused with that reason (no OCR). A report in another language gets a note before it is built.
 - **Numbers as US reports write them:** "12,952" and "1,234.5". A report that writes "1.234,5" gets no KPIs rather than wrong ones, and its page says why. Its questions, entities and summary still work.
-- **KPIs from tables.** Years are read as "2025", "FY25" or "FY2025", units as [`configs/kpi_schema.yaml`](../configs/kpi_schema.yaml) lists them. What cannot be read safely gives no value.
+- **KPIs from tables and bar charts.** A chart is read when it prints its values. Years are read as "2025", "FY25" or "FY2025", units as [`configs/kpi_schema.yaml`](../configs/kpi_schema.yaml) lists them. What cannot be read safely gives no value.
 
 ## Running it
 
