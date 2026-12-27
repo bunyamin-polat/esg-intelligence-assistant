@@ -9,6 +9,7 @@ verified_by: 'Independent 3-model jury (2/3 majority: gpt-6.2-sol, gemini-4-hydr
   see micron_fy2025_sr.jury.md.'
 split: test
 pages:
+- 66
 - 96
 footnotes: {}
 observations:
@@ -60,3 +61,30 @@ observations:
   unit: '%'
   page: 96
   label: Head count by gender
+# The jury read page 96 alone. The injury rates stand only in the bar chart on page 66; these four
+# were added on 2026-12-27, read by eye from an image of the page: the bars in the colour of
+# "Operations (team members)", not those of the contractors or of both combined.
+- metric: injury_rate
+  fiscal_year: 2022
+  value: 0.18
+  unit: per 200,000 hours
+  page: 66
+  label: Operations (team members)
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.15
+  unit: per 200,000 hours
+  page: 66
+  label: Operations (team members)
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.13
+  unit: per 200,000 hours
+  page: 66
+  label: Operations (team members)
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.1
+  unit: per 200,000 hours
+  page: 66
+  label: Operations (team members)
