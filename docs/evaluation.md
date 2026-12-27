@@ -1344,7 +1344,7 @@ uv run python -m esg.eval.corpus --set esg5 --system chain graph --runs 3
 
 **Question.** Micron prints its injury rate in a bar chart and nowhere else. Can code read such a chart as surely as a table?
 
-**Why the text alone is not enough.** The PDF holds the numbers of a chart as words, in an order that does not say which bar each one belongs to. For one year Micron's FY2025 chart gives "0.13 0.14 0.13": employees, contractors and both combined.
+**Why the text alone is not enough.** The PDF holds the numbers of a chart as words, in an order that does not say which bar each one belongs to. Micron's FY2025 chart gives "0.10 0.17 0.12" for FY25, the employees' rate first, but "0.14 0.13 0.13" for FY24, the contractors' first.
 
 **Method.** `esg.extraction.charts` reads a chart as a person does, by code and without a model:
 
