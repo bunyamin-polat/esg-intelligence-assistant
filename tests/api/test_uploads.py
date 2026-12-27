@@ -21,8 +21,10 @@ class Settings(api.Settings):
     """Everything under tmp; building a report only records the stages."""
 
     def __init__(self, tmp: Path) -> None:
-        super().__init__(tmp / "esg.db", tmp / "chunks", tmp / "uploads", tmp / "raw",
-                         tmp / "registry.csv")  # fmt: skip
+        super().__init__(
+            db_path=tmp / "esg.db", chunk_dir=tmp / "chunks", processed=tmp / "processed",
+            uploads=tmp / "uploads", raw_root=tmp / "raw", registry=tmp / "registry.csv",
+        )  # fmt: skip
         self.built: list[str] = []
         self.release = threading.Event()
         self.release.set()
