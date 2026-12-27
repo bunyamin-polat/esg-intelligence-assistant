@@ -84,7 +84,7 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. To show that the system is not fitted to three companies, it is also tested on reports the app does not list, of Amazon, Equinix, Alphabet, Intel and Nestlé. The experiments (E1–E37) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. To show that the system is not fitted to three companies, it is also tested on reports the app does not list, of Amazon, Equinix, Alphabet, Intel and Nestlé. The experiments (E1–E38) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
