@@ -200,3 +200,10 @@ experiments:
     decisions: [D156]
     mlflow: [kpi-extraction]
     section: Bar charts (E38)
+  - id: E39
+    area: Three new companies, blind
+    question: Do the reading rules hold for companies nobody looked at while writing them
+    chosen: No change yet; the first score and its four causes are recorded
+    decisions: [D157]
+    mlflow: []  # scored once from the files the upload wrote, eval/kpi_blind
+    section: Three new companies, blind (E39)

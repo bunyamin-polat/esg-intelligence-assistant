@@ -13,7 +13,7 @@ back to its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E38). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E39). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -21,6 +21,9 @@ The app's library holds 15 reports of three chip companies: NVIDIA, AMD and Micr
 tested on these and on reports of five more companies:
 - KPI extraction reached F1 0.95 with no wrong value on test tables it had never seen, and read every
   gold value right after general rules for the errors those tables showed.
+- On three new companies, read blind, only 5 of 54 KPI values came out complete. For 35 more the number
+  was right and its unit was not found, and one facility's emissions were shown as the company's (E39).
+  The reading rules do not yet carry over to new table layouts.
 - 17 of 17 KPI questions across five companies are answered correctly, against 0.95 for plain
   retrieval-augmented generation with the same search (0.57 before the search was improved). The
   questions were drafted from the KPI store the system reads.
@@ -224,7 +227,7 @@ parser left above a table piece are read with it, and a table that goes on over 
 years of the page before. Where a table gives employees by gender in numbers only, code computes the
 share of women and marks it as computed. With these rules AMD has all seven KPIs for 2021–2025.
 
-**Bar charts (E38).** Micron prints its injury rate only in a bar chart. Code reads such a chart when
+**Bar charts (E38).** Micron prints its injury rate over the years only in a bar chart. Code reads such a chart when
 it prints its values: the years stand on an axis, and the colour of a bar says which series of the
 legend its number belongs to. The result is a table like any other, with the box of each number, and
 the model only names its rows. A chart that is not sure gives nothing. The library now holds 100 of
@@ -491,6 +494,9 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 - **Language and format.** The KPI tables are read as English reports in US number format write
   them. The answer number check is also tuned to English writing (fiscal-year labels). Other
   formats fail closed, with no value rather than a wrong one, but they are not supported.
+- **New table layouts.** KPI values of a report from a new company may be missing or have no unit (E39):
+  the unit is not read from the line above a table, nor the row's name from a second column, nor the
+  year of a table that has none in its header. A chart of one facility can pass for the company's.
 - **Calculated numbers.** For a value outside the seven KPIs, such as water use, an answer
   over one report may calculate a change itself; the check cannot tell a correct calculation from an
   invented number and shows it with a warning. A proposed fix

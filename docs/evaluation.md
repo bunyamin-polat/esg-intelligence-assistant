@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag. The tools that built the reference sets (`esg.eval.kpi_jury`, `ner_jury`, `reference_jury`, `retrieval_draft`, `corpus_draft`), the retrieval ablation of E25 (`corpus_retrieval`), their prompts and the jury's recorded verdicts (`eval/judged/`) did their work and were removed on 27.12.2026; they are at commit [`d7b894e`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/d7b894e).
 
-## Experiment summary (E1–E38)
+## Experiment summary (E1–E39)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -36,6 +36,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E36 | Seven KPIs | What does it cost to keep only the KPIs that can be compared, and how good is plain retrieval today? | Thirteen KPIs; the chain (`0.571` in December) | Seven KPIs, two check metrics; `kpi_mapper_v2` unchanged, `qa_understand_v6` | No shown value changed in 28 reports; gold sets `1.000`; blind F1 **`0.946`** on the seven; `esg5` graph **`1.000`** against chain `0.951` (three runs each) |
 | E37 | Values in other forms | Which KPI values stand in the reports but were not read, and why? | Tables with a year header of their own, shares as printed | Rows left above a table piece, tables that go on over a page, a share computed from numbers of employees | AMD complete on all seven KPIs for 2021–2025 (four gaps closed); gold sets stay `1.000`; search and answers unchanged |
 | E38 | Bar charts | Can code read the values that stand only in a chart, without mixing up its series? | Tables only: no injury rate for Micron | Bar charts that print their values, read by axis and bar colour; one that is not sure gives nothing | 32 values more in the 25 reports, none lost; Micron's injury rate for 2021–2025; gold sets and search unchanged |
+| E39 | Three new companies, blind | Do the reading rules hold for companies nobody looked at while writing them? | Blind F1 `0.946` on the first test reports (E24, E36) | Nothing changed before the score; references by the jury, committed first | **5 of 54** values complete, 35 more numbers right without their unit, 14 missing, one facility's emissions shown as the company's: the rules are general in form but do not cover new layouts yet |
 
 ## KPI extraction
 
@@ -1342,7 +1343,7 @@ uv run python -m esg.eval.corpus --set esg5 --system chain graph --runs 3
 
 ## Bar charts (E38)
 
-**Question.** Micron prints its injury rate in a bar chart and nowhere else. Can code read such a chart as surely as a table?
+**Question.** Micron prints its injury rate over the years only in a bar chart; a table gives the latest year alone. Can code read such a chart as surely as a table?
 
 **Why the text alone is not enough.** The PDF holds the numbers of a chart as words, in an order that does not say which bar each one belongs to. Micron's FY2025 chart gives "0.10 0.17 0.12" for FY25, the employees' rate first, but "0.14 0.13 0.13" for FY24, the contractors' first.
 
@@ -1374,3 +1375,41 @@ The result is a table with one row per series, and the cell of each value keeps 
 - **Answers:** the pilot's questions stay at 1.000 in both wordings, the questions across the five companies at 1.000 and those about targets at 0.936 (one run each).
 
 **Not covered.** Pie and ring charts, charts that draw their values without printing them, and stacked bars with a line across them, such as the carbon footprint on page 11 of Amazon's FY2022 report.
+
+## Three new companies, blind (E39)
+
+**Question.** Every gold value is read right, but the rules were written after seeing the errors those reports showed. No rule names a company. Does that make them general?
+
+**Method.** One report each of three chip companies the project had never opened: Texas Instruments, Qualcomm and Broadcom, all for 2025, from their own sites.
+
+1. The pages with KPI tables were chosen first, from the PDFs alone.
+2. The jury of E24 (GPT, Gemini, Claude) read an image of each page. All 71 values it kept were unanimous: 54 of the seven KPIs and 17 of the check metrics. They were committed before the system saw a report ([`eval/kpi_blind/`](../eval/kpi_blind)).
+3. The three PDFs were uploaded through the app, with the code as it was, and what it read was scored once ([`first_score.txt`](../eval/kpi_blind/first_score.txt)).
+
+**Result.**
+
+| Seven KPIs | Values | Complete | Number right, unit missing | Missing |
+| --- | --- | --- | --- | --- |
+| Texas Instruments | 29 | 5 | 23 | 1 |
+| Broadcom | 13 | 0 | 12 | 1 |
+| Qualcomm | 12 | 0 | 0 | 12 |
+| **All** | **54** | **5** | **35** | **14** |
+
+Counting only complete values, precision is 0.106, recall 0.093 and F1 0.099. A value without a unit is shown with a warning and never compared.
+
+**One wrong value is shown without a warning.** Broadcom's page 17 has a chart of the Scope 1 emissions of its Fort Collins facility. The chart reader (E38) took it for the company's: the app shows 27,542 tCO2e for 2025 instead of 44,167, because the company's own row had no unit and the chart's did.
+
+**Four causes explain all of it.**
+
+| Cause | Values | Where |
+| --- | --- | --- |
+| The unit stands in the line above the table, "Energy use by type (MWh)", not in a column, the row or the header | 27 | Texas Instruments, Broadcom |
+| The first column names a group and the second the row; the check compares the model's label with the first | 12 | Qualcomm |
+| The rate is per 100 employees, which is OSHA's 200,000 hours, but is not listed as a unit | 8 | Texas Instruments, Broadcom |
+| A table of one year, with no year in its header | 2 | Texas Instruments, Broadcom |
+
+**What it means.** The rules are general in form, but they cover the layouts of the reports seen so far. Where the model was asked, it named the right rows; what failed is the code around it. The earlier blind score of 0.946 came from tables whose layout was close to the ones the rules were written on. It does not hold for any new company.
+
+**Found on the way.** A question on a report uploaded while the app was open failed ("Error finding id") until the app was started again: the build writes the search index from a process of its own, and ChromaDB kept what it had read before. The app now reopens the index after each build. The duplicate check held: the same file, a renamed copy and a copy saved again were all recognized.
+
+**Not blind any more.** Once a rule is written for these causes, this set only shows that the rule works. Another blind test needs other companies.
