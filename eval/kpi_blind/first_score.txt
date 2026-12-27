@@ -1,0 +1,85 @@
+First and only blind score, 2026-12-27, extraction code of commit 7c5932e, references of 97b539b.
+What the app read when the three PDFs were uploaded, against the references in this folder.
+
+== broadcom_fy2025_upload read 28
+  MISSING ('energy_consumption', 2025) 640515091 p. 18 Total Energy Consumption
+  NO UNIT ('injury_rate', 2023) [(0.11, None, 31, 'Global total injury and illness recordab')]
+  NO UNIT ('injury_rate', 2024) [(0.04, None, 31, 'Global total injury and illness recordab')]
+  NO UNIT ('injury_rate', 2025) [(0.05, None, 31, 'Global total injury and illness recordab')]
+  NO UNIT ('scope1', 2023) [(58764.0, None, 62, 'Scope 1 Emissions'), (42548.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)')]
+  NO UNIT ('scope1', 2024) [(53649.0, None, 62, 'Scope 1 Emissions'), (37089.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)')]
+  NO UNIT ('scope1', 2025) [(44167.0, None, 62, 'Scope 1 Emissions'), (27542.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)')]
+  NO UNIT ('scope1_2_market', 2023) [(198769.0, None, 62, 'Total Scope 1 and 2 Emissions (market-ba')]
+  NO UNIT ('scope1_2_market', 2024) [(220401.0, None, 62, 'Total Scope 1 and 2 Emissions (market-ba')]
+  NO UNIT ('scope1_2_market', 2025) [(180152.0, None, 62, 'Total Scope 1 and 2 Emissions (market-ba')]
+  NO UNIT ('scope2_location', 2023) [(186061.0, None, 62, 'Scope 2 Emissions (location-based)')]
+  NO UNIT ('scope2_location', 2024) [(247381.0, None, 62, 'Scope 2 Emissions (location-based)')]
+  NO UNIT ('scope2_location', 2025) [(204014.0, None, 62, 'Scope 2 Emissions (location-based)')]
+  NO UNIT ('scope2_market', 2023) [(140005.0, None, 62, 'Scope 2 Emissions (market-based)')]
+  NO UNIT ('scope2_market', 2024) [(166752.0, None, 62, 'Scope 2 Emissions (market-based)')]
+  NO UNIT ('scope2_market', 2025) [(135985.0, None, 62, 'Scope 2 Emissions (market-based)')]
+  NO UNIT ('scope3', 2023) [(1847962.0, None, 62, 'Total Reported Scope 3 Emissions')]
+  NO UNIT ('scope3', 2024) [(2410880.0, None, 62, 'Total Reported Scope 3 Emissions')]
+  NO UNIT ('scope3', 2025) [(2909646.0, None, 62, 'Total Reported Scope 3 Emissions')]
+  EXTRA ('scope1', 2016) [(306331.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2017) [(201755.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2018) [(172334.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2019) [(182824.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2020) [(139671.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2021) [(125324.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  EXTRA ('scope1', 2022) [(78585.0, 'tCO 2 e', 17, 'SCOPE 1 GHG EMISSIONS* (tCO 2 e)', [])]
+  seven KPIs {'gold': 13, 'missing': 1, 'no_unit': 12, 'extra': 7} | checks {'gold': 6, 'no_unit': 6}
+== qualcomm_fy2025_upload read 0
+  MISSING ('scope1', 2023) 80589 p. 46 Total Scope 1 — Direct GHG emissions by weight
+  MISSING ('scope1', 2024) 84465 p. 46 Total Scope 1 — Direct GHG emissions by weight
+  MISSING ('scope1', 2025) 44871 p. 46 Total Scope 1 — Direct GHG emissions by weight
+  MISSING ('scope2_location', 2024) 300408 p. 46 Total Scope 2 — Indirect GHG emissions by weight, 
+  MISSING ('scope2_location', 2025) 311111 p. 46 Total Scope 2 — Indirect GHG emissions by weight, 
+  MISSING ('scope2_market', 2023) 157293 p. 46 Total Scope 2 — Indirect GHG emissions by weight, 
+  MISSING ('scope2_market', 2024) 111157 p. 46 Total Scope 2 — Indirect GHG emissions by weight, 
+  MISSING ('scope2_market', 2025) 108765 p. 46 Total Scope 2 — Indirect GHG emissions by weight, 
+  MISSING ('scope3', 2023) 5067139 p. 47 Total Scope 3 — Other indirect GHG emissions by we
+  MISSING ('scope3', 2024) 3931224 p. 47 Total Scope 3 — Other indirect GHG emissions by we
+  MISSING ('scope3', 2025) 4308319 p. 47 Total Scope 3 — Other indirect GHG emissions by we
+  MISSING ('injury_rate', 2023) 0.11 p. 51 Total Recordable Incident Rate (TRIR)
+  MISSING ('injury_rate', 2024) 0.11 p. 51 Total Recordable Incident Rate (TRIR)
+  MISSING ('injury_rate', 2025) 0.11 p. 51 Total Recordable Incident Rate (TRIR)
+  seven KPIs {'gold': 12, 'missing': 12} | checks {'gold': 2, 'missing': 2}
+== texasinstruments_fy2025_upload read 51
+  NO UNIT ('scope1', 2021) [(1040450.0, None, 41, 'Scope 1 (direct)'), (1040450.0, None, 41, 'Total')]
+  NO UNIT ('scope1', 2022) [(1112034.0, None, 41, 'Scope 1 (direct)'), (1112034.0, None, 41, 'Total')]
+  NO UNIT ('scope1', 2023) [(1116681.0, None, 41, 'Scope 1 (direct)'), (1116681.0, None, 41, 'Total')]
+  NO UNIT ('scope1', 2024) [(1009474.0, None, 41, 'Scope 1 (direct)'), (1009474.0, None, 41, 'Total')]
+  NO UNIT ('scope1', 2025) [(884291.0, None, 41, 'Scope 1 (direct)'), (884291.0, None, 41, 'Total')]
+  NO UNIT ('scope1_2_market', 2021) [(2083324.0, None, 41, 'Total (Scope 1 and market-based Scope 2 ')]
+  NO UNIT ('scope1_2_market', 2022) [(2169232.0, None, 41, 'Total (Scope 1 and market-based Scope 2 ')]
+  NO UNIT ('scope1_2_market', 2023) [(2213668.0, None, 41, 'Total (Scope 1 and market-based Scope 2 ')]
+  NO UNIT ('scope1_2_market', 2024) [(2008968.0, None, 41, 'Total (Scope 1 and market-based Scope 2 ')]
+  NO UNIT ('scope1_2_market', 2025) [(1691190.0, None, 41, 'Total (Scope 1 and market-based Scope 2 ')]
+  NO UNIT ('scope2_location', 2022) [(1385632.0, None, 41, 'Scope 2 (indirect, location-based)')]
+  NO UNIT ('scope2_location', 2023) [(1392638.0, None, 41, 'Scope 2 (indirect, location-based)')]
+  NO UNIT ('scope2_location', 2024) [(1419547.0, None, 41, 'Scope 2 (indirect, location-based)')]
+  NO UNIT ('scope2_location', 2025) [(1516220.0, None, 41, 'Scope 2 (indirect, location-based)')]
+  NO UNIT ('scope2_market', 2021) [(1042874.0, None, 41, 'Scope 2 (indirect, market-based)'), (1042873.0, None, 41, 'Total')]
+  NO UNIT ('scope2_market', 2022) [(1057198.0, None, 41, 'Scope 2 (indirect, market-based)'), (1057198.0, None, 41, 'Total'), (1385663.0, None, 41, 'Total')]
+  NO UNIT ('scope2_market', 2023) [(1096987.0, None, 41, 'Scope 2 (indirect, market-based)'), (1096987.0, None, 41, 'Total'), (1392638.0, None, 41, 'Total')]
+  NO UNIT ('scope2_market', 2024) [(999494.0, None, 41, 'Scope 2 (indirect, market-based)'), (999494.0, None, 41, 'Total'), (1419547.0, None, 41, 'Total')]
+  NO UNIT ('scope2_market', 2025) [(806899.0, None, 41, 'Scope 2 (indirect, market-based)'), (806899.0, None, 41, 'Total'), (1516220.0, None, 41, 'Total')]
+  NO UNIT ('scope3', 2023) [(3152505.0, None, 42, 'Total Scope 3 emissions')]
+  NO UNIT ('scope3', 2024) [(2454866.0, None, 42, 'Total Scope 3 emissions')]
+  NO UNIT ('scope3', 2025) [(2260095.0, None, 42, 'Total Scope 3 emissions')]
+  NO UNIT ('energy_consumption', 2021) [(3185664.0, None, 43, 'Total energy use')]
+  NO UNIT ('energy_consumption', 2022) [(3746755.0, None, 43, 'Total energy use')]
+  NO UNIT ('energy_consumption', 2023) [(3892188.0, None, 43, 'Total energy use')]
+  NO UNIT ('energy_consumption', 2024) [(4042565.0, None, 43, 'Total energy use')]
+  NO UNIT ('energy_consumption', 2025) [(4291895.0, None, 43, 'Total energy use')]
+  MISSING ('women_workforce_share', 2025) 34.5 p. 49 Female
+  NO UNIT ('injury_rate', 2021) [(0.24, None, 50, 'Result')]
+  NO UNIT ('injury_rate', 2022) [(0.26, None, 50, 'Result')]
+  NO UNIT ('injury_rate', 2023) [(0.25, None, 50, 'Result')]
+  NO UNIT ('injury_rate', 2024) [(0.19, None, 50, 'Result')]
+  NO UNIT ('injury_rate', 2025) [(0.17, None, 50, 'Result')]
+  seven KPIs {'gold': 29, 'no_unit': 23, 'right': 5, 'missing': 1} | checks {'gold': 9, 'no_unit': 9}
+TOTAL seven KPIs {'gold': 54, 'missing': 14, 'no_unit': 35, 'extra': 7, 'right': 5} P 0.106 R 0.093 F1 0.099
+TOTAL checks {'gold': 17, 'no_unit': 15, 'missing': 2} P 0.000 R 0.000 F1 0.000
+ALL {'gold': 71, 'missing': 16, 'no_unit': 50, 'extra': 7, 'right': 5} P 0.081 R 0.070 F1 0.075
