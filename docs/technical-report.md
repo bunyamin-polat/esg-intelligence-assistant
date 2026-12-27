@@ -1,6 +1,6 @@
 # ESG Intelligence Assistant: Technical Report
 
-*Draft of 26 December 2026, for `v1.0.0` and the fixes after it. Author: [name] · Course: [course], ZHAW.*
+*27 December 2026, for `v1.1.0`. Author: Bünyamin Polat · Course: CAS Language AI 2, ZHAW.*
 
 ## Abstract
 
@@ -444,7 +444,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 
 | Task | Cost | Time |
 | --- | --- | --- |
-| Building a report | $0.002–0.006 a page; about $0.30 for a typical 84-page report | 3–7 s a page; about 5 minutes for that report |
+| Building a report | $0.002–0.006 a page; about $0.30 for a typical 84-page report | 1.5–7 s a page; 2 to 5 minutes for most reports |
 | Building all 25 reports | about $7 | about 2.5 hours |
 | A question | about $0.001–0.003 | 1–8 s |
 | Asking the jury about an answer | $0.03–0.04 | 3–5 s |

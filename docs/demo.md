@@ -1,13 +1,25 @@
 # Demo
 
-A nine-minute walk through the app. Every question below was asked on 27 December 2026 against the 15
-reports of the library, and the answers, pages and times are the ones it gave.
+Two walks through the app: the five-minute one of the talk, which builds a report live, and a longer one through every screen. The questions were asked on 27 December 2026 against the 15 reports of the library; the answers, pages and times are the ones the app gave.
 
 ## Before you start
 
-- **Start the app:** `make app`, then open http://localhost:8000. `OPENROUTER_API_KEY` must be set in `.env`. The whole demo costs about $0.10.
-- **Run through the questions once beforehand.** The first question after a start takes 10–20 s, while the search index loads. An answer asked again comes from the cache in under a second instead of 3–8 s. Understanding a question still calls the model, so the demo needs the internet.
-- **The library:** 15 reports are ready, five each of NVIDIA, AMD and Micron (FY2021–2025). Don't build a report live: one takes about five minutes.
+- **Start the app:** `make app`, then open http://localhost:8000. `OPENROUTER_API_KEY` must be set in `.env`. Either walk costs well under a dollar.
+- **Run through the questions once beforehand.** The first question after a start takes 10–20 s, while the search index loads. An answer asked again comes from the cache in under a second instead of 3–8 s. Understanding a question still calls the model, so the internet has to work.
+- **The library:** 15 reports are ready, five each of NVIDIA, AMD and Micron (FY2021–2025).
+- **For the live upload:** have Qualcomm's *2025 Corporate Responsibility Report* (63 pages, from its own site) on the computer. If you tried it before, remove it again on its page, or the app says it is already in the library.
+
+## The talk (5 min)
+
+1. **Upload a report the app has never seen (45 s).** Drop Qualcomm's PDF on **Upload a report**. The app checks whether it knows the file and suggests the details from the cover; it does not know the company, so fill in *Qualcomm* and the period 30 September 2024 to 28 September 2025. **Add and process**, then leave the page: it takes about two minutes.
+2. **One report (1 min).** On NVIDIA FY2025, ask **"What were NVIDIA's Scope 1 emissions in FY2025?"** The answer is *12,952 MT CO2e*. **View source** opens page 29 with the cell framed.
+3. **Three companies (1 min 15 s).** Under **Ask**, with the three newest reports in scope: **"Which of NVIDIA, AMD and Micron reported the highest Scope 1 emissions in their latest year?"** The answer is *Micron, 2,280,963 tCO2e*, against AMD's 13,586 and NVIDIA's 12,952. Micron runs its own chip factories; the others have their chips made. "How it was calculated" shows that code ranked the values.
+4. **Ask the jury (30 s).** GPT, Gemini and Claude check each claim against the sources, in about 6 s. Then "See this on a chart →".
+5. **Back to Qualcomm (1 min 30 s).** Its **KPIs** tab holds 12 values. Select Scope 1 of 2025: page 46 opens with 44,871 framed. Upload the same file once more: *"This report is already in the library."*
+
+What it cannot do is part of the talk: a report that prints its values only in charts with lines or backgrounds, such as GlobalFoundries', gives an empty KPI list ([E40](evaluation.md#the-model-says-where-code-checks-e40)).
+
+The longer walk, about nine minutes, follows.
 
 ## 1. The library: Reports (1 min)
 
