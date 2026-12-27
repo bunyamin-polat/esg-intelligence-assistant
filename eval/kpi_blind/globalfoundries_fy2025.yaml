@@ -1,0 +1,108 @@
+# Second blind KPI reference set: GlobalFoundries, 2026 Sustainability Report
+# https://gf.com/wp-content/uploads/2026/08/GlobalFoundries-2026-Sustainability-Report.pdf
+# Written before the system read the report (E40), with the code frozen at 27be065: three model
+# families (GPT, Gemini, Claude) each read an image of every page below, its tables and the bars of
+# charts that print their values; a value needs two of three votes. Do not tune on this set.
+# The share of women is 26% on page 96, 26.3% on page 94: both count as right.
+doc_id: globalfoundries_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 34
+- 63
+- 64
+- 94
+- 96
+observations:
+- metric: injury_rate
+  fiscal_year: 2021
+  value: 0.13
+  unit: per 200,000 hours
+  page: 34
+  label: TRIR
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2022
+  value: 0.14
+  unit: per 200,000 hours
+  page: 34
+  label: TRIR
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.09
+  unit: per 200,000 hours
+  page: 34
+  label: TRIR
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.1
+  unit: per 200,000 hours
+  page: 34
+  label: TRIR
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.07
+  unit: per 200,000 hours
+  page: 34
+  label: TRIR
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2021
+  value: 755918
+  unit: Metric tons CO₂e
+  page: 63
+  label: Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2022
+  value: 795026
+  unit: Metric tons CO₂e
+  page: 63
+  label: Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 827339
+  unit: Metric tons CO₂e
+  page: 63
+  label: Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 625347
+  unit: Metric tons CO₂e
+  page: 63
+  label: Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 621492
+  unit: Metric tons CO₂e
+  page: 63
+  label: Scope 2 (market-based)
+  votes: 3
+- metric: scope1
+  fiscal_year: 2025
+  value: 1110887
+  unit: metric tons CO₂e
+  page: 64
+  label: Scope 1
+  votes: 3
+- metric: scope3
+  fiscal_year: 2025
+  value: 1605968
+  unit: metric tons CO₂e
+  page: 64
+  label: Scope 3
+  votes: 3
+- metric: women_workforce_share
+  fiscal_year: 2025
+  value: 26.3
+  unit: '%'
+  page: 94
+  label: Female
+  votes: 2

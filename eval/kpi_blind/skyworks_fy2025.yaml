@@ -1,0 +1,20 @@
+# Second blind KPI reference set: Skyworks, Sustainability Report 2025
+# https://www.skyworksinc.com/-/media/SkyWorks/Documents/Brochures/SustainabilityReport2025.pdf
+# Written before the system read the report (E40), with the code frozen at 27be065: three model
+# families (GPT, Gemini, Claude) each read an image of every page below, its tables and the bars of
+# charts that print their values; a value needs two of three votes. Do not tune on this set.
+# Left out, one vote of three: energy_consumption 2025 414353 (p. 11, total energy consumed at our factory locations)
+# Left out, one vote of three: renewable_electricity_share 2025 87 (p. 11, RECs share of total factory electricity consumption)
+# Left out, one vote of three: scope1 2025 34483 (p. 12, Total gross factory CO2e emissions from Scope 1)
+# Left out, one vote of three: scope2_market 2025 17923 (p. 12, Total gross factory CO2e emissions from Scope 2)
+# Left out, one vote of three: injury_rate 2025 0.26 (p. 17, Total Recordable Incident Rate (TRIR))
+doc_id: skyworks_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 10
+- 11
+- 12
+- 17
+observations: []

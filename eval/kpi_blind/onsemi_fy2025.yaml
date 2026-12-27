@@ -1,0 +1,86 @@
+# Second blind KPI reference set: onsemi, 2025 Sustainability Report
+# https://www.onsemi.com/site/pdf/sustainability-report-2025.pdf
+# Written before the system read the report (E40), with the code frozen at 27be065: three model
+# families (GPT, Gemini, Claude) each read an image of every page below, its tables and the bars of
+# charts that print their values; a value needs two of three votes. Do not tune on this set.
+# Pages 16 and 75 also give Scope 2 and 3 on the narrower boundary of its climate target.
+doc_id: onsemi_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 27
+- 28
+- 30
+- 40
+observations:
+- metric: energy_consumption
+  fiscal_year: 2024
+  value: 2149054
+  unit: MWh
+  page: 27
+  label: Total Energy Consumption
+  votes: 3
+- metric: energy_consumption
+  fiscal_year: 2025
+  value: 2067459
+  unit: MWh
+  page: 27
+  label: Total Energy Consumption
+  votes: 3
+- metric: scope1
+  fiscal_year: 2024
+  value: 776500
+  unit: MTCO₂e
+  page: 28
+  label: Scope 1
+  votes: 3
+- metric: scope1
+  fiscal_year: 2025
+  value: 546600
+  unit: MTCO₂e
+  page: 28
+  label: Scope 1
+  votes: 3
+- metric: scope3
+  fiscal_year: 2024
+  value: 750800
+  unit: MTCO₂e
+  page: 28
+  label: Scope 3
+  votes: 3
+- metric: scope3
+  fiscal_year: 2025
+  value: 740400
+  unit: MTCO₂e
+  page: 28
+  label: Scope 3
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2024
+  value: 705200
+  unit: MTCO₂e
+  page: 30
+  label: Total Scope 2 Emissions, Manufacturing and Non-Manufacturing Sites (Location-Based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2025
+  value: 674500
+  unit: MTCO₂e
+  page: 30
+  label: Total Scope 2 Emissions, Manufacturing and Non-Manufacturing Sites (Location-Based)
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.15
+  unit: per 200,000 hours
+  page: 40
+  label: Total Recordable Incident Rate (TRIR), Employees
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.16
+  unit: per 200,000 hours
+  page: 40
+  label: Total Recordable Incident Rate (TRIR), Employees
+  votes: 3
