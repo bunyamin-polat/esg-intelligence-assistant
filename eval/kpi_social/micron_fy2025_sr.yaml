@@ -61,9 +61,10 @@ observations:
   unit: '%'
   page: 96
   label: Head count by gender
-# The jury read page 96 alone. The injury rates stand only in the bar chart on page 66; these four
-# were added on 2026-12-27, read by eye from an image of the page: the bars in the colour of
-# "Operations (team members)", not those of the contractors or of both combined.
+# The jury read page 96 alone. The injury rates of several years stand only in the bar chart on
+# page 66 (page 97 has a table of the latest year alone, with the same 0.10). These four were added
+# on 2026-12-27, read by eye from an image of the page: the bars in the colour of "Operations
+# (team members)", not those of the contractors or of both combined.
 - metric: injury_rate
   fiscal_year: 2022
   value: 0.18

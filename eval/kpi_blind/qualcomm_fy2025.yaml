@@ -1,0 +1,117 @@
+# Blind KPI reference set: Qualcomm, Corporate Responsibility Report 2025
+# https://www.qualcomm.com/content/dam/qcomm-martech/dm-assets/documents/qualcomm-2025-corporate-responsibility-report.pdf
+# Written before the system read the report (E39): three model families (GPT, Gemini, Claude) each
+# read an image of every page below; a value needs two of three votes. No page, prompt or rule was
+# chosen after seeing what the system reads. Do not tune on this set.
+# Left out, one vote of three (manufacturing alone, not the company): energy_consumption 2023 668348 (p. 48, Total energy consumed in manufacturing)
+# Left out, one vote of three (manufacturing alone, not the company): energy_consumption 2024 737198 (p. 48, Total energy consumed in manufacturing)
+# Left out, one vote of three (manufacturing alone, not the company): energy_consumption 2025 728571 (p. 48, Total energy consumed in manufacturing)
+doc_id: qualcomm_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 46
+- 47
+- 48
+- 50
+- 51
+observations:
+- metric: scope1
+  fiscal_year: 2023
+  value: 80589
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 1 — Direct GHG emissions by weight
+  votes: 3
+- metric: scope1
+  fiscal_year: 2024
+  value: 84465
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 1 — Direct GHG emissions by weight
+  votes: 3
+- metric: scope1
+  fiscal_year: 2025
+  value: 44871
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 1 — Direct GHG emissions by weight
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2024
+  value: 300408
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 2 — Indirect GHG emissions by weight, location based
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2025
+  value: 311111
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 2 — Indirect GHG emissions by weight, location based
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 157293
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 2 — Indirect GHG emissions by weight, market based
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 111157
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 2 — Indirect GHG emissions by weight, market based
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 108765
+  unit: metric tons CO2e
+  page: 46
+  label: Total Scope 2 — Indirect GHG emissions by weight, market based
+  votes: 3
+- metric: scope3
+  fiscal_year: 2023
+  value: 5067139
+  unit: metric tons CO2e
+  page: 47
+  label: Total Scope 3 — Other indirect GHG emissions by weight
+  votes: 3
+- metric: scope3
+  fiscal_year: 2024
+  value: 3931224
+  unit: metric tons CO2e
+  page: 47
+  label: Total Scope 3 — Other indirect GHG emissions by weight
+  votes: 3
+- metric: scope3
+  fiscal_year: 2025
+  value: 4308319
+  unit: metric tons CO2e
+  page: 47
+  label: Total Scope 3 — Other indirect GHG emissions by weight
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.11
+  unit: per 200,000 hours
+  page: 51
+  label: Total Recordable Incident Rate (TRIR)
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.11
+  unit: per 200,000 hours
+  page: 51
+  label: Total Recordable Incident Rate (TRIR)
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.11
+  unit: per 200,000 hours
+  page: 51
+  label: Total Recordable Incident Rate (TRIR)
+  votes: 3

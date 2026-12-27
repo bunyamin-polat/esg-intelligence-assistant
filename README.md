@@ -84,11 +84,12 @@ Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KP
 
 ## Results
 
-Each choice was made by experiment against measured alternatives. To show that the system is not fitted to three companies, it is also tested on reports the app does not list, of Amazon, Equinix, Alphabet, Intel and Nestlé. The experiments (E1–E38) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
+Each choice was made by experiment against measured alternatives. To see how far it carries beyond three companies, it is also tested on reports the app does not list, of Amazon, Equinix, Alphabet, Intel and Nestlé. The experiments (E1–E39) are listed with their decisions in [`docs/experiments.md`](docs/experiments.md).
 
 | What | Result | Measured on |
 | --- | --- | --- |
 | KPI extraction | **F1 0.95 blind**, no wrong value; every gold value right after general rules for the errors it showed | 68 values of today's KPIs in tables of AMD, Micron, Equinix (listed by a jury) and Amazon (checked by hand) (E24, E36) |
+| KPI extraction, new companies | **5 of 54** values complete, blind; 35 more with the right number but no unit. New table layouts are the main open problem | Texas Instruments, Qualcomm and Broadcom, read once with nothing changed (E39) |
 | Social KPIs | **F1 0.84 blind**, no wrong value; every gold value right after general rules | blind on 51 values in 7 reports, listed by a jury, with a third metric since dropped (E33) |
 | Answers across reports | **17 of 17** correct in three runs, vs 0.95 for plain retrieval with the same search (0.57 before the reranker) | KPI questions over the latest reports of the three companies and of Amazon and Equinix, drafted from the same KPI store the query graph reads (E36) |
 | Answers on one report | **20 of 20** correct, also when reworded | hand-checked questions on one report (E13b) |
