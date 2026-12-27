@@ -1,6 +1,8 @@
 """The index stage on a hand-made clean report; Ollama is replaced by fake embeddings."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -104,3 +106,30 @@ def test_questions_that_come_at_once_open_the_store_one_at_a_time(tmp_path) -> N
             folder = tmp_path / str(n)
             found = list(pool.map(lambda _, at=folder: index.store(at).count(), range(8)))
         assert found == [0] * 8
+
+
+# Adds a second report to the store from a process of its own, as a build does.
+ADD_FROM_ANOTHER_PROCESS = """
+import sys
+from pathlib import Path
+from esg.indexing import index
+index.store(Path(sys.argv[1])).add(
+    ids=["new:0"], embeddings=[[9.0, 0.0, 0.0, 0.0, 0.0]], documents=["new"],
+    metadatas=[{"doc_id": "new", "page": 1, "row": -1}])
+"""
+
+
+def test_a_report_another_process_added_is_found_once_the_store_is_reopened(dirs) -> None:
+    """The app answers from the store while a build, a process of its own, writes a report to it:
+    ChromaDB failed on that report ("Error finding id") until the app was started again."""
+    index.main(["--docs", DOC], **dirs)
+    question = [1.0, 0.0, 0.0, 0.0, 0.0]
+    index.store(dirs["index_dir"]).query(query_embeddings=[question], n_results=1)  # now open
+    code = [sys.executable, "-c", ADD_FROM_ANOTHER_PROCESS, str(dirs["index_dir"])]
+    subprocess.run(code, check=True)
+
+    index.reopen()
+    found = index.store(dirs["index_dir"]).query(
+        query_embeddings=[question], n_results=1, where={"doc_id": "new"}
+    )
+    assert found["ids"] == [["new:0"]]

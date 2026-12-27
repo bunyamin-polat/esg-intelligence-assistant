@@ -79,11 +79,13 @@ class Settings:
         return stage_names(gates)
 
     def run_document(self, doc_id: str, gates: bool, on_stage: Any) -> None:
+        from esg.indexing import index
         from esg.pipeline import run_document
 
         try:
             run_document(doc_id, on_stage, gates=gates)
         finally:
+            index.reopen()  # the build wrote to it from another process
             index_of.cache_clear()
 
 

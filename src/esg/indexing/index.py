@@ -84,6 +84,18 @@ def store(index_dir: Path = INDEX_DIR) -> Any:
         return client.get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
 
 
+def reopen() -> None:
+    """Forget the open store, so the next `store` reads it from disk. ChromaDB keeps one client a
+    folder with the vectors it read, and does not see what another process, such as a build, has
+    written since."""
+    if "chromadb" not in sys.modules:  # nothing opened it yet
+        return
+    from chromadb.api.shared_system_client import SharedSystemClient
+
+    with OPENING:
+        SharedSystemClient.clear_system_cache()
+
+
 def is_stored(collection: Any, doc_id: str) -> bool:
     return bool(collection.get(where={"doc_id": doc_id}, limit=1, include=[])["ids"])
 
