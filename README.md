@@ -14,7 +14,7 @@ claim points to the page and table cell it came from.
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB.svg?logo=python&logoColor=white)
 ![Node.js 22](https://img.shields.io/badge/node.js-22-5FA04E.svg?logo=nodedotjs&logoColor=white)
 
-[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Results](#results) · [Tech stack](#tech-stack) · [Docs](docs/how-it-works.md)
+[Features](#features) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Results](#results) · [Tech stack](#tech-stack) · [Guide](docs/guide.md)
 
 </div>
 
@@ -38,7 +38,7 @@ Jury     3 of 3 supported (GPT · Gemini · Claude) · $0.04
 - **Read any report the same way.** Each report gets a summary on one template: the year's KPIs, eight topics (climate to governance), its targets with their status, and the standards it names.
 - **Seven core KPIs from the tables.** Scope 1, 2 (market-based) and 3, energy, renewable electricity share, injury rate and women in the workforce. Everything else, such as water, waste or governance, is answered from the text. An LLM says which row holds which metric; code reads every number, year and unit from the cell and checks it.
 - **Build the library you need.** Pick from a catalogue of 15 reports of three chip companies (NVIDIA, AMD and Micron, FY2021–2025), or upload any company's PDF.
-- **Check any answer.** "Ask the jury" has three model families check each claim against the sources. The Evaluation page shows 199 judged answers, 257 judged summary bullets and every answer you put to the jury.
+- **Check any answer.** "Ask the jury" has three model families check each claim against the sources.
 - **Your models, your key.** Runs through OpenRouter by default, offline through Ollama, or on an OpenAI-compatible server of your own.
 
 ## Quickstart
@@ -65,7 +65,7 @@ make api                               # backend only, endpoints at http://local
 make web                               # the web app with hot reload on http://localhost:5173 (npm ci --prefix web once)
 ```
 
-The `llm` line of [`configs/models.yaml`](configs/models.yaml) names the model of every LLM step. By default that is `openrouter:qwen/qwen3.8-27b`. It can also name `ollama:<model>` to run offline, or `<server>:<model>` for a server of your own listed under `servers`. See [Models](docs/how-it-works.md#models).
+The `llm` line of [`configs/models.yaml`](configs/models.yaml) names the model of every LLM step. By default that is `openrouter:qwen/qwen3.8-27b`. It can also name `ollama:<model>` to run offline, or `<server>:<model>` for a server of your own listed under `servers`. See [Models](docs/guide.md#models).
 
 </details>
 
@@ -80,7 +80,7 @@ The `llm` line of [`configs/models.yaml`](configs/models.yaml) names the model o
    - **Every answer:** code checks each number it writes against the text the model was given, and names any it cannot find.
 3. **Checked by a jury.** Reference sets and quality checks come from three model families (GPT, Gemini, Claude), two of which must agree. None of them is of the app's own model family (Qwen).
 
-Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KPIs are read from the table cells by code. Across reports, the numbers come from the database and are computed by code; the model phrases and cites them. More in [How it works](docs/how-it-works.md) and the [query flow](docs/langgraph_query_flow.png).
+Violet cards are LLM steps (a fixed prompt and a schema), amber ones storage. KPIs are read from the table cells by code. Across reports, the numbers come from the database and are computed by code; the model phrases and cites them. More in the [technical report](docs/technical-report.md) and the [query flow](docs/langgraph_query_flow.png).
 
 ## Results
 
@@ -169,7 +169,7 @@ make eval         # the quality gate before a change is kept (~10 min, ~$0.2)
 make help         # every command
 ```
 
-[How it works](docs/how-it-works.md) covers the pipeline, the web app, every stage and the project structure. [Demo](docs/demo.md) is a ten-minute walk through the app with questions that were tried. [Evaluation](docs/evaluation.md) and [experiments](docs/experiments.md) cover how each choice was measured.
+The [guide](docs/guide.md) covers the app, running and changing it. The [technical report](docs/technical-report.md) covers how it works and why. [Demo](docs/demo.md) is a nine-minute walk through the app with questions that were tried. [Evaluation](docs/evaluation.md) and [experiments](docs/experiments.md) cover how each choice was measured.
 
 ## License
 

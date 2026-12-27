@@ -1,6 +1,6 @@
 # Demo
 
-A ten-minute walk through the app. Every question below was asked on 27 December 2026 against the 15
+A nine-minute walk through the app. Every question below was asked on 27 December 2026 against the 15
 reports of the library, and the answers, pages and times are the ones it gave.
 
 ## Before you start
@@ -53,17 +53,12 @@ Open **AMD FY2025**.
 - **Topics:** the summary on the same eight-topic template as every report, each bullet with its pages.
 - **KPIs, Entities (464) and Targets (15)** each have a tab.
 
-## 6. Is the answer right? (2 min)
+## 6. Is the answer right? (1 min)
 
-1. Under the comparison answer from step 3, press **Ask the jury**.
-   - GPT, Gemini and Claude each split the answer into claims and check them against the text the answer was given.
-   - Result, about 6 s and $0.04: *supported*, all three jurors agree, every claim ✓ with its reason.
-   - Press it again: the verdict comes back at once, "asked before, at no cost".
-2. Open **Evaluation**.
-   - 199 answers of the evaluation runs, on five companies: Amazon's and Equinix's reports are kept as test data. Each comes with the reference answer and each juror's verdict on each claim.
-   - The filter "Not fully supported" leaves 18 answers, and "Jurors disagree" 34; open one to see what a juror found missing.
-   - The second tab has 257 summary bullets, 23 of them not fully supported.
-3. **Optional:** mark an answer Right or Wrong. The marks become candidate questions for the evaluation sets.
+Under the comparison answer from step 3, press **Ask the jury**.
+- GPT, Gemini and Claude each split the answer into claims and check them against the text the answer was given.
+- Result, about 6 s and $0.04: *supported*, all three jurors agree, every claim ✓ with its reason.
+- Press it again: the verdict comes back at once, "asked before, at no cost".
 
 ## 7. Guard rails (30 s)
 
@@ -72,5 +67,5 @@ Open **AMD FY2025**.
 
 ## If something goes wrong
 
-- **No internet or no credit:** Compare, the report pages and Evaluation still work. They read SQLite and `eval/judged/`. Asking and the jury need the model.
+- **No internet or no credit:** Compare and the report pages still work. They read SQLite. Asking and the jury need the model.
 - **A slow answer:** the steps on the page show where it is. A question across reports takes up to about 10 s the first time.
