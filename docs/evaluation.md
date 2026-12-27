@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag. The tools that built the reference sets (`esg.eval.kpi_jury`, `ner_jury`, `reference_jury`, `retrieval_draft`, `corpus_draft`), the retrieval ablation of E25 (`corpus_retrieval`), their prompts and the jury's recorded verdicts (`eval/judged/`) did their work and were removed on 27.12.2026; they are at commit [`d7b894e`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/d7b894e).
 
-## Experiment summary (E1–E39)
+## Experiment summary (E1–E40)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -37,6 +37,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E37 | Values in other forms | Which KPI values stand in the reports but were not read, and why? | Tables with a year header of their own, shares as printed | Rows left above a table piece, tables that go on over a page, a share computed from numbers of employees | AMD complete on all seven KPIs for 2021–2025 (four gaps closed); gold sets stay `1.000`; search and answers unchanged |
 | E38 | Bar charts | Can code read the values that stand only in a chart, without mixing up its series? | Tables only: no injury rate for Micron | Bar charts that print their values, read by axis and bar colour; one that is not sure gives nothing | 32 values more in the 25 reports, none lost; Micron's injury rate for 2021–2025; gold sets and search unchanged |
 | E39 | Three new companies, blind | Do the reading rules hold for companies nobody looked at while writing them? | Blind F1 `0.946` on the first test reports (E24, E36) | Nothing changed before the score; references by the jury, committed first | **5 of 54** values complete, 35 more numbers right without their unit, 14 missing, one facility's emissions shown as the company's: the rules are general in form but do not cover new layouts yet |
+| E40 | The model says where, code checks | Can the model find a row's name, its unit and what it covers, in place of layout rules? | Rules for the place of each (`5` of 54 blind, E39) | Prompt `kpi_mapper_v3`; code accepts a quote only if it stands on the page | No value of 25 reports changed; E39's set `52` of 54 (no longer blind); **four other companies, blind: `23` of 39**, `23` of 26 in tables with years and `0` of 13 elsewhere; one report's narrower boundary passes for the company's |
 
 ## KPI extraction
 
@@ -1413,3 +1414,58 @@ Counting only complete values, precision is 0.106, recall 0.093 and F1 0.099. A 
 **Found on the way.** A question on a report uploaded while the app was open failed ("Error finding id") until the app was started again: the build writes the search index from a process of its own, and ChromaDB kept what it had read before. The app now reopens the index after each build. The duplicate check held: the same file, a renamed copy and a copy saved again were all recognized.
 
 **Not blind any more.** Once a rule is written for these causes, this set only shows that the rule works. Another blind test needs other companies.
+
+## The model says where, code checks (E40)
+
+**Question.** E39 failed where fixed rules said where to look: the row's name in the first column, the unit inside the table. A rule for each new layout would never end. Can the model take over these decisions without writing a number?
+
+**What changed.**
+
+| Decision | Before | Now |
+| --- | --- | --- |
+| Which cell names the row | Rule: the first column | The model quotes the name, code checks that a cell before the row's values says it |
+| Where the unit stands | Rule: a Unit column, the row, a group row or the header | The model also sees the text above the table and quotes the unit; code accepts it only if it is written there |
+| Whole company or a part | Not asked | The model says company, country or site; the values of one site are refused, those of a country are marked |
+| A breakdown without a total | The first row passed for the metric | Three or more rows of one group mapped to one metric, none named as it or as a total, are refused |
+| Units | | "per 100 employees" is OSHA's 200,000 hours; "CO2e metric tons" is "metric tons CO2e" |
+| The number | Code copies the cell | The same |
+
+The prompt is `kpi_mapper_v3`. It names no company, and no rule in the code depends on one; names stand in comments, as examples. A row of the search index also carries the title above its table when that holds the unit.
+
+**What was tried and left out.** Tables of one year were read when the text above named the report's year. In 28 reports this gave no new right value and one wrong one, so it was removed.
+
+**Nothing was lost.** The 25 reports of the five companies were read again: all 549 values are the same, value by value, with unit, page and cell. The gold sets stay at 1.000 (138 and 44 values).
+
+**The three companies of E39, read again.** Complete values went from 5 to 52 of 54 (F1 0.981), with no wrong value. Two are still missing: Broadcom's energy use, in a table whose last two rows the parser merged, and the share of women of Texas Instruments, in a table that names no year. This set is not blind any more; it only shows that the changes work.
+
+### Four other companies, blind
+
+**Method.** As in E39: the code was frozen (27be065), the jury read the pages first, now with the bars of charts that print their values, and its references were committed (2edb6de) before the reports were uploaded and scored once ([`second_score.txt`](../eval/kpi_blind/second_score.txt)). Which reports: KLA, onsemi, GlobalFoundries and Skyworks, all for 2025. The sites of Applied Materials and Marvell refused the download, Analog Devices' did not answer and NXP's link was dead; none was left out for what it holds. Skyworks came with no value to find: its charts print none and its text covers the factories alone. It stays in as a report where nothing should be read.
+
+| Seven KPIs | Values | Complete | Number right, unit missing | Missing |
+| --- | --- | --- | --- | --- |
+| KLA | 18 | 15 | 3 | 0 |
+| onsemi | 8 | 8 | 0 | 0 |
+| GlobalFoundries | 13 | 0 | 0 | 13 |
+| Skyworks | 0 | – | – | – |
+| **All** | **39** | **23** | **3** | **13** |
+
+Precision is 0.742, recall 0.590 and F1 0.657, against 0.106, 0.093 and 0.099 in E39. Precision counts five values the reference does not list, all of onsemi (below).
+
+**It depends on the form.** Of the 26 values in tables that name their years, 23 are complete and 3 lack a unit. Of the 13 in other forms, none was read:
+
+| Form | Values | Report |
+| --- | --- | --- |
+| Bars with a goal line and the industry's average behind them | 5 | GlobalFoundries, injury rate |
+| Stacked bars with a line across them | 5 | GlobalFoundries, Scope 2 |
+| One bar for one year, split into Scope 1, 2 and 3 | 2 | GlobalFoundries |
+| A table that names no year in its header | 1 | GlobalFoundries, share of women |
+| "Total Recordable Injury Rate", not known as a name of the 200,000-hour rate | 3 (no unit) | KLA |
+
+**Two errors, both in onsemi's report.** The rest of what is read is right, and what cannot be read stays empty.
+
+- **A narrower boundary.** onsemi gives its emissions twice: for the whole company, and for its climate target, which leaves out sites that do not manufacture. The app takes both for the company's. For Scope 3 of 2024 and 2025 it holds the right value but shows the target's first (746,600 for 750,800, 736,600 for 740,400), with a warning that another table differs. Its Scope 1 and 3 of 2022 stand only on the target's boundary and are shown without a warning.
+- **A method not named in the table.** Its "Scope 2" is location-based, which another page says. The app shows it as market-based, with the warning that the table does not name the method.
+
+**What it means.** For a new company, values in ordinary tables can be expected to be read; those only in charts cannot. Nothing was changed after this score.
+

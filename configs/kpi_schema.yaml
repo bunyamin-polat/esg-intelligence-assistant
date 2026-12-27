@@ -9,7 +9,7 @@
 #   gri                       GRI disclosure, if any
 #   role                      kpi (shown and compared) or check (read beside the KPIs, never shown:
 #                             a total that validates them, a row that must not pass for one)
-version: 7  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity; 6: three social and governance metrics (D148); 7: seven KPIs (D152)
+version: 8  # 8: the renewable share said more plainly (E40); 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity; 6: three social and governance metrics (D148); 7: seven KPIs (D152)
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
@@ -148,10 +148,10 @@ metrics:
     name: Renewable electricity share
     topic: energy
     definition: >-
-      Share of the electricity used that comes from renewable sources. A share named for renewable
-      energy is this metric when the table's consumption is electricity: an electricity row with a
-      renewable row beside it in the same unit. Not the renewable share of all energy used, which
-      also counts fuels and heat.
+      Share of the electricity used that comes from renewable sources, in percent. Many reports write
+      "renewable energy" for it: a "% Renewable Energy" row in a table that has an "Electricity
+      Consumption" row is this metric. It is not when the table's consumption is all energy, fuels
+      and heat included.
     labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity]
     dimension: percent
     gri: null

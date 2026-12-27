@@ -12,7 +12,9 @@ and the piece are rows of the same table the parser left out (AMD's total energy
 are read with it.
 
 `carry_headers()` heads a table that goes on from the page before, where the report writes the
-years only once (AMD FY2021's environmental data, four pages long).
+years only once (AMD FY2021's environmental data, four pages long). It also gives each table the
+text that stands right above it on the page, `above`: a report can write there what the table does
+not say itself, such as its unit ("Energy use by type (MWh)", Texas Instruments).
 
 A footnote marker set in a smaller font right after a number ("12,952¹") stays apart from it
 ("12,952 1"), so it is not read as digits of the value.
@@ -268,9 +270,32 @@ def readable(
     rebuilt = rebuild(table, pdf_path)
     if rebuilt is None:
         return None
+    rebuilt |= {"above": table["above"]} if "above" in table else {}
     grid = Grid.from_table(rebuilt)
     lay = layout(grid)
     return (rebuilt, grid, lay) if lay is not None else None
+
+
+ABOVE = ("text", "section_header", "caption")
+MAX_ABOVE = 2  # a title and the line or paragraph under it
+
+
+def text_above(page: Sequence[dict[str, Any]], box: Sequence[float]) -> list[str]:
+    """What stands right above a table or chart, over its width and nearest last: up to two
+    texts, none beyond another table."""
+    left, top, right, _ = box
+    over = [
+        e for e in page
+        if e.get("bbox") and e["bbox"][3] <= top + 2
+        and e["bbox"][0] < right and e["bbox"][2] > left
+    ]  # fmt: skip
+    out: list[str] = []
+    for e in sorted(over, key=lambda e: e["bbox"][3], reverse=True):
+        if e["type"] == "table" or len(out) == MAX_ABOVE:
+            break
+        if e["type"] in ABOVE:
+            out.append(e["text"].lstrip("# ").strip())
+    return out[::-1]
 
 
 def center(cell: dict[str, Any] | None) -> float | None:
@@ -309,14 +334,20 @@ def goes_on(table: dict[str, Any], before: dict[str, Any], grid: Grid, lay: Layo
 def carry_headers(
     elements: Sequence[dict[str, Any]], pdf_path: Path | None
 ) -> list[dict[str, Any]]:
-    """The elements, a table that goes on from the page before with the year header it leaves out,
-    as a row above its first (row -1 when that is 0)."""
+    """The elements, each table with the text above it (`text_above`), and one that goes on from
+    the page before with the year header it leaves out, as a row above its first (row -1 when that
+    is 0)."""
     out: list[dict[str, Any]] = []
+    pages: dict[int, list[dict[str, Any]]] = {}
+    for element in elements:
+        pages.setdefault(element["page"], []).append(element)
     before: tuple[dict[str, Any], Grid, Layout] | None = None  # the last table, if it is readable
     for element in elements:
         if element["type"] != "table":
             out.append(element)
             continue
+        if element.get("bbox") and (above := text_above(pages[element["page"]], element["bbox"])):
+            element = element | {"above": above}
         found = readable(element, pdf_path)
         if found is None and before is not None and goes_on(element, *before):
             _, grid, lay = before

@@ -9,13 +9,15 @@ head does "2021 52" read as the year that goes on in their order (AMD FY2021).
 
 `find_unit()` looks for the unit of a row where reports put it: a Unit column (Alphabet),
 parentheses in the row label ("Renewable electricity percentage (%)"), in a group row above
-("GHG Emissions (MT CO2e)", NVIDIA) or in the header row's label ("Energy (MWh)"). Only units
-the metric's dimension knows are accepted, so a word in parentheses is never taken for a unit.
+("GHG Emissions (MT CO2e)", NVIDIA) or in the header row's label ("Energy (MWh)"). `row_unit()`
+also takes one written above the table. Only units the metric's dimension knows are accepted, so
+a word in parentheses is never taken for a unit.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,6 +29,7 @@ FISCAL_YEAR = re.compile(rf"(20\d{{2}})|[FC]Y\s?'?(20\d{{2}}|\d{{2}}){FOOTNOTE}"
 NOTED_YEAR = re.compile(r"(20\d{2})\s+\d{1,3}(?:\s*,\s*\d{1,3})*")
 UNIT_HEADER = re.compile(r"units?\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹,]*", re.IGNORECASE)
 PARENS = re.compile(r"\(([^()]*)\)")
+BRACKETS = re.compile(r"\[([^\[\]]*)\]")  # "(metric tons of CO2 equivalent [MTCO2e])"
 NOTE = re.compile(r"\s*\(([^()]*)\)\s*$")  # "2019 (Baseline)": a note on the year's column
 PLANNED = re.compile(r"target|goal|aim|ambition|commitment|plan", re.IGNORECASE)
 
@@ -180,14 +183,33 @@ def group_rows_above(grid: Grid, lay: Layout, row: int) -> list[str]:
     return [*groups, title] if title else groups
 
 
+def label_col(grid: Grid, lay: Layout, row: int, quoted: str) -> int | None:
+    """The column that holds the label an LLM quotes for a row, of those before the units and
+    years: the first in most tables, the next one where the first names a group of rows
+    (Qualcomm's "GHG Emissions | Total Scope 1 ..."). None when no such cell says it."""
+    end = min([*lay.years, *([] if lay.unit_col is None else [lay.unit_col])])
+    texts = {col: grid.text(row, col) for col in range(max(end, 1))}
+    agree = [col for col, text in texts.items() if labels_agree(quoted, text)]
+    exact = [col for col in agree if label_key(quoted) == label_key(texts[col])]
+    return next(iter(exact or agree), None)
+
+
+def groups_of(grid: Grid, lay: Layout, row: int, col: int) -> list[str]:
+    """What a row whose label stands in column `col` belongs to, nearest first: the last name in
+    each column before it, then the group rows above."""
+    rows = [r for r in reversed(grid.rows) if lay.header_row < r <= row]
+    left = [next((t for r in rows if (t := grid.text(r, c))), "") for c in reversed(range(col))]
+    return [*filter(None, left), *group_rows_above(grid, lay, row)]
+
+
 def unit_candidates(text: str) -> list[str]:
-    """Each parenthesized part of `text` and its word suffixes, longest first:
+    """Each part of `text` in parentheses or brackets and its word suffixes, longest first:
     "(Scope 1 and 2 mtCO2e/$M revenue)" -> ..., "mtCO2e/$M revenue", "revenue". A suffix never
     leaves out a scale word: "(billions of gallons)" gives no "gallons", which would make the
     value a billion times too small; the whole is read as billion gallons or not at all."""
     out = []
-    for part in PARENS.findall(text):
-        words = part.split()
+    for part in [*PARENS.findall(text), *BRACKETS.findall(text)]:
+        words = BRACKETS.sub(" ", part).split()
         for i in range(len(words)):
             out.append(" ".join(words[i:]))
             if SCALE_OF.fullmatch(words[i]):
@@ -212,18 +234,22 @@ def row_unit(
     label: str,
     groups: list[str],
     hint: str | None = None,
+    around: Sequence[str] = (),
 ) -> str | None:
     """The unit of a value: "%" when the cell says so, else what `find_unit` finds in the
     table, else `hint` (a unit an LLM read), if the dimension knows it and the row, its Unit
-    cell or a group row above really writes it. A unit the table does not show is no unit."""
+    cell, a group row above or the text `around` the table really writes it, else what that text
+    has in parentheses ("Energy use by type (MWh)"). A row with a Unit cell of its own takes no
+    unit from around the table. A unit that is not written is no unit."""
     if percent and dimension.factor("%") is not None:
         return "%"
     unit = find_unit(dimension, unit_cell, label, groups)
-    written = unit_key(" ".join([unit_cell, label, *groups]))
+    outside = [] if unit_cell else list(around)
+    written = unit_key(" ".join([unit_cell, label, *groups, *outside]))
     known = bool(hint) and dimension.factor(hint) is not None
     if unit is None and known and unit_key(hint) and unit_key(hint) in written:
         return hint
-    return unit
+    return find_unit(dimension, "", "", outside) if unit is None else unit
 
 
 def labels_agree(quoted: str, label: str) -> bool:

@@ -207,3 +207,10 @@ experiments:
     decisions: [D157]
     mlflow: []  # scored once from the files the upload wrote, eval/kpi_blind
     section: Three new companies, blind (E39)
+  - id: E40
+    area: The model says where, code checks
+    question: Can the model find a row's name, its unit and what it covers, in place of layout rules
+    chosen: Prompt v3, whose quotes code checks against the page; tables of one year left out
+    decisions: [D158]
+    mlflow: [kpi-extraction]
+    section: The model says where, code checks (E40)

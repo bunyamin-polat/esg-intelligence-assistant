@@ -1,0 +1,183 @@
+# Second blind KPI reference set: KLA, 2025 Global Impact Report
+# https://www.spts.com/wp-content/uploads/kla-global-impact-report-2025.pdf
+# Written before the system read the report (E40), with the code frozen at 27be065: three model
+# families (GPT, Gemini, Claude) each read an image of every page below, its tables and the bars of
+# charts that print their values; a value needs two of three votes. Do not tune on this set.
+doc_id: kla_fy2025_upload
+status: verified
+origin: jury
+split: blind
+pages:
+- 45
+- 46
+- 67
+- 68
+observations:
+- metric: scope1_2_market
+  fiscal_year: 2023
+  value: 42814
+  unit: MT CO2e
+  page: 45
+  label: Total Emissions (MT CO2e)
+  votes: 2
+- metric: scope1_2_market
+  fiscal_year: 2024
+  value: 41942
+  unit: MT CO2e
+  page: 45
+  label: Total Emissions (MT CO2e)
+  votes: 2
+- metric: scope1_2_market
+  fiscal_year: 2025
+  value: 39927
+  unit: MT CO₂e
+  page: 45
+  label: Total Emissions (MT CO₂e)
+  votes: 3
+- metric: renewable_electricity_share
+  fiscal_year: 2023
+  value: 64
+  unit: '%'
+  page: 46
+  label: Renewable Energy (%)
+  votes: 3
+- metric: renewable_electricity_share
+  fiscal_year: 2024
+  value: 68
+  unit: '%'
+  page: 46
+  label: Renewable Energy (%)
+  votes: 3
+- metric: renewable_electricity_share
+  fiscal_year: 2025
+  value: 72
+  unit: '%'
+  page: 46
+  label: Renewable Energy (%)
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2023
+  value: 0.25
+  unit: per 200,000 hours
+  page: 67
+  label: KLA’s U.S. Total Recordable Injury Rate
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2024
+  value: 0.44
+  unit: per 200,000 hours
+  page: 67
+  label: KLA’s U.S. Total Recordable Injury Rate
+  votes: 3
+- metric: injury_rate
+  fiscal_year: 2025
+  value: 0.44
+  unit: per 200,000 hours
+  page: 67
+  label: KLA’s U.S. Total Recordable Injury Rate
+  votes: 3
+- metric: energy_consumption
+  fiscal_year: 2023
+  value: 238638
+  unit: MWh
+  page: 68
+  label: Total energy consumed (includes electricity and fuel consumption)
+  votes: 3
+- metric: energy_consumption
+  fiscal_year: 2024
+  value: 251596
+  unit: MWh
+  page: 68
+  label: Total energy consumed (includes electricity and fuel consumption)
+  votes: 3
+- metric: energy_consumption
+  fiscal_year: 2025
+  value: 307257
+  unit: MWh
+  page: 68
+  label: Total energy consumed (includes electricity and fuel consumption)
+  votes: 3
+- metric: scope1
+  fiscal_year: 2023
+  value: 7550
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 1
+  votes: 3
+- metric: scope1
+  fiscal_year: 2024
+  value: 6523
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 1
+  votes: 3
+- metric: scope1
+  fiscal_year: 2025
+  value: 6956
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 1
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2023
+  value: 78995
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (location-based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2024
+  value: 82376
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (location-based)
+  votes: 3
+- metric: scope2_location
+  fiscal_year: 2025
+  value: 84508
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (location-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2023
+  value: 35264
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2024
+  value: 35419
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (market-based)
+  votes: 3
+- metric: scope2_market
+  fiscal_year: 2025
+  value: 32971
+  unit: MT CO₂e
+  page: 68
+  label: Total Scope 2 (market-based)
+  votes: 3
+- metric: scope3
+  fiscal_year: 2023
+  value: 3.53
+  unit: Million MT CO₂e
+  page: 68
+  label: Total Scope 3 (for calculated categories)
+  votes: 3
+- metric: scope3
+  fiscal_year: 2024
+  value: 3.44
+  unit: Million MT CO₂e
+  page: 68
+  label: Total Scope 3 (for calculated categories)
+  votes: 3
+- metric: scope3
+  fiscal_year: 2025
+  value: 3.74
+  unit: Million MT CO₂e
+  page: 68
+  label: Total Scope 3 (for calculated categories)
+  votes: 3

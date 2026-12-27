@@ -9,7 +9,7 @@ import pytest
 from esg import llm
 from esg.extraction import mapper
 from esg.extraction.schema import load_schema
-from esg.extraction.tables import Grid, layout
+from esg.extraction.tables import Grid, group_rows_above, groups_of, label_col, layout
 
 SCHEMA = load_schema()
 ROWS = mapper.output_model(tuple(SCHEMA.metrics))
@@ -140,13 +140,13 @@ ENERGY = table(
     [
         ["Metric", "FY25", "FY24"],
         ["Energy (MWh)"],
-        ["Fuels purchased", "41,066", "43,388"],
+        ["Energy purchased", "41,066", "43,388"],
         ["Energy used", "821,200", "598,254"],
     ]
 )
 BOTH_ROWS = ROWS(
     rows=[
-        {"row": 2, "label": "Fuels purchased", "metric": "energy_consumption", "unit": "MWh",
+        {"row": 2, "label": "Energy purchased", "metric": "energy_consumption", "unit": "MWh",
          "boundary": "ghg_protocol"},  # a component of the metric, first in the table
         {"row": 3, "label": "Energy used", "metric": "energy_consumption", "unit": "MWh",
          "boundary": "ghg_protocol"},  # the schema's own label
@@ -161,7 +161,7 @@ def test_one_row_per_metric_keeps_the_row_with_a_schema_label(monkeypatch) -> No
     assert [(o.label, o.value) for o in found] == [("Energy used", 821200), ("Energy used", 598254)]
     assert stats["rejected_duplicate"] == 1
     all_rows = mapper.extract(mapper.MAPPER, "r", [ENERGY], SCHEMA, one_row=False)
-    assert {o.label for o in all_rows} == {"Fuels purchased", "Energy used"}
+    assert {o.label for o in all_rows} == {"Energy purchased", "Energy used"}
 
 
 def test_the_prompt_file_can_be_chosen_per_run(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
@@ -284,7 +284,13 @@ def test_a_total_that_does_not_add_up_is_left_out(monkeypatch) -> None:
 
 def share_row(rows: list[list[str]], label: str) -> tuple:
     grid = Grid.from_table(table(rows))
-    return grid, layout(grid), next(r for r in grid.rows if grid.text(r, 0) == label)
+    row = next(r for r in grid.rows if grid.text(r, 0) == label)
+    lay = layout(grid)
+    mapping = ROWS(
+        rows=[{"row": row, "label": label, "metric": "renewable_electricity_share", "unit": "%",
+               "boundary": "ghg_protocol"}]
+    ).rows[0]  # fmt: skip
+    return grid, mapper.Row(mapping, lay, 0, label, group_rows_above(grid, lay, row))
 
 
 def test_electricity_and_a_total_by_the_other_method_are_not_the_metric(monkeypatch) -> None:
@@ -654,3 +660,136 @@ def test_scope_2_without_a_method_is_read_as_market_based(monkeypatch) -> None:
     canned(monkeypatch, ROWS(rows=rows))
     read = mapper.extract(mapper.MAPPER, "acme_fy2025_upload", [both], SCHEMA)
     assert {o.metric for o in read if o.flags} == {"scope2_location"}  # beside a market-based row
+
+
+# --- Where a report writes what a row is, differs from report to report (E40) -----------------
+
+
+def one(row: int, label: str, metric: str, unit: str = "", **more) -> dict:
+    return {"row": row, "label": label, "metric": metric, "unit": unit,
+            "boundary": "ghg_protocol"} | more  # fmt: skip
+
+
+def read(monkeypatch, element: dict, *rows: dict, stats: Counter | None = None) -> list:
+    canned(monkeypatch, ROWS(rows=list(rows)))
+    found = mapper.extract(mapper.MAPPER, "r", [element], SCHEMA, stats)
+    return [(o.metric, o.fiscal_year, o.value, o.unit, o.label) for o in found]
+
+
+def test_a_rows_name_may_stand_after_the_name_of_its_group(monkeypatch) -> None:
+    grouped = table(
+        [
+            ["Our environment", "", "Units", "2025", "2024"],
+            ["GHG emissions", "Total Scope 1", "metric tons CO2e", "44", "84"],
+            ["", "Carbon dioxide", "metric tons CO2e", "33", "51"],
+            ["", "Total Scope 2, market based", "metric tons CO2e", "108", "111"],
+        ]
+    )
+    stats: Counter = Counter()
+    rows = [one(1, "Total Scope 1", "scope1", "metric tons CO2e"),
+            one(3, "Total Scope 2, market based", "scope2_market", "metric tons CO2e"),
+            one(2, "Methane", "scope3", "metric tons CO2e")]  # fmt: skip
+    found = read(monkeypatch, grouped, *rows, stats=stats)
+    assert [f[:3] + f[4:] for f in found] == [
+        ("scope1", 2025, 44, "Total Scope 1"), ("scope1", 2024, 84, "Total Scope 1"),
+        ("scope2_market", 2025, 108, "Total Scope 2, market based"),
+        ("scope2_market", 2024, 111, "Total Scope 2, market based"),
+    ]  # fmt: skip
+    assert stats["rejected_label"] == 1  # a label no cell of the row says
+
+
+def test_a_row_belongs_to_the_last_group_named_before_it() -> None:
+    grid = Grid.from_table(
+        table([["", "", "2025", "2024"], ["Air", "NOx", "1", "2"], ["Energy", "Fuel", "3", "4"],
+               ["", "Total", "5", "6"]])
+    )  # fmt: skip
+    lay = layout(grid)
+    assert label_col(grid, lay, 3, "Total") == 1
+    assert groups_of(grid, lay, 3, 1)[0] == "Energy"
+    assert label_col(grid, lay, 3, "Water") is None
+
+
+def with_text(rows: list[list[str]], *above: str) -> list[dict]:
+    """A table and, right above it, what the page writes there."""
+    element = table(rows) | {"bbox": [40.0, 100.0, 440.0, 300.0]}
+    lines = [
+        {"type": "text", "page": 90, "text": text, "bbox": [40.0, 60.0 + 15 * n, 300.0, 72.0 + 15 * n]}  # noqa: E501
+        for n, text in enumerate(above)
+    ]  # fmt: skip
+    return [*lines, element]
+
+
+@pytest.mark.parametrize(
+    ("title", "quoted", "unit_std"),
+    [
+        ("Absolute gross emissions (metric tons of CO 2 equivalent [MTCO 2 e])", "MTCO2e", 10.0),
+        ("GHG EMISSIONS (tCO 2 e)", "", 10.0),  # the model quoted none
+        ("Emissions by type", "tCO2e", None),  # quoted, but the page does not write it
+    ],
+)
+def test_a_unit_may_stand_above_the_table(monkeypatch, title, quoted, unit_std) -> None:
+    prompts = canned(monkeypatch, ROWS(rows=[one(1, "Scope 1", "scope1", quoted)]))
+    elements = with_text([["Type", "2024", "2025"], ["Scope 1", "10", "12"]], title)
+    found = mapper.extract(mapper.MAPPER, "r", elements, SCHEMA)
+    assert f"> {title}" in prompts[0]
+    assert found[0].value_std == unit_std
+
+
+def test_a_row_with_a_unit_of_its_own_takes_none_from_above(monkeypatch) -> None:
+    rows = [["Type", "Unit", "2024", "2025"], ["Total energy use", "barrels", "10", "12"]]
+    canned(monkeypatch, ROWS(rows=[one(1, "Total energy use", "energy_consumption", "MWh")]))
+    found = mapper.extract(mapper.MAPPER, "r", with_text(rows, "Energy (MWh)"), SCHEMA)
+    assert [o.unit for o in found] == [None, None]
+
+
+def test_a_rate_per_100_employees_is_one_per_200000_hours(monkeypatch) -> None:
+    rows = [
+        ["Recordable case rate", "2024", "2025"],
+        ["Goal", "0.20", "0.20"],
+        ["Result", "0.19", "0.17"],
+    ]
+    canned(monkeypatch, ROWS(rows=[one(2, "Result", "injury_rate", "cases per 100 employees")]))
+    elements = with_text(rows, "Safety and health (cases per 100 employees)")
+    found = mapper.extract(mapper.MAPPER, "r", elements, SCHEMA)
+    assert [(o.value_std, o.unit) for o in found] == [
+        (0.19, "per 100 employees"),
+        (0.17, "per 100 employees"),
+    ]
+
+
+def test_the_values_of_one_site_are_not_the_companys(monkeypatch) -> None:
+    rows = table([["Scope 1 (tCO2e)", "2024", "2025"], ["Scope 1 (tCO2e)", "37", "27"]])
+    stats: Counter = Counter()
+    site = one(1, "Scope 1 (tCO2e)", "scope1", "tCO2e", covers="site_or_part")
+    assert read(monkeypatch, rows, site, stats=stats) == []
+    assert stats["rejected_part_of_company"] == 1
+    canned(monkeypatch, ROWS(rows=[site | {"covers": "country_or_region"}]))
+    found = mapper.extract(mapper.MAPPER, "r", [rows], SCHEMA)
+    assert [o.flags for o in found] == [("part_of_company",)] * 2  # shown, and says so
+
+
+def test_a_breakdown_without_a_total_is_not_the_metric(monkeypatch) -> None:
+    parts = ["Purchased goods", "Capital goods", "Business travel"]
+    rows = [["Scope 3 emissions (tCO2e)", "2024", "2025"], *([p, "10", "12"] for p in parts)]
+    mapped = [one(n, p, "scope3", "tCO2e") for n, p in enumerate(parts, start=1)]
+    stats: Counter = Counter()
+    assert read(monkeypatch, table(rows), *mapped, stats=stats) == []
+    assert stats["rejected_parts"] == 3
+    total = [*rows, ["Total", "30", "36"]]
+    found = read(monkeypatch, table(total), *mapped, one(4, "Total", "scope3", "tCO2e"))
+    assert [f[2] for f in found] == [30, 36]
+
+
+@pytest.mark.parametrize(
+    ("label", "part"),
+    [
+        ("Natural gas (facilities)", True),
+        ("Diesel", True),
+        ("Purchased electricity", True),
+        ("Total energy use", False),
+        ("Energy consumption, fuels and electricity", False),
+        ("Fuel and electricity consumption", False),
+    ],
+)
+def test_one_fuel_is_not_the_energy_used(label: str, part: bool) -> None:
+    assert mapper.part_of_energy(label) is part

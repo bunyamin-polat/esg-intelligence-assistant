@@ -28,7 +28,7 @@ from typing import Any
 from PIL import Image
 
 from esg import viewer
-from esg.extraction.pdf_tables import Word, words_in
+from esg.extraction.pdf_tables import Word, text_above, words_in
 from esg.extraction.tables import year_of
 from esg.extraction.values import parse_value
 
@@ -357,7 +357,7 @@ def as_table(
         "doc_id": first["doc_id"], "type": "table", "page": first["page"], "source": SOURCE,
         "element_id": f"#/charts/{first['page']}-{n}", "bbox": [round(v, 1) for v in box],
         "section_path": [*path, title] if title else path, "cells": cells,
-        "notes": notes_of(page, box), "text": title or "Chart",
+        "above": text_above(page, box), "notes": notes_of(page, box), "text": title or "Chart",
         "covers": list(dict.fromkeys(e["element_id"] for e in covers)),
     }  # fmt: skip
 

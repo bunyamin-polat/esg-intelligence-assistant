@@ -1,0 +1,42 @@
+First and only score of the second blind test, 2026-12-27, extraction code of commit 27be065, references of 2edb6de.
+What the app read when the four PDFs were uploaded, against the references in this folder.
+
+== globalfoundries_fy2025_upload read 0
+  MISSING ('injury_rate', 2021) 0.13 p. 34 TRIR
+  MISSING ('injury_rate', 2022) 0.14 p. 34 TRIR
+  MISSING ('injury_rate', 2023) 0.09 p. 34 TRIR
+  MISSING ('injury_rate', 2024) 0.1 p. 34 TRIR
+  MISSING ('injury_rate', 2025) 0.07 p. 34 TRIR
+  MISSING ('scope2_market', 2021) 755918 p. 63 Scope 2 (market-based)
+  MISSING ('scope2_market', 2022) 795026 p. 63 Scope 2 (market-based)
+  MISSING ('scope2_market', 2023) 827339 p. 63 Scope 2 (market-based)
+  MISSING ('scope2_market', 2024) 625347 p. 63 Scope 2 (market-based)
+  MISSING ('scope2_market', 2025) 621492 p. 63 Scope 2 (market-based)
+  MISSING ('scope1', 2025) 1110887 p. 64 Scope 1
+  MISSING ('scope3', 2025) 1605968 p. 64 Scope 3
+  MISSING ('women_workforce_share', 2025) 26.3 p. 94 Female
+  seven KPIs {'gold': 13, 'missing': 13} | checks {}
+== kla_fy2025_upload read 33
+  NO UNIT ('injury_rate', 2023) [(0.25, None, 67, "KLA's U.S. Total Recordable Injury Rate")]
+  NO UNIT ('injury_rate', 2024) [(0.44, None, 67, "KLA's U.S. Total Recordable Injury Rate")]
+  NO UNIT ('injury_rate', 2025) [(0.44, None, 67, "KLA's U.S. Total Recordable Injury Rate")]
+  seven KPIs {'gold': 18, 'right': 15, 'no_unit': 3} | checks {'gold': 6, 'right': 6}
+== onsemi_fy2025_upload read 37
+  RIGHT, with others ('scope1', 2024) [(776500.0, 28, 'Scope 1', ['unit_unknown'])]
+  RIGHT, with others ('scope1', 2025) [(546600.0, 28, 'Scope 1', ['unit_unknown'])]
+  RIGHT, with others ('scope3', 2024) [(746600.0, 16, 'Scope 3 Total 2,3', ['conflicting_values']), (750800.0, 28, 'Scope 3', ['unit_unknown']), (746600.0, 75, 'Scope 3', ['conflicting_values'])]
+  RIGHT, with others ('scope3', 2025) [(736600.0, 16, 'Scope 3 Total 2,3', ['conflicting_values']), (740400.0, 28, 'Scope 3', ['unit_unknown']), (736600.0, 75, 'Scope 3', ['conflicting_values'])]
+  EXTRA ('scope1_2_market', 2022) [(1728300.0, 'MTCO2e', 16, 'Scope 1 and 2 Total', ['method_not_stated'])]
+  EXTRA ('scope1_2_market', 2024) [(1467300.0, 'MTCO2e', 16, 'Scope 1 and 2 Total', ['method_not_stated'])]
+  EXTRA ('scope1_2_market', 2025) [(1206500.0, 'MTCO2e', 16, 'Scope 1 and 2 Total', ['method_not_stated'])]
+  EXTRA ('scope1', 2022) [(1014800.0, 'MTCO2e', 16, 'Scope 1', []), (1014800.0, 'MTCO2e', 75, 'Scope 1', [])]
+  EXTRA ('scope2_market', 2022) [(713500.0, 'MTCO2e', 16, 'Scope 2', ['method_not_stated']), (713500.0, 'MTCO2e', 75, 'Scope 2', ['method_not_stated'])]
+  EXTRA ('scope2_market', 2024) [(690800.0, 'MTCO2e', 16, 'Scope 2', ['conflicting_values', 'method_not_stated']), (705200.0, 'MTCO2e', 28, 'Scope 2', ['conflicting_values', 'method_not_stated']), (690800.0, 'MTCO2e', 75, 'Scope 2', ['conflicting_values', 'method_not_stated'])]
+  EXTRA ('scope2_market', 2025) [(659900.0, 'MTCO2e', 16, 'Scope 2', ['conflicting_values', 'method_not_stated']), (674500.0, 'MTCO2e', 28, 'Scope 2', ['conflicting_values', 'method_not_stated']), (659900.0, 'MTCO2e', 75, 'Scope 2', ['conflicting_values', 'method_not_stated'])]
+  EXTRA ('scope3', 2022) [(1748300.0, 'MTCO2e', 16, 'Scope 3 Total 2,3', []), (1748300.0, 'MTCO2e', 75, 'Scope 3', [])]
+  seven KPIs {'gold': 8, 'right': 8, 'also_other': 4, 'extra': 5} | checks {'gold': 2, 'right': 2, 'extra': 3}
+== skyworks_fy2025_upload read 0
+  seven KPIs {} | checks {}
+TOTAL seven KPIs {'gold': 39, 'missing': 13, 'right': 23, 'no_unit': 3, 'also_other': 4, 'extra': 5} P 0.742 R 0.590 F1 0.657
+TOTAL checks {'gold': 8, 'right': 8, 'extra': 3} P 0.727 R 1.000 F1 0.842
+ALL {'gold': 47, 'missing': 13, 'right': 31, 'no_unit': 3, 'also_other': 4, 'extra': 8} P 0.738 R 0.660 F1 0.697
