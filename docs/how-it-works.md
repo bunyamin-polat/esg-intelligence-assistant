@@ -64,7 +64,7 @@ A report library on the left sets what Ask and Compare work on: each processed r
   - It suggests the company, year, period and title from the cover; the user confirms them. The year is the latest one the cover names whose period ended before the report came out, so a title year that is the publication year ("2026 Environmental Report") or a goal year is not taken.
   - A scanned PDF without a text layer is stopped with that reason, rather than built into an empty report.
   - The pipeline's own stages then build it in the background, in the same line as reports added from the catalogue, and the screen follows each stage. It takes about 3–8 seconds a page.
-  - A company outside the five is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
+  - A company outside the catalogue is added too. Uploaded reports and companies are kept under `data/uploads/`, apart from the curated catalogue.
 - **Mark an answer:** under each answer, "Right" or "Wrong", with a note.
   - **What is kept:** the mark, the question as asked and as understood, the answer, its sources, the reports in scope and the conversation, in `data/app/feedback.sqlite` on this computer.
   - **Turning marks into questions:** `uv run python -m esg.qa.feedback` lists the answers marked wrong as candidate questions. A jury checks a question on its report before an evaluation set takes it.
@@ -321,17 +321,19 @@ uv run python -m esg.eval.summary score --runs 3  # summarize, judge and score, 
 
 The corpus is defined in [`data/manifest.csv`](../data/manifest.csv): one row per report, with the source URL on the company's official website.
 
-Five companies of the AI infrastructure chain, from the chips that compute to the cloud that serves, each with one yearly report covering environment, social and governance and holding its own data tables:
+The app's library is 15 reports of three chip companies, each with one yearly report covering environment, social and governance and holding its own data tables:
 
 | Company | Role | Report series | Fiscal years |
 | --- | --- | --- | --- |
 | NVIDIA | compute chips | Sustainability / Corporate Responsibility Report | FY2021–FY2025 (ends late January) |
 | AMD | compute chips | Corporate Responsibility Report ("2024-25" covers 2024) | 2021–2024 calendar years, FY2025 (ends late December) |
 | Micron | memory | Sustainability Report (the "2026" report covers FY2025) | 2021–2023 calendar years, FY2024–FY2025 (ends late August) |
-| Equinix | data centres | Sustainability Report | 2021–2025 (calendar year) |
-| Amazon | cloud | Sustainability Report | 2021–2025 (calendar year) |
 
-Each company's 2020 report is kept out of the catalogue to try the upload. Alphabet's 2026 Environmental Report (FY2025), an environment-only report from before the corpus changed, is kept to try the upload.
+NVIDIA and AMD design chips and have them made; Micron runs its own factories, so its emissions and energy use are far higher. A comparison shows this difference in business as much as anyone's progress.
+
+**Reports kept for the tests.** The manifest's `use` column marks ten more reports, Amazon's and Equinix's of 2021–2025, as `test`: the pipeline builds them and the evaluation sets read them, but the app does not list them. About half of the questions in those sets are about them, so they show that the system also works on companies outside its library. Alphabet's FY2025, Intel's 2021 and Nestlé's 2023 reports, uploaded to try reports the code had never seen, serve the same purpose. Uploading a report kept for the tests adds it to the library like any other.
+
+Each company's 2020 report is kept out of the catalogue to try the upload.
 
 Each report records the fiscal year it covers and the year it was published as separate fields, since a report's title year often differs from both. The reports remain the property of their publishers; the pipeline downloads them from the official URLs and the repository does not redistribute them.
 

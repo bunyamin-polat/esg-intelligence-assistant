@@ -1,13 +1,13 @@
 # Demo
 
-A ten-minute walk through the app. Every question below was asked on 24 December 2026 against the
-25 catalogue reports and the three uploads, and the answers, pages and times are the ones it gave.
+A ten-minute walk through the app. Every question below was asked on 27 December 2026 against the 15
+reports of the library, and the answers, pages and times are the ones it gave.
 
 ## Before you start
 
 - **Start the app:** `make app`, then open http://localhost:8000. `OPENROUTER_API_KEY` must be set in `.env`. The whole demo costs about $0.10.
-- **Run through the questions once beforehand.** An answer asked again comes from the cache in under a second instead of 3–8 s. Understanding a question still calls the model, so the demo needs the internet.
-- **The library:** 28 reports are ready, the 25 of NVIDIA, AMD, Micron, Equinix and Amazon (FY2021–2025) and three uploads (Alphabet FY2025, Intel 2021, Nestlé 2023). Don't build a report live: one takes about five minutes.
+- **Run through the questions once beforehand.** The first question after a start takes 10–20 s, while the search index loads. An answer asked again comes from the cache in under a second instead of 3–8 s. Understanding a question still calls the model, so the demo needs the internet.
+- **The library:** 15 reports are ready, five each of NVIDIA, AMD and Micron (FY2021–2025). Don't build a report live: one takes about five minutes.
 
 ## 1. The library: Reports (1 min)
 
@@ -21,22 +21,23 @@ Put only **NVIDIA FY2025** in scope.
 
 1. Ask **"What were NVIDIA's Scope 1 emissions in FY2025?"**
    - The steps show as they end: understanding, searching, writing, checking.
-   - Answer, about 5 s: *12,952 MT CO2e*, with "✓ every number is in its sources".
+   - Answer, about 3 s: *12,952 MT CO2e*, with "✓ every number is in its sources".
    - Open the source card: page 29 opens with the table cell framed.
 2. Follow up with **"And what is its target for Scope 1 and 2 emissions?"**
    - It is understood as *"What is NVIDIA's target for Scope 1 and 2 emissions?"*: the server keeps the conversation.
-   - Answer, about 3 s: *reduce absolute Scope 1 and 2 emissions 50% by FY30 from a FY23 base year, validated by SBTi*, page 12.
+   - Answer, about 5 s: *reduce absolute Scope 1 and 2 emissions 50% by FY30 from a FY23 base year, validated by SBTi*, page 12.
 
 ## 3. Across companies (2 min)
 
-Put the five companies' latest reports in scope: Amazon FY2025, AMD FY2025, Equinix FY2024, Micron FY2025 and NVIDIA FY2025.
+Put the three companies' FY2025 reports in scope.
 
-1. Ask **"Which of NVIDIA, AMD, Micron, Equinix and Amazon reported the highest Scope 1 emissions in their latest year?"**
-   - Answer, about 8 s: *Amazon, 15,370,000 tCO2e in FY2025* (Amazon writes 15.37 MMT CO2e), page 46.
+1. Ask **"Which of NVIDIA, AMD and Micron reported the highest Scope 1 emissions in their latest year?"**
+   - Answer, about 4 s: *Micron, 2,280,963 tCO2e in FY2025, against AMD's 13,586 and NVIDIA's 12,952*, pages 93, 100 and 29.
+   - **Say:** Micron runs its own chip factories; NVIDIA and AMD have their chips made.
    - Open "How it was calculated". Code converted the values to one unit and ranked them; the model only wrote the sentence.
    - "See this on a chart →" leads to Compare.
 2. Ask **"How did Micron's Scope 1 emissions change from 2022 to 2025, in percent?"**
-   - Answer, about 5 s: *down 34.4%, from 3,478,449 MTCO2e (CY2022) to 2,280,963 (FY2025)*, page 93. Code computed the change.
+   - Answer, about 4 s: *down 34.4%, from 3,478,449 MTCO2e (CY2022) to 2,280,963 (FY2025)*, page 93. Code computed the change.
    - **Say:** Micron moved from calendar to fiscal years in 2024, and the answer shows which kind of year each value is.
 
 ## 4. Compare (1 min)
@@ -47,19 +48,19 @@ Put the five companies' latest reports in scope: Amazon FY2025, AMD FY2025, Equi
 
 ## 5. A report's page (1 min)
 
-Open **Amazon FY2025**.
-- **Overview:** the year's KPIs with their change, highlights from the summary, the standards it names (49) and its targets in one line.
+Open **AMD FY2025**.
+- **Overview:** the year's KPIs with their change, highlights from the summary, the standards it names (73) and its targets in one line.
 - **Topics:** the summary on the same eight-topic template as every report, each bullet with its pages.
-- **KPIs, Entities (398) and Targets (23)** each have a tab.
+- **KPIs, Entities (464) and Targets (15)** each have a tab.
 
 ## 6. Is the answer right? (2 min)
 
 1. Under the comparison answer from step 3, press **Ask the jury**.
    - GPT, Gemini and Claude each split the answer into claims and check them against the text the answer was given.
-   - Result, about 5 s and $0.04: *3 of 3 supported*, every claim ✓ with its reason.
+   - Result, about 6 s and $0.04: *supported*, all three jurors agree, every claim ✓ with its reason.
    - Press it again: the verdict comes back at once, "asked before, at no cost".
 2. Open **Evaluation**.
-   - 199 answers of the evaluation runs, each with the reference answer and each juror's verdict on each claim.
+   - 199 answers of the evaluation runs, on five companies: Amazon's and Equinix's reports are kept as test data. Each comes with the reference answer and each juror's verdict on each claim.
    - The filter "Not fully supported" leaves 18 answers, and "Jurors disagree" 34; open one to see what a juror found missing.
    - The second tab has 257 summary bullets, 23 of them not fully supported.
 3. **Optional:** mark an answer Right or Wrong. The marks become candidate questions for the evaluation sets.
