@@ -1,5 +1,5 @@
-# KPI schema: the environmental, social and governance metrics the kpi stage extracts, with their
-# units. Loaded and checked by esg.extraction.schema.
+# KPI schema: the environmental and social metrics the kpi stage extracts, with their units.
+# Loaded and checked by esg.extraction.schema.
 #
 # Per metric:
 #   name, topic, definition   shown to the model that maps table cells to metrics
@@ -7,8 +7,9 @@
 #                             rule-based baseline and given to the model as hints
 #   dimension                 picks the standard unit and the allowed units below
 #   gri                       GRI disclosure, if any
-#   role                      kpi (shown and compared) or check (only used to validate others)
-version: 6  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity; 6: three social and governance metrics (D148)
+#   role                      kpi (shown and compared) or check (read beside the KPIs, never shown:
+#                             a total that validates them, a row that must not pass for one)
+version: 7  # 2: ten core metrics (D102); 3: units read by a grammar; 4: emissions in a mass, electricity not energy; 5: an energy-named share of electricity; 6: three social and governance metrics (D148); 7: seven KPIs (D152)
 
 # Units as written in reports, per dimension, with the factor to the standard unit.
 # Each is matched in any spelling that means the same (esg.extraction.schema.unit_form): spacing,
@@ -47,7 +48,9 @@ dimensions:
       TWh: 1000000
       GJ: 0.277778
       TJ: 277.778
-  water:
+  # No KPI is a volume or a mass: these two put the values an answer takes from the text, such as
+  # water or waste, in one unit before companies are ranked (esg.qa.verify.in_one_unit).
+  volume:
     unit: m3
     units:
       m3: 1
@@ -116,6 +119,7 @@ metrics:
     labels: ["Scope 2, location-based", Scope 2 (location-based), Location-based Scope 2, Scope 2 location-based emissions]
     dimension: emissions
     gri: "305-2"
+    role: check  # named, so that its row is never read as the market-based one
   scope1_2_market:
     name: Scope 1 and 2 emissions, market-based
     topic: climate
@@ -151,36 +155,6 @@ metrics:
     labels: [Renewable electricity percentage, Renewable electricity (%), Percentage of renewable electricity]
     dimension: percent
     gri: null
-  # Water
-  water_withdrawal:
-    name: Water withdrawal
-    topic: water
-    definition: Water drawn from surface water, groundwater, third parties or other sources.
-    labels: [Water withdrawal, Total water withdrawal, Water withdrawn]
-    dimension: water
-    gri: "303-3"
-  water_consumption:
-    name: Water consumption
-    topic: water
-    definition: Water withdrawn and not returned (evaporated, embedded in products or otherwise used up).
-    labels: [Water consumption, Total water consumption, Water consumed]
-    dimension: water
-    gri: "303-5"
-  # Waste
-  waste_generated:
-    name: Waste generated
-    topic: waste
-    definition: Total weight of waste generated, before recycling, composting or disposal.
-    labels: [Waste generated, Total waste generated, Total waste]
-    dimension: mass
-    gri: "306-3"
-  waste_diversion_rate:
-    name: Waste diversion rate
-    topic: waste
-    definition: Share of waste diverted from landfill (recycled, composted or reused).
-    labels: [Landfill diversion rate, Waste diversion rate, Diversion rate, Waste diverted from landfill]
-    dimension: percent
-    gri: "306-4"
 
   # Social. Chosen as in D102, by what the corpus's tables hold: a recordable injury rate in three
   # of the five companies' reports, women in the workforce in three.
@@ -204,16 +178,5 @@ metrics:
       Not women among managers, leaders, engineers or technical roles, new hires, promotions or
       leavers, not a turnover rate, not a pay ratio, not a number of employees.
     labels: [Women in the workforce, Percentage of women in total workforce, Percentage of women in our global workforce, Women in global workforce, Total headcount by gender]
-    dimension: percent
-    gri: "405-1"
-
-  # Governance
-  women_board_share:
-    name: Women on the board
-    topic: governance
-    definition: >-
-      Women as a share of the board of directors, in percent. Not executive officers or senior
-      management, and not the board's race, ethnicity or age groups.
-    labels: [Women on the board, Percentage of women on our board, Board of directors gender representation]
     dimension: percent
     gri: "405-1"

@@ -342,7 +342,7 @@ function Results({
         <div>
           <b>Method</b>
           <span>
-            Scope 2 is compared market-based unless chosen location-based.
+            Scope 2 is market-based: it counts the clean power a company has contracts for.
             {flagged.length > 0 && ` Check before comparing (⚠): ${flagged.join('; ')}.`}
           </span>
         </div>

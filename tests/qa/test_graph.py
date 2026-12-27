@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from esg.extraction.records import Observation
 from esg.indexing.chunks import Chunk
@@ -196,6 +197,15 @@ def test_more_targets_than_fit_are_counted(with_targets: Path, monkeypatch) -> N
     assert len(texts) == 2 and "NVIDIA: 1 more targets listed on" in texts[1]
 
 
+def test_a_question_is_routed_to_a_kpi_and_never_to_a_check() -> None:
+    fields = {"intent": "metric", "companies": [], "years": [], "target_topics": [],
+              "target_statuses": []}  # fmt: skip
+    route = graph.route_model(["nvidia_fy2025_sr"])
+    assert route(metrics=["scope2_market"], **fields).metrics == ["scope2_market"]
+    with pytest.raises(ValidationError):
+        route(metrics=["scope2_location"], **fields)  # read as a check, answered from passages
+
+
 def test_a_text_question_gets_no_facts(db: Path) -> None:
     assert graph.gather_facts(COMPARE | {"intent": "text"}, DOCS, db) == []
 
@@ -234,6 +244,35 @@ def test_an_unverified_number_gets_one_retry(db: Path) -> None:
     assert out.citations == ("fact:amazon_fy2025_sr:scope1:2025",
                              "fact:nvidia_fy2025_sr:scope1:2025", CHUNKS[0].chunk_id)  # fmt: skip
     assert out.route["intent"] == "compare" and "[C1] (NVIDIA, FY25" in model.prompts[0]
+
+
+def test_values_of_the_text_are_ranked_again_in_one_unit(db: Path) -> None:
+    water = [
+        Chunk(
+            "w",
+            "nvidia_fy2025_sr",
+            "section",
+            "Water: 409,814 m³ (NVIDIA), 62,033 thousand m³ (Micron)",
+            (31,),
+            ("#/t",),
+            (),
+        )
+    ]
+    text = COMPARE | {"intent": "text", "metrics": []}
+    values = "409,814 m³ (NVIDIA) and 62,033 thousand m³ (Micron)"
+    wrong = {"answer": f"NVIDIA withdrew the most: {values}.", "found": True, "citations": ["C1"]}
+    right = {"answer": f"Micron withdrew the most, 62,033,000 m³: {values}.", "found": True,
+             "citations": ["C1"]}  # fmt: skip
+
+    class Water:
+        def search(self, question, k):
+            return ["w"]
+
+    model = Model(text, [wrong, right])
+    out = graph.answer_question("Who withdrew the most?", DOCS, water, Water(), db, ask=model)
+    assert "62,033 thousand m³ = 62,033,000 m3" in model.prompts[1]
+    assert out.answer.startswith("Micron") and out.attempts == 2
+    assert out.verified and out.unverified == ()  # the value code converted counts as given
 
 
 def test_a_ranking_brings_the_values_it_ranks_as_sources(db: Path) -> None:

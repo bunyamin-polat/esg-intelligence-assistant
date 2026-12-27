@@ -15,8 +15,8 @@ Alphabet's renewable electricity in MWh, read as its share in some runs). Flags:
   (market- or location-based); set while the table is read (`method_not_stated`), as only
   then are the group rows known. Read as market-based, which is what most reports give when
   they give one Scope 2 figure (Amazon)
-- part_of_company: a social or governance value whose row, group row or section names a country or
-  region ("(U.S.)", NVIDIA's injury rate): not the whole company's; set while the table is read
+- part_of_company: a social value whose row, group row or section names a country or region
+  ("(U.S.)", NVIDIA's injury rate): not the whole company's; set while the table is read
 """
 
 from __future__ import annotations
@@ -58,8 +58,8 @@ PLACE = re.compile(
 WHOLE = re.compile(r"\b(?:global|worldwide|company-?wide)\b", re.IGNORECASE)
 
 
-# What a row, its group row or its table's section says when it is a neighbour of a social or
-# governance metric and not the metric: a part of the workforce, another rate, some directors.
+# What a row, its group row or its table's section says when it is a neighbour of a social metric
+# and not the metric: a part of the workforce, the board, another rate.
 NEIGHBOURS = {
     "injury_rate": re.compile(
         r"lost[- ]time|days away|fatal|contractor|^(?!.*injur).*illness", re.IGNORECASE
@@ -67,10 +67,6 @@ NEIGHBOURS = {
     "women_workforce_share": re.compile(
         r"manage|leader|executive|director|\bboard\b|engineer|technical|\bhire|promot|turnover|"
         r"attrition|terminat|intern\b|interns\b|contractor|underrepresented|\bURM\b|\bpay\b",
-        re.IGNORECASE,
-    ),
-    "women_board_share": re.compile(
-        r"outside|independent|non-?executive director|executive officer|\brac(?:e|ial)\b|ethnic",
         re.IGNORECASE,
     ),
 }
@@ -83,10 +79,10 @@ def neighbour(metric: str, texts: Iterable[str]) -> bool:
 
 
 def part_of_company(topic: str, texts: Iterable[str]) -> bool:
-    """Whether a social or governance row covers one place and none of `texts` (the row label,
-    its group row, the table's section) says the whole company."""
+    """Whether a social row covers one place and none of `texts` (the row label, its group row,
+    the table's section) says the whole company."""
     texts = list(texts)
-    if topic not in ("social", "governance") or any(WHOLE.search(t) for t in texts):
+    if topic != "social" or any(WHOLE.search(t) for t in texts):
         return False
     return any(PLACE.search(t) for t in texts)
 

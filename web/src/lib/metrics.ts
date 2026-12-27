@@ -7,12 +7,8 @@ const FIRST = [
   'scope3',
   'renewable_electricity_share',
   'energy_consumption',
-  'water_consumption',
-  'waste_diversion_rate',
-  'water_withdrawal',
   'injury_rate',
   'women_workforce_share',
-  'women_board_share',
 ]
 
 /** The first `count` of a report's latest KPIs, in the order above. */

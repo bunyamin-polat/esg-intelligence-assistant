@@ -83,17 +83,17 @@ def test_the_mapper_reads_a_rebuilt_table(water_pdf, monkeypatch: pytest.MonkeyP
     schema = load_schema()
     rows_model = mapper.output_model(tuple(schema.metrics))
     answer = rows_model(
-        rows=[{"row": 1, "label": "Water withdrawal", "metric": "water_withdrawal",
-               "unit": "", "boundary": "ghg_protocol"}]
+        rows=[{"row": 2, "label": "Scope 1", "metric": "scope1", "unit": "",
+               "boundary": "ghg_protocol"}]
     )  # fmt: skip
     monkeypatch.setattr(llm, "ask", lambda prompt, output, config: answer)
     monkeypatch.setattr(mapper, "pdf_of", lambda doc_id: water_pdf)
     stats: Counter = Counter()
     found = mapper.extract(mapper.MAPPER, "r", [broken_table()], schema, stats, pdf_fallback=True)
     assert [(o.fiscal_year, o.value) for o in found] == [
-        (2025, 409814),
-        (2024, 382636),
-        (2023, 376656),
+        (2025, 12952),
+        (2024, 11896),
+        (2023, 9672),
     ]
     assert stats["tables_rebuilt_from_pdf"] == 1
     assert mapper.extract(mapper.MAPPER, "r", [broken_table()], schema, pdf_fallback=False) == []

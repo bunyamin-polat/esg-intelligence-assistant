@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag.
 
-## Experiment summary (E1–E35)
+## Experiment summary (E1–E36)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -16,7 +16,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E11 | Summaries | Whole-report vs. map-reduce summarization | The whole report in one call (simpler, cheaper) | Page batches, then one call per topic (`map_reduce`) + deterministic number check | ~92% jury-supported bullets, 99% numbers on page, targets F1 `0.85`, `$0.05`/report; the whole report in one call left 1 of 3 runs without a summary (0 of 2 on a 117-page report) |
 | E12 | Models & providers | Local vs. OpenRouter API & model family trade-off | Local Ollama `qwen3.8:27b` | `Qwen3.8 27B` (`fp8` via OpenRouter; Ollama fallback) | Matches local accuracy at ~10× speed; ~$0.10/eval |
 | E13–E13b | API embeddings & RRF | Embedding model & BM25 fusion weight | `embeddinggemma-2:740m`, BM25 ×1.0 | `voyage-4-large` + BM25 `×0.1` | Pilot `R@5` **`0.941`** (question) / **`0.863`** (paraphrase) |
-| E17–E17b | Cross-report QA | Plain RAG chain vs. LangGraph SQLite `Query Graph` | RAG chain (`0.571` on `esg5`) | `Query Graph` for multi-report, RAG chain for single report | `esg5` **`1.000`** (`17/17`, `3.6 s`), single report `1.000` (`1.3 s`, 2.5× faster) |
+| E17–E17b | Cross-report QA | Plain RAG chain vs. LangGraph SQLite `Query Graph` | RAG chain (`0.571` on `esg5`) | `Query Graph` for multi-report, RAG chain for single report | `esg5` **`1.000`** (`17/17`, `3.6 s`), single report `1.000` (`1.3 s`, 2.5× faster); with the later search the chain reaches `0.951` (E36) |
 | E19 | Semantic QA & model tier | 3-model claim faithfulness/relevancy & Medium vs. Strong | `Qwen3.8 27B` vs. `GPT-6.2 Sol` | Keep `Qwen3.8 27B` (`fp8`); architecture beats model scale | `esg5` chain `0.555` for **both** models; `Qwen + Graph` **`1.000`** (citeR `0.933` vs. `0.333`, 2.7× cheaper) |
 | E20 | Stage concurrency | Parallel LLM calls & per-role timeouts | Sequential calls, 300 s timeout | KPI & entities 4 parallel (`120 s` / `180 s`), summaries sequential | 2.4–5× faster within run-to-run agreement |
 | E21 | KPI stability | Why KPI builds varied (~33/475 values) | Any fp8 provider, thinking low (`2/8` stable) | Pin `DeepInfra/Wafer fp8` + `reasoning_effort: none` | **`8/8`** tables stable across 5/5 runs, 0 loops, 7.6× faster |
@@ -33,6 +33,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E33 | Social and governance KPIs | Which such metrics the reports' tables hold, and does the mapper read them? | Rules (F1 `0.23`) | Injury rate, women in the workforce, women on the board; `kpi_mapper_v2` and general reading rules | Blind F1 `0.842` on 51 jury-listed values, **`0.980`** after the rules; 0 wrong values; the environmental sets unchanged (`0.988`) |
 | E34 | Targets across reports | Does the query graph answer questions about targets better with the targets of the database? | The graph with KPI facts and passages (`0.825` on `targets5`) | Targets as facts, `qa_router_v3`, `qa_graph_v4` | `targets5` **`0.936`** (three runs), `esg5` stays `1.000` |
 | E35 | One way for every question | Should one report's questions read the database too? | The chain on one report (`1.000` / `0.991`, `18.2 %` of answers marked) | The query graph for every question, passages alone when the database does not answer | `0.998` / `0.990` right (three runs), **`2.3 %`** marked, about 1.5 s longer |
+| E36 | Seven KPIs | What does it cost to keep only the KPIs that can be compared, and how good is plain retrieval today? | Thirteen KPIs; the chain (`0.571` in December) | Seven KPIs, two check metrics; `kpi_mapper_v2` unchanged, `qa_understand_v6` | No shown value changed in 28 reports; gold sets `1.000`; blind F1 **`0.946`** on the seven; `esg5` graph **`1.000`** against chain `0.951` (three runs each) |
 
 ## KPI extraction
 
@@ -320,7 +321,7 @@ Until 23.12 the gate covered retrieval and answers on the pilot and the graph ac
 
 | Check | Set | Measured (23.12) | Limits |
 | --- | --- | --- | --- |
-| KPIs (`esg.eval.kpi --split all`) | every gold file, dev and held-out test | P 0.977 · R 1.000 · F1 0.988, 0 ungrounded | P 0.95 · R 0.97 · F1 0.96 · 0 ungrounded |
+| KPIs (`esg.eval.kpi --split all`) | every gold file, dev and held-out test | P 0.977 · R 1.000 · F1 0.988, 0 ungrounded; since E36 1.000 throughout | P 0.95 · R 0.97 · F1 0.96, since E36 0.98 each · 0 ungrounded |
 | Retrieval and answers | the pilot, as written and paraphrased | as before | as before |
 | The app's search (`esg.eval.search --rerank app`) | `reports25`, own report / among all 25 | R@budget 1.000 · MRR 0.923 / 0.956 · 0.879 | 0.97 · 0.88 / 0.92 · 0.83 |
 | The graph across reports | `esg5` | as before | as before |
@@ -425,6 +426,8 @@ The questions across reports first covered NVIDIA, Alphabet and Amazon. With the
 | **Query graph** | **1.000** | **0.000** | **0.947** | **1.000** | **3.6** |
 
 The graph answered all 17, as in E17b with three companies. `make eval` runs it again on this set (it had been off since Alphabet left the corpus). The set has no paraphrases yet, and a jury that confirms the values does not check that the questions are the ones a reader would ask.
+
+The chain's 0.571 is of 14.12, before the search per company (E25) and the reranker (E28). E36 measured it again, and changed five questions of the set.
 
 ### Limitations
 
@@ -1252,4 +1255,62 @@ uv run python -m esg.eval.corpus --set targets5 --system graph --runs 3
 ```bash
 uv run python -m esg.eval.answers --docs nvidia_fy2025_sr --system chain --wording question paraphrase
 uv run python -m esg.eval.answers --docs nvidia_fy2025_sr --system graph --wording question paraphrase
+```
+
+## Seven KPIs (E36)
+
+**Question.** Thirteen KPIs were read, but few can be compared: a chart needs the same metric from several companies over several years. Which stay, what is lost with the others, and is the comparison with plain retrieval still true?
+
+**Choice of metrics.** Fiscal years 2021–2025 for which a company's reports give a value:
+
+| KPI | NVIDIA | AMD | Micron | Equinix | Amazon | |
+| --- | --- | --- | --- | --- | --- | --- |
+| Scope 1 | 5 | 5 | 5 | 4 | 5 | kept |
+| Scope 2, market-based | 5 | 5 | 5 | 4 | 5 | kept |
+| Scope 3 | 5 | 5 | – | 4 | 5 | kept: usually the largest part of a footprint |
+| Energy consumption | 5 | 4 | 5 | – | – | kept |
+| Renewable electricity share | 5 | 4 | 5 | 4 | – | kept |
+| Recordable injury rate | 5 | 5 | – | 3 | – | kept (social) |
+| Women in the workforce | 5 | 1 | 5 | – | – | kept (social) |
+| Scope 2, location-based | 5 | 5 | – | 4 | – | a check only |
+| Water withdrawal | 5 | 3 | 5 | – | – | out |
+| Water consumption | 5 | 1 | 5 | – | – | out |
+| Waste generated | 5 | 3 | 5 | – | – | out |
+| Waste diversion rate | 5 | – | 5 | – | 4 | out |
+| Women on the board | 3 | – | 5 | – | – | out |
+
+Location-based Scope 2 is still read, as the Scope 1 + 2 total is, but never shown: a mapper that does not know it could take its row for the market-based one. The gold files keep the values of the metrics that left; they are not scored.
+
+**What was read before and after.** All 28 reports were extracted again. The 25 of the catalogue give the same values of the metrics that stay: value, unit, page, cell and flags. Among the uploads, Intel lost five Scope 1 + 2 totals without a known unit, a check that is never shown, and Alphabet gained seven, its total Scope 3 on its own boundary, as its table writes them.
+
+| KPI gold sets | Values | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- |
+| All gold tables (two runs) | 138 | 1.000 | 1.000 | 1.000 |
+| Social tables (two runs) | 37 | 1.000 | 1.000 | 1.000 |
+| The four test reports as first scored, blind (E24), its seven KPIs alone | 68 | 1.000 | 0.897 | 0.946 |
+
+The last row is computed from the recorded runs of E24, where all metrics together gave 0.918. The errors left before this change (Micron's waste rate, Nestlé's board) were all of metrics that left.
+
+**Questions across the companies.** Five of the 17 questions of `esg5` asked for metrics that left. With the set as it was, the graph answered four of them from passages and did not answer the fifth, a change in percent across several reports, which its prompt leaves to code (16 of 17). They gave way to five on the KPIs that stay, drafted and confirmed by the jury as before (three of three, [`esg5.jury.md`](../eval/qa_corpus/esg5.jury.md)). Three runs each:
+
+| System | Set | Correct | Citation recall | Numeric faithfulness | Seconds per question |
+| --- | --- | --- | --- | --- | --- |
+| Chain, 14.12 | before | 0.571 | 0.389 | 0.914 | 7.8 |
+| Chain, today | before | 0.951 | 0.823 | 0.894 | 2.4 |
+| Chain, today | now | 0.951 | 0.823 | 0.888 | 2.3 |
+| **Query graph, today** | now | **1.000** | **1.000** | **0.993** | 3.2 |
+
+**Findings.**
+
+1. **The chain's old score no longer described the system.** Most of the gap was the search of that time: with one search per company (E25) and a reranker (E28) the same chain goes from 0.571 to 0.951. The graph is still better on this set: the comparison of energy consumption the chain misses in every run, every source cited, and changes and sums from code.
+2. **A question about a metric that left is still answered on one report.** On the pilot's 50 questions the graph scores 1.000 on the 20 checked by hand, as written and reworded, and 0.992 on the 30 harder ones. The changes of water, waste and location-based Scope 2 are worked out by the model again, so 4 of 44 answers carry ⚠ (one before); all four are right.
+3. **Values of the text were ranked across units.** Asked in the app which of three companies withdrew the most water, the model once named NVIDIA (409,814 m³) over Micron (62,033 thousand m³), and every number was in its sources. For a KPI the database puts values in one unit; for a value of the text nothing did, before this change either. Code now does (`esg.qa.verify.in_one_unit`): when an answer compares quantities written in different units, it gives them back in one and the model answers again. Given that wrong answer as its first, the model named Micron in 6 of 6 runs. The scorer had missed the error too, as the right company was named somewhere: a comparison that names another company first now scores zero. No answer measured here was one.
+4. **A run that lost four values showed an old error.** The model now and then maps both "Renewable Energy" (GWh) and "% Renewable Energy" to the share (once in the extractions for this change, never in 20 repeats of the same tables). Code kept the first row, found amounts and no shares, and left them out. Of two rows, the one in a unit of the metric now wins.
+5. **The question step leaned on the list of KPIs.** Without waste on it, "throwing away less stuff" was left as it was. `qa_understand_v6` names water and waste among what reports cover: 33 of 34 cases, 4 of 5 in everyday words (3 of 5 without it).
+
+**Limitations.** The questions of `esg5` ask only for values the store holds, which favours the graph. No KPI is on governance now: the summaries, targets and text answers cover it.
+
+```bash
+uv run python -m esg.eval.kpi --method llm_mapper --split all
+uv run python -m esg.eval.corpus --set esg5 --system chain graph --runs 3
 ```

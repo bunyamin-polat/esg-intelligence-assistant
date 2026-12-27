@@ -9,8 +9,8 @@ the question the reports can answer. You do not answer it.
 
 {{kpis}}
 
-The reports also cover targets, policies, programmes, people, governance, suppliers and the
-organisations and standards they name.
+The reports also cover water, waste, targets, policies, programmes, people, governance, suppliers
+and the organisations and standards they name.
 
 ## Conversation so far, oldest first
 

@@ -84,7 +84,7 @@ def test_finds_the_unit_in_the_unit_column_label_or_group_row() -> None:
     assert find_unit(dims["emissions"], "tCO 2 e", "Scope 1", []) == "tCO 2 e"
     assert find_unit(dims["emissions"], "", "Scope 1", ["GHG Emissions (MT CO2e)"]) == "MT CO2e"
     assert find_unit(dims["energy"], "", "Total energy consumption (MWh)", []) == "MWh"
-    assert find_unit(dims["water"], "", "Water withdrawal", ["Energy (MWh)"]) is None
+    assert find_unit(dims["volume"], "", "Water withdrawal", ["Energy (MWh)"]) is None
 
 
 def test_rules_map_matching_rows_with_values_units_and_footnotes() -> None:
@@ -133,8 +133,10 @@ def test_years_out_of_order_are_a_sentence_not_a_header() -> None:
 
 def test_micron_unit_columns_name_known_water_and_waste_units() -> None:
     dims = load_schema().dimensions
-    assert find_unit(dims["water"], "Thousand m 3", "Total water consumption", []) == "Thousand m 3"
-    assert dims["water"].factor("Thousand m 3") == 1000
+    assert (
+        find_unit(dims["volume"], "Thousand m 3", "Total water consumption", []) == "Thousand m 3"
+    )
+    assert dims["volume"].factor("Thousand m 3") == 1000
     assert find_unit(dims["mass"], "Metric ton", "Total waste", []) == "Metric ton"
 
 
@@ -167,6 +169,6 @@ def test_a_unit_never_loses_its_scale_word() -> None:
 
     label = "Total water withdrawn (billions of gallons) 3"  # Intel 2021
     assert unit_candidates(label) == ["billions of gallons"]  # never "gallons" alone
-    water = load_schema().dimensions["water"]
+    water = load_schema().dimensions["volume"]
     assert find_unit(water, "", label, []) == "billions of gallons"
     assert find_unit(water, "", "Water (in billions)", []) is None  # a scale with no unit

@@ -179,3 +179,10 @@ experiments:
     decisions: [D150]
     mlflow: [qa]
     section: One way for every question (E35)
+  - id: E36
+    area: Seven KPIs
+    question: What it costs to keep only the KPIs that can be compared, and how good plain retrieval is today
+    chosen: Seven KPIs and two check metrics; the query graph still leads, by less than in December
+    decisions: [D152]
+    mlflow: [kpi-extraction, qa_corpus]
+    section: Seven KPIs (E36)

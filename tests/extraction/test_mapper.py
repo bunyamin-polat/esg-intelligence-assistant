@@ -287,6 +287,24 @@ def share_row(rows: list[list[str]], label: str) -> tuple:
     return grid, layout(grid), next(r for r in grid.rows if grid.text(r, 0) == label)
 
 
+def test_of_two_rows_the_one_in_the_metrics_unit_is_read(monkeypatch) -> None:
+    equinix = table(
+        [
+            ["Metric", "Units", "2023", "2024"],
+            ["Electricity Consumption", "GWh", "8,170", "8,560"],
+            ["Renewable Energy", "GWh", "7,850", "8,230"],
+            ["% Renewable Energy 5", "%", "96%", "97%"],
+        ]
+    )  # the model took both rows for the share in one run of many (Equinix FY2024)
+    fields = {"metric": "renewable_electricity_share", "boundary": "ghg_protocol"}
+    canned(monkeypatch, ROWS(rows=[
+        fields | {"row": 2, "label": "Renewable Energy", "unit": "GWh"},
+        fields | {"row": 3, "label": "% Renewable Energy 5", "unit": "%"},
+    ]))  # fmt: skip
+    found = mapper.extract(mapper.MAPPER, "r", [equinix], SCHEMA)
+    assert [(o.row, o.value, o.unit) for o in found] == [(3, 96, "%"), (3, 97, "%")]
+
+
 def test_a_renewable_share_of_all_energy_is_not_one_of_electricity() -> None:
     all_energy = [
         ["", "2022", "2023"],
@@ -423,19 +441,19 @@ def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> No
     two = table([
         ["Energy", "Unit", "", "2023", "2024"],
         ["Total energy consumption", "MWh", "", "100", "110"],
-        ["Water", "Unit", "2023", "", "2024"],  # a section whose years sit in other columns
-        ["Water withdrawal", "Million gallons", "8,653", "", "11,011"],
-        ["Waste", "Unit", "2023", "2024", "2023"],  # column groups: no readable header
-        ["Total waste generated", "Metric", "tons", "52,100", "58,700"],
+        ["Emissions", "Unit", "2023", "", "2024"],  # a section whose years sit in other columns
+        ["Scope 1", "MT CO2e", "8,653", "", "11,011"],
+        ["Value chain", "Unit", "2023", "2024", "2023"],  # column groups: no readable header
+        ["Total Scope 3", "Metric", "tons", "52,100", "58,700"],
     ])  # fmt: skip
     answer = ROWS(rows=[
         {"row": 1, "label": "Total energy consumption", "metric": "energy_consumption",
          "unit": "", "boundary": "ghg_protocol"},
-        {"row": 3, "label": "Water withdrawal", "metric": "water_withdrawal", "unit": "",
+        {"row": 3, "label": "Scope 1", "metric": "scope1", "unit": "",
          "boundary": "ghg_protocol"},
-        {"row": 5, "label": "Total waste generated", "metric": "waste_generated", "unit": "",
+        {"row": 5, "label": "Total Scope 3", "metric": "scope3", "unit": "",
          "boundary": "ghg_protocol"},
-        {"row": 2, "label": "Water", "metric": "water_withdrawal", "unit": "",
+        {"row": 2, "label": "Emissions", "metric": "scope1", "unit": "",
          "boundary": "company_specific"},  # a header row is no value row
     ])  # fmt: skip
     canned(monkeypatch, answer)
@@ -444,10 +462,10 @@ def test_rows_under_a_second_header_read_by_their_own_section(monkeypatch) -> No
     assert [(o.metric, o.fiscal_year, o.value, o.unit) for o in found] == [
         ("energy_consumption", 2023, 100, "MWh"),
         ("energy_consumption", 2024, 110, "MWh"),
-        ("water_withdrawal", 2023, 8653, "Million gallons"),
-        ("water_withdrawal", 2024, 11011, "Million gallons"),
+        ("scope1", 2023, 8653, "MT CO2e"),
+        ("scope1", 2024, 11011, "MT CO2e"),
     ]
-    assert stats["rejected_unread_section"] == 2  # the waste row and the header row
+    assert stats["rejected_unread_section"] == 2  # the Scope 3 row and the header row
 
 
 def test_a_unit_split_over_two_columns_is_read_whole() -> None:
@@ -556,8 +574,7 @@ def test_a_year_with_a_note_beside_plain_years_is_a_year() -> None:
         ("injury_rate", "Safety", "Recordable injury and illness rate, TRIR", True),
         ("injury_rate", "Safety", "Recordable illness rate, OSHA", False),  # Nestlé
         ("injury_rate", "Safety", "Lost-time injury rate, OSHA", False),
-        ("women_board_share", "Diversity", "Board of Directors", True),
-        ("women_board_share", "Diversity", "Outside directors", False),  # NVIDIA FY2022
+        ("women_workforce_share", "Diversity", "Board of Directors", False),  # NVIDIA
     ],
 )
 def test_a_neighbouring_row_is_not_the_metric(monkeypatch, metric, section, label, read) -> None:

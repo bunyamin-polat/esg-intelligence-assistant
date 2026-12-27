@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from esg import paths
 
-Topic = Literal["climate", "energy", "water", "waste", "social", "governance"]
+Topic = Literal["climate", "energy", "social"]
 
 # Subscript and superscript digits, as PDFs set them in "CO₂e" or "m³".
 DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567890123456789")

@@ -16,7 +16,8 @@ two tables counts once.
   methods only see the tables on those pages anyway, so an LLM is not asked in vain
 - variant: values on a company-specific boundary (Alphabet's "Ambition-based"), not scored
 - gold facts of metrics the schema no longer has (Scope 3 categories, intensities, data-centre
-  metrics; D102) are not scored, so the gold files stay as they were checked
+  metrics, D102; water, waste and the board, D152) are not scored, so the gold files stay as
+  they were checked
 - flagged_errors / flagged_correct: how many wrong and how many correct facts the plausibility
   checks (`esg.extraction.checks`) flag, to see whether the flags point at the errors
 
@@ -47,8 +48,8 @@ from esg.extraction.values import parse_value
 from esg.ingestion.manifest import load_reports
 
 GOLD_DIR = paths.EVAL / "kpi"
-# environment: the emissions, energy, water and waste tables (E1-E24); social: the tables of the
-# social and governance metrics (E33), whose pages the first set does not cover
+# environment: the tables of emissions and energy (E1-E24); social: the tables of the social
+# metrics (E33), whose pages the first set does not cover
 SETS = {"environment": GOLD_DIR, "social": paths.EVAL / "kpi_social"}
 EXPERIMENT = "kpi-extraction"
 Method = Callable[..., list[Observation]]  # (doc_id, elements, schema, stats, pages)
@@ -58,20 +59,23 @@ METHODS: dict[str, Method] = {
 }
 
 
-# Metrics the schema had until D102 kept it to ten core metrics. Gold files still hold them as
-# they were checked; they are not scored. Any other key a gold file names is an error.
+# Metrics the schema had until D102 kept it to ten core metrics and D152 to seven KPIs. Gold files
+# still hold them as they were checked; they are not scored. Any other key a gold file names is an
+# error.
 FORMER_METRICS = frozenset(
     {
         "ghg_intensity_revenue", "carbon_removal_contracted", "cfe_share", "pue",
         "energy_intensity_revenue", "water_discharge", "wue", "recycled_content_share",
         *(f"scope3_cat{n}" for n in range(1, 16)),
+        "water_withdrawal", "water_consumption", "waste_generated", "waste_diversion_rate",
+        "women_board_share",
     }
 )  # fmt: skip
 
 
 def of_set(metric: str, name: str, schema: Schema) -> bool:
     """Whether a gold set lists a metric's values: a page can hold metrics of both sets."""
-    return (schema.metrics[metric].topic in ("social", "governance")) == (name == "social")
+    return (schema.metrics[metric].topic == "social") == (name == "social")
 
 
 def is_former_metric(metric: str) -> bool:

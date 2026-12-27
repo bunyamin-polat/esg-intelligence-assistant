@@ -44,6 +44,15 @@ def test_an_answer_is_checked_for_facts_changes_and_amounts() -> None:
     assert checks(TOTAL, "About 16 million metric tons.") == [False]
 
 
+def test_a_comparison_that_ranks_another_company_first_is_wrong() -> None:
+    q = CorpusQuestion(id="c", type="compare", question="Who withdrew the most water?",
+                       answer="Micron", key_facts=("Micron",), amounts=((409814.0,), (62033.0,)),
+                       evidence=[["nvidia_fy2025_sr 31"], ["micron_fy2025_sr 94"]])  # fmt: skip
+    assert checks(q, "Micron, with 62,033 thousand m³; NVIDIA 409,814 m³.") == [True] * 3
+    assert checks(q, "NVIDIA, with 409,814 m³; Micron 62,033 thousand m³.") == [False] * 3
+    assert checks(q, "The most was 409,814 m³.") == [False, True, False]
+
+
 def test_an_answer_is_scored_against_evidence_in_each_report() -> None:
     row = score(COMPARE, answer("Amazon 15.37 vs 12,952, +18.7%."), CHUNKS)
     assert row["correctness"] == 1.0 and row["context_recall"] == 1.0

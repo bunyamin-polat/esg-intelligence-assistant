@@ -118,10 +118,21 @@ def build_prompt(prompt: str, schema: Schema, doc_id: str, table: dict, grid: Gr
 
 
 def boundary_of(mapping: Any, schema: Schema) -> str:
-    """The boundary the model read, for emissions alone: the GHG Protocol draws none for energy,
-    water, waste or people, and the model called NVIDIA's U.S. injury rate company-specific."""
+    """The boundary the model read, for emissions alone: the GHG Protocol draws none for energy or
+    people, and the model called NVIDIA's U.S. injury rate company-specific."""
     emissions = schema.metrics[mapping.metric].dimension == "emissions"
     return mapping.boundary if emissions else "ghg_protocol"
+
+
+def unit_of(grid: Grid, lay: Layout, mapping: Any, percent: bool, schema: Schema) -> str | None:
+    """The unit of a value in the mapped row, if it is one of the metric's dimension: as the cell,
+    the Unit column, the label or a group row writes it, else as the row says it in words or names
+    the standard that sets it ("TRIR")."""
+    dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
+    label, groups = grid.text(mapping.row, 0), group_rows_above(grid, lay, mapping.row)
+    unit_cell = unit_text(grid, lay, mapping.row)
+    unit = row_unit(dimension, percent, unit_cell, label, groups, mapping.unit)
+    return dimension.implied_unit(" ".join([label, *groups[:1]])) if unit is None else unit
 
 
 def checked_rows(
@@ -137,8 +148,9 @@ def checked_rows(
     itself, a header above it says which year each column holds (`tables.sections`), the model
     quotes its label, and neither the row nor its table's `section` says it is a neighbour of the
     metric (women among managers, an illness rate). With `one_row`, a table reports each metric
-    once per boundary: of several rows with values mapped to it, the one whose label or group row
-    is a schema label of the metric wins, else the first row."""
+    once per boundary: of several rows with values mapped to it, one in a unit of the metric wins
+    over one that is not (Equinix's "% Renewable Energy" over its "Renewable Energy" in GWh), then
+    one whose label or group row is a schema label of the metric, then the first."""
     found = sections(grid, lay)
     headers = {header for header, _ in found}
     passed = []
@@ -177,10 +189,16 @@ def checked_rows(
         labels = [grid.text(mapping.row, 0), *group_rows_above(grid, lay, mapping.row)[:1]]
         return any(match_metric(label, index) == mapping.metric for label in labels)
 
+    def rank(mapping: Any) -> tuple[bool, bool]:
+        row_lay = header_of(found, mapping.row)
+        values = [parse_value(grid.text(mapping.row, c)) for c in row_lay.years]
+        units = [unit_of(grid, row_lay, mapping, v.percent, schema) for v in values if v]
+        return any(u is not None for u in units), named(mapping)
+
     best: dict[tuple[str, str], Any] = {}
     for mapping in sorted(passed, key=lambda m: m.row):
         key = (mapping.metric, boundary_of(mapping, schema))
-        if key not in best or (named(mapping) and not named(best[key])):  # a named row wins
+        if key not in best or rank(mapping) > rank(best[key]):
             best[key] = mapping
     stats["rejected_duplicate"] += len(passed) - len(best)
     return sorted(best.values(), key=lambda m: m.row)
@@ -226,8 +244,6 @@ def apply_rows(
         mapped.add(mapping.row)
         row_lay = header_of(found, mapping.row)  # the header of the row's section
         label = grid.text(mapping.row, 0)
-        dimension = schema.dimensions[schema.metrics[mapping.metric].dimension]
-        unit_cell = unit_text(grid, row_lay, mapping.row)
         groups = group_rows_above(grid, row_lay, mapping.row)
         metric, flags = mapping.metric, ()
         if method_not_stated(metric, [label, *groups]):
@@ -245,9 +261,7 @@ def apply_rows(
                 if cell and any(ch.isdigit() for ch in cell["text"]):
                     stats["cells_not_read"] += 1
                 continue
-            unit = row_unit(dimension, parsed.percent, unit_cell, label, groups, mapping.unit)
-            if unit is None:  # written outside parentheses, or set by a standard ("TRIR")
-                unit = dimension.implied_unit(" ".join([label, *groups[:1]]))
+            unit = unit_of(grid, row_lay, mapping, parsed.percent, schema)
             out.append(
                 Observation.at_cell(
                     schema,

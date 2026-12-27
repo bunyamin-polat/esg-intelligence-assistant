@@ -48,3 +48,24 @@ def test_a_calendar_year_label_is_its_year() -> None:
     source = "Target, Micron: net-zero Scope 1 and 2 · by CY50"
     assert verify.unsupported("Micron aims for net zero by 2050.", source, "?") == []
     assert verify.unsupported("By CY2050, not CY40.", source, "?") == ["2040"]
+
+
+def test_values_ranked_in_different_units_are_put_in_one() -> None:
+    said = ("NVIDIA withdrew the most water: 409,814 m³, against Micron's 62,033 thousand m³ and"
+            " AMD's 266 million liters.")  # fmt: skip
+    assert verify.in_one_unit(said) == [
+        "409,814 m³ = 409,814 m3",
+        "62,033 thousand m³ = 62,033,000 m3",
+        "266 million liters = 266,000 m3",
+    ]
+    assert verify.in_one_unit("AMD, 12,000 mtCO2e, is not larger: 0.35 MMT CO2e.") == [
+        "12,000 mtCO2e = 12,000 tCO2e",
+        "0.35 MMT CO2e = 350,000 tCO2e",
+    ]
+
+
+def test_values_in_one_unit_or_not_ranked_need_no_conversion() -> None:
+    assert verify.in_one_unit("Micron made the most waste: 287,473 metric tons, AMD 1,545 t.") == []
+    assert verify.in_one_unit("They withdrew 409,814 m³ and 266 million liters.") == []
+    assert verify.in_one_unit("The highest of 3 targets is 90% by 2030.") == []
+    assert verify.in_one_unit("Micron's 30% is higher than NVIDIA's 21.2% in 2025.") == []

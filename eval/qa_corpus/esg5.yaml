@@ -4,6 +4,8 @@
 # Every number comes from the store; code computed the changes, conversions and sums. A jury of
 # three model families confirmed each value on its table (two of three), see esg5.jury.md;
 # questions with a value not confirmed were dropped. Keys as in fy2025.yaml.
+# On 2026-12-27 five questions on metrics that left the KPI schema (location-based Scope 2, water,
+# waste) gave way to five on its KPIs, drafted and confirmed the same way.
 name: esg5
 scope:
 - amazon_fy2025_sr
@@ -90,27 +92,6 @@ questions:
   - - 'amd_fy2025_crr 100 #/tables/10'
   - - 'equinix_fy2024_sr 7 #/tables/0'
   - - 'nvidia_fy2025_sr 29 #/tables/11'
-- id: c04
-  type: compare
-  origin: kpi_store
-  question: In its latest reporting year, which of AMD, Equinix and NVIDIA reported the highest Scope
-    2 emissions (location-based), and what were the values?
-  answer: 'Equinix. AMD: 106,678 mtCO2e (2025); Equinix: 2,645,700 mtCO2e (2024); NVIDIA: 228,378 MT CO2e
-    (2025).'
-  key_facts:
-  - Equinix
-  cells:
-  - 106,678
-  - 2,645,700
-  - 228,378
-  amounts:
-  - - 106678.0
-  - - 2645700.0
-  - - 228378.0
-  evidence:
-  - - 'amd_fy2025_crr 100 #/tables/10'
-  - - 'equinix_fy2024_sr 7 #/tables/0'
-  - - 'nvidia_fy2025_sr 29 #/tables/11'
 - id: c05
   type: compare
   origin: kpi_store
@@ -131,29 +112,6 @@ questions:
   - - 'amd_fy2025_crr 100 #/tables/10'
   - - 'micron_fy2025_sr 92 #/tables/21'
   - - 'nvidia_fy2025_sr 30 #/tables/12'
-- id: c06
-  type: compare
-  origin: kpi_store
-  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest water withdrawal,
-    and what were the values?
-  answer: 'Micron. AMD: 266 million liters (2025); Micron: 62,033 Thousand m 3 (2025); NVIDIA: 409,814
-    m³ (2025).'
-  key_facts:
-  - Micron
-  cells:
-  - '266'
-  - 62,033
-  - 409,814
-  amounts:
-  - - 266.0
-    - 266000.0
-  - - 62033.0
-    - 62033000.0
-  - - 409814.0
-  evidence:
-  - - 'amd_fy2025_crr 100 #/tables/11'
-  - - 'micron_fy2025_sr 94 #/tables/23'
-  - - 'nvidia_fy2025_sr 32 #/tables/14'
 - id: c07
   type: compare
   origin: kpi_store
@@ -175,42 +133,23 @@ questions:
   - - 'amd_fy2025_crr 100 #/tables/10'
   - - 'micron_fy2025_sr 92 #/tables/21'
   - - 'nvidia_fy2025_sr 30 #/tables/12'
-- id: c08
+- id: c09
   type: compare
   origin: kpi_store
-  question: In its latest reporting year, which of AMD, Micron and NVIDIA reported the highest waste generated,
-    and what were the values?
-  answer: 'Micron. AMD: 1,545 metric tons (2025); Micron: 287,473 Metric ton (2025); NVIDIA: 3,299 metric
-    tons (2025).'
+  question: In its latest reporting year, which of Micron and NVIDIA reported the highest share of women
+    in the workforce, and what were the values?
+  answer: 'Micron. Micron: 30% (2025); NVIDIA: 21.2% (2025).'
   key_facts:
   - Micron
   cells:
-  - 1,545
-  - 287,473
-  - 3,299
+  - 30%
+  - 21.2%
   amounts:
-  - - 1545.0
-  - - 287473.0
-  - - 3299.0
+  - - 30.0
+  - - 21.2
   evidence:
-  - - 'amd_fy2025_crr 100 #/tables/11'
-  - - 'micron_fy2025_sr 95 #/tables/24'
-  - - 'nvidia_fy2025_sr 31 #/tables/13'
-- id: t01
-  type: trend
-  origin: kpi_store
-  question: How did NVIDIA's water withdrawal change from 2023 to 2025, in percent?
-  answer: 'From 376,656 m³ (2023) to 409,814 m³ (2025): +8.8%.'
-  cells:
-  - 376,656
-  - 409,814
-  changes:
-  - 8.8
-  amounts:
-  - - 376656.0
-  - - 409814.0
-  evidence:
-  - - 'nvidia_fy2025_sr 32 #/tables/14'
+  - - 'micron_fy2025_sr 96 #/tables/27'
+  - - 'nvidia_fy2025_sr 35 #/tables/17'
 - id: t02
   type: trend
   origin: kpi_store
@@ -273,6 +212,51 @@ questions:
     - 15370000.0
   evidence:
   - - 'amazon_fy2025_sr 46 #/tables/11'
+- id: t06
+  type: trend
+  origin: kpi_store
+  question: How did NVIDIA's energy consumption change from 2023 to 2025, in percent?
+  answer: 'From 482,147 MWh (2023) to 821,200 MWh (2025): +70.3%.'
+  cells:
+  - 482,147
+  - 821,200
+  changes:
+  - 70.3
+  amounts:
+  - - 482147.0
+  - - 821200.0
+  evidence:
+  - - 'nvidia_fy2025_sr 30 #/tables/12'
+- id: t07
+  type: trend
+  origin: kpi_store
+  question: How did AMD's recordable injury rate change from 2023 to 2025, in percent?
+  answer: 'From 0.04 per 200,000 work hours (2023) to 0.06 per 200,000 work hours (2025): +50.0%.'
+  cells:
+  - '0.04'
+  - '0.06'
+  changes:
+  - 50.0
+  amounts:
+  - - 0.04
+  - - 0.06
+  evidence:
+  - - 'amd_fy2025_crr 99 #/tables/9'
+- id: t08
+  type: trend
+  origin: kpi_store
+  question: How did Micron's energy consumption change from 2022 to 2025, in percent?
+  answer: 'From 11,140,042 MWh (2022) to 12,428,550 MWh (2025): +11.6%.'
+  cells:
+  - 11,140,042
+  - 12,428,550
+  changes:
+  - 11.6
+  amounts:
+  - - 11140042.0
+  - - 12428550.0
+  evidence:
+  - - 'micron_fy2025_sr 92 #/tables/21'
 - id: s01
   type: total
   origin: kpi_store
@@ -321,9 +305,9 @@ questions:
   question: What did AMD report as its Scope 1 emissions for 2027?
   answer: null
   evidence: []
-- id: u02
+- id: u03
   type: unanswerable
   origin: kpi_store
-  question: What did Micron report as its water withdrawal for 2027?
+  question: What did Micron report as its energy consumption for 2027?
   answer: null
   evidence: []

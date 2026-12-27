@@ -25,7 +25,8 @@ const METRICS: Metric[] = [
   { key: 'scope1', name: 'Scope 1 emissions', topic: 'climate', role: 'kpi', unit: 'tCO2e' },
   { key: 'scope2_market', name: 'Scope 2 emissions, market-based', topic: 'climate', role: 'kpi', unit: 'tCO2e' },
   { key: 'scope3', name: 'Scope 3 emissions', topic: 'climate', role: 'kpi', unit: 'tCO2e' },
-  { key: 'water_withdrawal', name: 'Water withdrawal', topic: 'water', role: 'kpi', unit: 'm3' },
+  { key: 'energy_consumption', name: 'Energy consumption', topic: 'energy', role: 'kpi', unit: 'MWh' },
+  { key: 'scope2_location', name: 'Scope 2 emissions, location-based', topic: 'climate', role: 'check', unit: 'tCO2e' },
 ]
 
 function value(
@@ -85,6 +86,15 @@ describe('ComparePage', () => {
     expect(screen.getByText('Apple · 2025 has no KPI table')).toBeInTheDocument()
     expect(screen.getByText('Intel · not processed')).toBeInTheDocument()
     expect(screen.getByText(/the month its year ends in differs/)).toBeInTheDocument()
+  })
+
+  it('offers the KPIs and not a metric that is only a check', async () => {
+    stubApi()
+    renderAt('/compare')
+    await screen.findByRole('option', { name: /Energy consumption/ })
+    const menu = screen.getByRole('combobox', { name: 'Other metrics' })
+    const names = within(menu).getAllByRole('option').map((o) => o.textContent)
+    expect(names).toEqual(['Other metrics…', 'Energy consumption · 0 of 2'])
   })
 
   it('marks a value a check flagged and says what to check', async () => {

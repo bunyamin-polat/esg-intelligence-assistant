@@ -8,7 +8,7 @@ Evidence is written "doc_id page element_id", or "doc_id page" for a target of t
 
 An answer is scored on what a correct one must contain:
 - key_facts: strings it must hold, such as the company that ranks first (`any_of_facts`: one
-  wording of each group);
+  wording of each group); a comparison that names another of its companies first is wrong;
 - changes: changes in %, each found in the answer within half a percentage point;
 - amounts: values, each group found within 0.5 % in any of its forms: as the report writes it
   or in metric tons (15.37 MMT CO2e or 15,370,000 t), or a sum (15,469,052 or 15.47 million).
@@ -35,6 +35,7 @@ from esg import llm, paths, tracing
 from esg.eval import gate, runs
 from esg.eval.answers import CHANGE_TOLERANCE, TOLERANCE, numbers_in, supported
 from esg.eval.qa import Origin
+from esg.ingestion.manifest import display_name
 
 CORPUS_DIR = paths.EVAL / "qa_corpus"
 EXPERIMENT = "qa_corpus"
@@ -118,8 +119,20 @@ def load_corpus(name: str, corpus_dir: Path = CORPUS_DIR) -> CorpusGold:
 # --- Scoring ----------------------------------------------------------------------------------
 
 
+def ranks_another_first(q: CorpusQuestion, text: str) -> bool:
+    """Whether the answer to a comparison names another of its companies before the one that ranks
+    first: an answer names them all, so finding the right name says nothing about the ranking."""
+    names = {display_name(p.doc_id.split("_")[0]).split(" (")[0] for g in q.evidence for p in g}
+    top = [f for f in q.key_facts if f in names]
+    if q.type != "compare" or len(top) != 1:
+        return False
+    at = {name: text.casefold().find(name.casefold()) for name in names}
+    return any(0 <= at[name] < at[top[0]] for name in names)  # false when `top` is not named
+
+
 def checks(q: CorpusQuestion, text: str) -> list[bool]:
-    """Whether the answer holds each key fact, change and amount the question asks for."""
+    """Whether the answer holds each key fact, change and amount the question asks for; none when
+    it ranks the wrong company first."""
     lower = text.lower()
     stated = [float(n.replace(",", "")) for n in numbers_in(text)]
     found = [f.lower() in lower for f in q.key_facts]
@@ -128,7 +141,7 @@ def checks(q: CorpusQuestion, text: str) -> list[bool]:
     found += [
         any(abs(x - a) <= TOLERANCE * abs(a) for a in group for x in stated) for group in q.amounts
     ]
-    return found
+    return [False] * len(found) if ranks_another_first(q, text) else found
 
 
 def holds(chunk: Any, group: Sequence[Place], key_facts: Sequence[str]) -> bool:

@@ -7,21 +7,22 @@
 Corporate sustainability reports run to a hundred pages or more, mix narrative with tables and
 charts, follow different fiscal calendars and name the same metric in different ways. The ESG
 Intelligence Assistant turns such reports into a verifiable knowledge base. It reads each report
-with Docling, extracts thirteen core KPIs (ten environmental, two social, one on governance), the
-entities it names and a summary on one template, and answers questions in plain language. Every value and every answer points back to
-its page and table cell.
+with Docling, extracts seven core KPIs (five environmental, two social), the entities it names and a
+summary on one template, and answers questions in plain language. Every value and every answer points
+back to its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E35). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E36). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
 On the corpus of 25 reports (NVIDIA, AMD, Micron, Equinix and Amazon, FY2021–2025):
-- KPI extraction reached F1 0.92 with no wrong value on test tables it had never seen, and 0.98 after
-  three general rules for the errors those tables showed.
-- 17 of 17 KPI questions across the five companies are answered correctly, against 0.57 for plain
-  retrieval-augmented generation. The questions were drafted from the KPI store the system reads.
+- KPI extraction reached F1 0.95 with no wrong value on test tables it had never seen, and read every
+  gold value right after general rules for the errors those tables showed.
+- 17 of 17 KPI questions across the five companies are answered correctly, against 0.95 for plain
+  retrieval-augmented generation with the same search (0.57 before the search was improved). The
+  questions were drafted from the KPI store the system reads.
 - All 37 answers of the app's own setup were fully supported by their sources, claim by claim,
   according to a jury of three model families.
 
@@ -98,8 +99,8 @@ Five properties of the reports shaped the data model:
   show the exact period, and the model is told it with every question. The Compare chart puts
   values under one plain year and says that the month a year ends in differs, so two values of
   "2025" can cover periods up to eleven months apart.
-- **One report holds several years,** and later reports restate earlier values. In the corpus, 33
-  of 225 company-years were restated. Every observation keeps its source report, and the
+- **One report holds several years,** and later reports restate earlier values. In the corpus, 24
+  of 176 KPI values per company and year were restated. Every observation keeps its source report, and the
   comparison takes each year from the newest report that gives it.
 - **Scope 2 comes market-based and location-based,** and some tables do not say which. A Scope 2
   value whose row, group rows and title name no method is flagged.
@@ -158,13 +159,15 @@ settings nor reading page ranges lowered it (T174).
 
 ### 4.2 KPI extraction
 
-Thirteen core metrics are read from report tables:
-- Scope 1, Scope 2 market-based and location-based, and Scope 3;
-- energy use and the renewable electricity share;
-- water withdrawal and consumption;
-- waste generated and its diversion rate;
-- the recordable injury rate and women in the workforce (social), and women on the board
-  (governance).
+Seven core KPIs are read from report tables:
+- Scope 1, Scope 2 market-based and Scope 3 emissions;
+- energy consumption and the renewable electricity share;
+- the recordable injury rate and women in the workforce (social).
+
+Location-based Scope 2 and the Scope 1 + 2 total are read beside them as checks and never shown.
+Water, waste and women on the board were KPIs until the last version. Too few companies give them
+year after year for a comparison, so they were left out (E36), and a question about them is answered
+from the report's text.
 
 Each table goes through three steps:
 
@@ -201,17 +204,19 @@ listed its values, and a value entered the set when two of three agreed.
   - a Scope 1 + 2 total whose label does not say so but whose values are the sum.
 - After the rules, F1 was 0.981, every gold value was found, and no value was wrong. The sets that
   showed the errors are no longer held out, so 0.918 is the estimate for an unseen report.
+- On the seven KPIs alone the blind score is F1 0.946 (61 of 68 values, none wrong), and every gold
+  value is read right now (E36).
 
-**Social and governance metrics (E33).** Three metrics that several reports give in tables were added
-last. On 51 values the jury listed, the mapper scored F1 0.84 blind with no wrong value, and 0.98
-after general rules for what it missed.
+**Social metrics (E33).** The injury rate and women in the workforce were added last, with women on the
+board, which E36 dropped again. On 51 values of the three that the jury listed, the mapper scored F1
+0.84 blind with no wrong value, and 0.98 after general rules for what it missed.
 
 Reports from outside the corpus were uploaded to make the reading rules general, and each problem
 was fixed by a rule rather than a company-specific entry. Examples:
 - a footnote mark set small after its number ("3.31¹", Nestlé), told apart by the size and height
   of its ink;
 - a scale word that must never be lost ("billions of gallons", Intel);
-- a water section read with another section's year columns (Alphabet).
+- a section read with another section's year columns (Alphabet's water rows, a KPI then).
 
 **Fail closed.** A report that writes decimals with a comma gets no KPIs, and its page in the app
 says why. Read the US way, "12.952" would be a thousand times too small.
@@ -253,36 +258,42 @@ Every question runs through one LangGraph flow (`esg.qa.flow`):
     facts too, with level, deadline, status and pages (E34: 0.83 → 0.94 on 13 questions).
   - The model phrases the answer from the facts and passages.
   - A verify step checks every number against the sources; on a miss, the model answers once more.
+    It also puts values the answer compares in one unit when the reports write them in several, as
+    "62,033 thousand m³" and "409,814 m³" (E36).
   - When one report's database values do not answer a question, the passages alone do.
 - **remember:** a LangGraph checkpointer keeps the conversation by its id.
 
 The app streams each step to the page as it ends.
 
-**Why a graph across reports (E17).** One search cannot bring the right table row of every report.
-On 17 questions across the five companies' latest reports, whose values were each confirmed on
-their table by the jury:
+**Why a graph across reports (E17, E36).** One search does not always bring the right table row of
+every report. On 17 questions across the five companies' latest reports, whose values were each
+confirmed on their table by the jury (mean of three runs with today's search):
 
-| | Correct | False "no answer" | Seconds per question |
-| --- | --- | --- | --- |
-| Retrieval chain over the five reports | 0.57 | 0.27 | 7.8 |
-| **Query graph** | **1.00** | **0.00** | **3.6** |
+| | Correct | Evidence cited | Numbers found in the sources | Seconds per question |
+| --- | --- | --- | --- | --- |
+| Retrieval chain over the five reports | 0.95 | 0.82 | 0.89 | 2.3 |
+| **Query graph** | **1.00** | **1.00** | **0.99** | **3.2** |
 
-The questions were drafted from the KPI store the graph reads, so they ask only for values the
-pipeline had already read, which favours the graph. They show that one search cannot gather a table
-row per report; they say nothing about questions outside the KPI tables.
+When the graph was chosen, the chain scored 0.57. A search per company (E25) and the reranker (E28)
+came later and closed most of that gap. The graph still adds the last question in 17, the source of
+every value, and changes and sums computed by code. The questions were drafted from the KPI store
+the graph reads, so they ask only for values the pipeline had already read, which favours it.
 
 **One report too (E35).** On one report the chain was as accurate and faster, so it first kept those
 questions. But it worked out changes itself, and 18% of its answers carried a warning for a number no
 source writes. With values from the database and passages as the fallback, 50 questions on the pilot
 are answered as well (0.998 as written, 0.990 reworded, against 1.000 and 0.991), 2% are marked, and
-an answer takes about 1.5 s longer.
+an answer takes about 1.5 s longer. With seven KPIs instead of thirteen, 4 of the 44 answers as written
+are marked: the model again works out the changes of water, waste and location-based Scope 2, and all
+four are right (E36).
 
 **Architecture over model scale (E19).**
-- With the retrieval chain, the five-company set scored 0.555 both with Qwen3.8 27B and with a much
-  larger GPT model.
+- With the retrieval chain and the search of that time, the five-company set scored 0.555 both with
+  Qwen3.8 27B and with a much larger GPT model.
 - With the query graph both models scored 1.000, but Qwen cited the right sources far more often
   (citation recall 0.933 against GPT's 0.333) and cost 2.7 times less.
-- What lifted the score was the architecture, not the model tier.
+- What lifted the score was what reached the model, not the model tier: later a better search lifted the
+  chain to 0.95 with the same Qwen model (E36).
 
 **Workflow over agent (E26).** A bounded three-step agent was measured against the fixed graph.
 - It answered more multi-hop questions (0.958 against 0.854).
@@ -389,11 +400,11 @@ a summary, entities, question understanding and prompt injection, and fails belo
 
 ## 6. Results
 
-The gate before `v1.0.0` (T192):
+The gate before `v1.0.0` (T192), with the KPI rows as measured on 27 December 2026 (E36):
 
 | Component | Result | Set |
 | --- | --- | --- |
-| KPI extraction | precision 0.977, recall 1.000, F1 0.988, no ungrounded value | all gold tables (pilot, Alphabet, Amazon, AMD, Micron, Equinix) |
+| KPI extraction | precision 1.000, recall 1.000, no ungrounded value | 138 values of all gold tables (pilot, Alphabet, Amazon, AMD, Micron, Equinix) and 37 social ones in 7 reports |
 | Retrieval, pilot | evidence within the budget 1.000, as written and reworded | 20 hand-checked questions |
 | Retrieval, 25 reports | evidence within the budget 1.000 in its own report, 0.956 across all | 68 jury-checked questions |
 | Answers, one report | correct 1.000, as written and reworded | pilot gold questions |
@@ -446,8 +457,10 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 2. **A single gold set misleads.** Rules scored F1 0.900 on the pilot and 0.353 on another
    company's table, where they silently misread seven values. Held-out and unseen reports were
    essential.
-3. **Architecture beats model size.** A stronger model did not fix cross-report questions; a query
-   graph with facts from SQL did (E19).
+3. **What reaches the model matters more than its size.** A stronger model did not fix cross-report
+   questions (E19). A query graph with facts from SQL did, and a better search brought plain
+   retrieval from 0.57 to 0.95 (E36). A baseline has to be measured again when the parts it shares
+   with the system improve.
 4. **Use an agent only where the next step depends on intermediate results** (E26).
 5. **Flag rather than delete, unless it cannot be right.** The plausibility checks flagged every
    wrong value in the test set, and the flags on correct values marked real events. Only a value
@@ -462,7 +475,7 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 - **Language and format.** The KPI tables are read as English reports in US number format write
   them. The answer number check is also tuned to English writing (fiscal-year labels). Other
   formats fail closed, with no value rather than a wrong one, but they are not supported.
-- **Calculated numbers.** For a value outside the thirteen KPIs, such as energy per revenue, an answer
+- **Calculated numbers.** For a value outside the seven KPIs, such as water use, an answer
   over one report may calculate a change itself; the check cannot tell a correct calculation from an
   invented number and shows it with a warning. A proposed fix
   was set aside (D139): the model would declare where each number comes from, or how it was
