@@ -130,13 +130,19 @@ def check(observations: list[Observation], schema: Schema) -> list[Observation]:
     """The observations of one report, each with the flags that apply to it, besides those it
     got while its table was read. A share that is not a share is left out, and so is a value the
     report gives better for the same year: a chart's when a table has it, one code computed when
-    it is stated, one of a country when there is one of the whole company."""
+    it is stated, one of a country when there is one of the whole company. A value whose unit is
+    not known is better than none that has one."""
     observations = [obs for obs in observations if not not_a_share(obs, schema)]
     for weaker in (from_chart, computed, of_a_part):
-        better = {(o.metric, o.fiscal_year) for o in observations if not weaker(o)}
+        better = {
+            (o.metric, o.fiscal_year, known)
+            for o in observations if not weaker(o)
+            for known in {False, o.value_std is not None}
+        }  # fmt: skip
         observations = [
-            o for o in observations if not weaker(o) or (o.metric, o.fiscal_year) not in better
-        ]
+            o for o in observations
+            if not weaker(o) or (o.metric, o.fiscal_year, o.value_std is not None) not in better
+        ]  # fmt: skip
     flags: dict[int, set[str]] = defaultdict(set)
     facts: dict[Fact, list[int]] = defaultdict(list)
     for i, obs in enumerate(observations):

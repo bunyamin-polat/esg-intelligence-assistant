@@ -101,3 +101,25 @@ def test_a_share_read_with_no_unit_and_outside_0_to_100_is_dropped() -> None:
         ("renewable_electricity_share", 2023): ("out_of_range",),
         ("scope1", 2025): ("unit_unknown",),
     }
+
+
+def test_a_better_value_of_the_same_year_takes_the_place_of_a_weaker_one() -> None:
+    """A chart's gives way to a table's, a computed one to a stated one, a country's to the
+    whole company's; a year with the weaker value alone keeps it."""
+    weak = {
+        "chart": replace(obs("injury_rate", 2024, 0.2), method="chart"),
+        "computed": replace(obs("injury_rate", 2024, 0.2), flags=("computed_share",)),
+        "country": replace(obs("injury_rate", 2024, 0.2), flags=("part_of_company",)),
+    }
+    better = obs("injury_rate", 2024, 0.1)
+    for weaker in weak.values():
+        assert [o.value for o in check([weaker, better], SCHEMA)] == [0.1]
+        assert [o.value for o in check([weaker], SCHEMA)] == [0.2]
+
+
+def test_a_value_with_no_unit_takes_the_place_of_none_that_has_one() -> None:
+    chart = replace(obs("injury_rate", 2024, 0.2), method="chart")
+    no_unit = replace(obs("injury_rate", 2024, None), value=7.0)
+    assert {o.value for o in check([chart, no_unit], SCHEMA)} == {0.2, 7.0}
+    no_unit_either = replace(chart, value_std=None)
+    assert [o.value for o in check([no_unit_either, no_unit], SCHEMA)] == [7.0]
