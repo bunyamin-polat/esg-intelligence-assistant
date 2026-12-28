@@ -12,7 +12,6 @@ from typing import Any
 
 from esg import paths
 from esg.extraction.checks import COMPUTED
-from esg.extraction.schema import load_schema
 
 # What each check flag (esg.extraction.checks) means, for people.
 FLAG_TEXT = {
@@ -35,29 +34,20 @@ def connect(db_path: Path = paths.DB) -> sqlite3.Connection:
 
 def observations(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
     """A report's KPIs in table order (page, row, column), JSON fields decoded, each with its
-    `warnings` for people: the check flags, and a value reported together with other metrics."""
+    `warnings` for people: the check flags in words."""
     with closing(connect(db_path)) as con:
         rows = con.execute(
             "SELECT * FROM metric_observations WHERE doc_id = ? ORDER BY page, row, col",
             (doc_id,),
         ).fetchall()
-    names = {key: metric.name for key, metric in load_schema().metrics.items()}
     out = []
     for row in rows:
         record = dict(row)
         for name in ("bbox", "flags", "combined_with"):
             record[name] = json.loads(record[name]) if record[name] else None
-        record["warnings"] = warnings(record["flags"] or [], record["combined_with"] or [], names)
+        record["warnings"] = [FLAG_TEXT.get(flag, flag) for flag in record["flags"] or []]
         out.append(record)
     return out
-
-
-def warnings(flags: list[str], combined_with: list[str], names: dict[str, str]) -> list[str]:
-    texts = [FLAG_TEXT.get(flag, flag) for flag in flags]
-    if combined_with:
-        others = ", ".join(names.get(m, m) for m in combined_with)
-        texts.append(f"Reported together with {others}, as one value")
-    return texts
 
 
 def entities(db_path: Path, doc_id: str) -> list[dict[str, Any]]:
