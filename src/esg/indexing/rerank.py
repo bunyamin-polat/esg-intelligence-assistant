@@ -14,6 +14,11 @@ time, apart from the index's fingerprint:
   Apple GPU when there is one)
 - `none`: the first stage's order
 
+Over several reports the reranker also reads whose passage it is ("NVIDIA FY2025"), which a passage
+seldom says, and the best passage of each company, or of each year of it a question names, goes in
+front of the rest (`per_company`, E41): by score alone one company's passages could fill the
+answering model's budget, and the answer then said that the other's report has nothing.
+
 A reranker that fails (the API is down, a model is missing) leaves the first stage's order: a
 question is never lost to it.
 """
@@ -22,6 +27,7 @@ from __future__ import annotations
 
 import sys
 import time
+from collections import Counter
 from collections.abc import Sequence
 from functools import cache
 from typing import Any, Protocol
@@ -30,9 +36,12 @@ import httpx
 
 from esg import llm, tracing
 from esg.indexing.chunks import Chunk
+from esg.indexing.retrieval import doc_metadata, mentioned_years
+from esg.ingestion.manifest import display_name
 
 SETTINGS = llm.model_config("retrieval_rerank")
 POOL = 30  # candidates read by the reranker, unless the settings say otherwise
+PER_COMPANY = 1  # passages of each company put in front, unless the settings say otherwise
 MAX_TOKENS = 512  # of one question and passage, for a local cross-encoder
 TIMEOUT_S = 30
 
@@ -108,16 +117,46 @@ def make_reranker(name: str | None) -> Reranker | None:
 
 
 class Reranked:
-    """A retriever whose first `pool` results are reordered by a reranker."""
+    """A retriever whose first `pool` results are reordered by a reranker. `chunks` are those of
+    the reports searched; with several reports, `per_company` passages of each company lead."""
 
     def __init__(
-        self, base: Any, reranker: Reranker, chunks: Sequence[Chunk], pool: int = POOL
+        self,
+        base: Any,
+        reranker: Reranker,
+        chunks: Sequence[Chunk],
+        pool: int | None = None,
+        per_company: int | None = None,
     ) -> None:
         self.base = base
         self.reranker = reranker
-        self.pool = pool
+        self.pool = SETTINGS.get("pool", POOL) if pool is None else pool
+        kept = SETTINGS.get("per_company", PER_COMPANY) if per_company is None else per_company
+        self.meta = doc_metadata(list(dict.fromkeys(c.doc_id for c in chunks)))
+        across = len(self.meta) > 1
+        self.per_company = kept if across else 0
+        self.header = {d: self.whose(d) if across else "" for d in self.meta}
+        self.doc = {c.chunk_id: c.doc_id for c in chunks}
         self.text = {c.chunk_id: c.text for c in chunks}
         self.seconds = 0.0  # spent reranking, for the evaluation
+
+    def whose(self, doc_id: str) -> str:
+        """The line the reranker reads before a passage of a report: "NVIDIA FY2025"."""
+        company, year = self.meta[doc_id]
+        return f"{display_name(company)} FY{year}\n" if year else f"{display_name(company)}\n"
+
+    def balanced(self, question: str, ranked: list[str]) -> list[str]:
+        """The best `per_company` passages of each company, or of each year of it the question
+        names, before the others; both keep the reranker's order."""
+        years = mentioned_years(question, {y for _, y in self.meta.values() if y is not None})
+        seen: Counter[tuple[str, int | None]] = Counter()
+        first, rest = [], []
+        for i in ranked:
+            company, year = self.meta[self.doc[i]]
+            group = (company, year if year in years else None)
+            (first if seen[group] < self.per_company else rest).append(i)
+            seen[group] += 1
+        return first + rest
 
     def search(self, question: str, k: int) -> list[str]:
         ids = self.base.search(question, max(k, self.pool))
@@ -127,7 +166,8 @@ class Reranked:
         start = time.perf_counter()
         with tracing.span("rerank", "RERANKER", model=self.reranker.name, candidates=head) as span:
             try:
-                scores = self.reranker.scores(question, [self.text[i] for i in head])
+                texts = [self.header[self.doc[i]] + self.text[i] for i in head]
+                scores = self.reranker.scores(question, texts)
             except Exception as e:  # the first stage's order is still an answer
                 print(f"reranker {self.reranker.name} failed, first-stage order kept: {e}",
                       file=sys.stderr)  # fmt: skip
@@ -136,7 +176,8 @@ class Reranked:
             finally:
                 self.seconds += time.perf_counter() - start
             order = sorted(range(len(head)), key=lambda n: -scores[n])  # stable on ties
-            reranked = [head[n] for n in order]
-            tracing.outputs(span, [{"id": head[n], "score": scores[n]} for n in order])
+            reranked = self.balanced(question, [head[n] for n in order])
+            score = dict(zip(head, scores, strict=True))
+            tracing.outputs(span, [{"id": i, "score": score[i]} for i in reranked])
         rest = [i for i in ids if i not in set(head)]
         return (reranked + rest)[:k]

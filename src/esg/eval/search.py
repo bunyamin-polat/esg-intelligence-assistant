@@ -219,8 +219,8 @@ def run(
             first = firsts[scope]
             searched: Any = first
             if reranker is not None:
-                pool = rerank.SETTINGS.get("pool", rerank.POOL)
-                searched = rerank.Reranked(first, reranker, list(chunks.values()), pool)
+                own = [c for c in chunks.values() if c.doc_id in scope]
+                searched = rerank.Reranked(first, reranker, own)
             ranked = [chunks[i] for i in searched.search(text, POOL) if i in chunks]
             rows.append(
                 {"id": q.id, "type": q.type, "ranking": [c.chunk_id for c in ranked[:10]]}
@@ -316,6 +316,7 @@ def report(
                 "across": args.across,
                 "reranker": reranker,
                 "pool": rerank.SETTINGS.get("pool", rerank.POOL),
+                "per_company": rerank.SETTINGS.get("per_company", rerank.PER_COMPANY),
                 "n_questions": len(rows),
             }
             log_to_mlflow(params, metrics, rows, experiment)

@@ -214,3 +214,10 @@ experiments:
     decisions: [D158]
     mlflow: [kpi-extraction]
     section: The model says where, code checks (E40)
+  - id: E41
+    area: Company balance after the reranker
+    question: Does the reranker drop a company the question names, and does keeping each one's best passage help
+    chosen: Each company's best passage in front, and its name and year read by the reranker
+    decisions: [D160]
+    mlflow: [search]
+    section: Company balance after the reranker (E41)

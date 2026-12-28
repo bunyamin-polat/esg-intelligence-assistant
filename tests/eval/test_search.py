@@ -68,6 +68,32 @@ def test_rerankers_read_the_same_candidates_and_are_counted_against_none(monkeyp
     assert rows["none"][0]["id"] == "s01"
 
 
+def test_a_reranker_is_scored_as_the_app_uses_it(monkeypatch) -> None:
+    """Over one report it reads the text alone; across reports, whose passage it is, and every
+    company keeps a passage in front."""
+    monkeypatch.setattr(search.index, "load_chunks", lambda docs: CHUNKS)
+    monkeypatch.setitem(rerank.SETTINGS, "per_company", 1)
+    read = []
+
+    class Reads:
+        name = "reads"
+
+        def scores(self, question: str, texts: list[str]) -> list[float]:
+            read.append(texts)
+            return [float("Micron" not in t) for t in texts]
+
+    monkeypatch.setattr(rerank, "make_reranker", lambda name: Reads() if name == "reads" else None)
+
+    def load(scope, rerank_with):
+        return Loaded(scope)
+
+    search.run(BENCH, ["reads"], load=load)
+    assert read[-1] == ["intro", "Scope 1 fell 42%"]
+    rows, _ = search.run(BENCH, ["reads"], across=True, load=load)
+    assert read[-1][0] == "AMD FY2025\nintro"
+    assert rows["reads"][0]["ranking"][:2] == [f"{A}:section:1", f"{B}:section:1"]
+
+
 def test_the_pilot_qa_set_becomes_a_scoped_retrieval_set() -> None:
     bench = search.load_set("qa:nvidia_fy2025_sr")
     assert bench.scope == ("nvidia_fy2025_sr",) and len(bench.questions) == 44  # 50 less 6
