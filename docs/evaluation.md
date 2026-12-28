@@ -4,7 +4,7 @@ Every method, model and prompt choice in this project is an experiment. Each one
 
 A prompt, config or set named here that is no longer in the repository belonged to an experiment whose decision is final or gave way to a later version; it is in the [`v0.10.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v0.10.0) or [`v1.0.0`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/v1.0.0) tag. The tools that built the reference sets (`esg.eval.kpi_jury`, `ner_jury`, `reference_jury`, `retrieval_draft`, `corpus_draft`), the retrieval ablation of E25 (`corpus_retrieval`), their prompts and the jury's recorded verdicts (`eval/judged/`) did their work and were removed on 27.12.2026; they are at commit [`d7b894e`](https://github.com/bunyamin-polat/esg-intelligence-assistant/tree/d7b894e).
 
-## Experiment summary (E1–E40)
+## Experiment summary (E1–E41)
 
 Each experiment's decisions and MLflow runs are listed in [`experiments.md`](experiments.md), written from the MLflow store (`python -m esg.eval.registry`).
 
@@ -38,6 +38,7 @@ Each experiment's decisions and MLflow runs are listed in [`experiments.md`](exp
 | E38 | Bar charts | Can code read the values that stand only in a chart, without mixing up its series? | Tables only: no injury rate for Micron | Bar charts that print their values, read by axis and bar colour; one that is not sure gives nothing | 32 values more in the 25 reports, none lost; Micron's injury rate for 2021–2025; gold sets and search unchanged |
 | E39 | Three new companies, blind | Do the reading rules hold for companies nobody looked at while writing them? | Blind F1 `0.946` on the first test reports (E24, E36) | Nothing changed before the score; references by the jury, committed first | **5 of 54** values complete, 35 more numbers right without their unit, 14 missing, one facility's emissions shown as the company's: the rules are general in form but do not cover new layouts yet |
 | E40 | The model says where, code checks | Can the model find a row's name, its unit and what it covers, in place of layout rules? | Rules for the place of each (`5` of 54 blind, E39) | Prompt `kpi_mapper_v3`; code accepts a quote only if it stands on the page | No value of 25 reports changed; E39's set `52` of 54 (no longer blind); **four other companies, blind: `23` of 39**, `23` of 26 in tables with years and `0` of 13 elsewhere; one report's narrower boundary passes for the company's |
+| E41 | Company balance after the reranker | Does the reranker drop a company the question names, and does keeping each one's best passage help? | `rerank-3`'s own order (`0.726` on `esg25_text`) | Each company's best passage in front, and its name and year read by the reranker (`per_company: 1`) | R@budget **`0.815`**, 3 questions gained, none lost; questions left without a named company's or year's text `6` of 14 → `0`; wrong "not in the reports" statements in 20 answers `8` → `3`, **one of them new** |
 
 ## KPI extraction
 
@@ -1469,3 +1470,48 @@ Precision is 0.742, recall 0.590 and F1 0.657, against 0.106, 0.093 and 0.099 in
 
 **What it means.** For a new company, values in ordinary tables can be expected to be read; those only in charts cannot. Nothing was changed after this score.
 
+## Company balance after the reranker (E41)
+
+**Question.** Over several reports, the first stage takes passages from each company in turn (E25). The reranker (E28) then orders the first 30 by score alone. Asked to compare the supplier audits of NVIDIA, AMD and Micron, the app answered that the reports give nothing for Micron, while page 33 of its FY2021 report says "We conducted 68 supplier audits on-site in FY21". Does the reranker push whole companies out of the 1,500 words the answering model reads?
+
+**Method.** Four orders of the same 30 candidates were compared, each with and without a line before the passage that tells the reranker whose it is ("NVIDIA FY2025"): the reranker's own order, the best one or two passages of each company in front, and the companies in turn. When a question names years, each year of a company counts on its own. Every order was computed from one set of reranker scores, so they differ in nothing else.
+
+The rule was written before any order was scored:
+
+1. On `esg25_text`, evidence within the budget no lower than today, and no more questions lost than gained.
+2. On `reports25` among all 25 reports, no loss. Each of its questions names one company, so it can show harm but no gain from the balance.
+3. The gates of `esg5` and `targets5` pass.
+4. The three wrong answers found before are right, and ten new questions about the three companies, each asked over 3 and over 15 reports, give fewer wrong "not in the reports" statements and no new one.
+
+**Result.**
+
+| Order | `esg25_text` R@budget | Against today | Questions without a named company or year | `reports25` R@budget | `reports25` MRR@10 |
+| --- | --- | --- | --- | --- | --- |
+| Reranker's own (before) | 0.726 | | 6 of 14 | 0.956 | 0.879 |
+| Best passage of each | 0.732 | +1 −1 | 0 | 0.956 | 0.879 |
+| Best two of each | 0.768 | +3 −1 | 1 | 0.956 | 0.879 |
+| In turn | 0.750 | +2 −1 | 0 | 0.956 | 0.879 |
+| Header, reranker's own | 0.732 | +1 −1 | 6 | 0.956 | 0.934 |
+| **Header, best passage of each** | **0.815** | **+3 −0** | **0** | 0.956 | **0.934** |
+| Header, best two of each | 0.762 | +3 −1 | 1 | 0.956 | 0.934 |
+| Header, in turn | 0.786 | +4 −1 | 0 | 0.956 | 0.934 |
+
+**The answers.** Every statement that something is not in the reports was checked against their text.
+
+| | Before | After |
+| --- | --- | --- |
+| Wrong statements in the 20 new answers | 8 | 3 |
+| The three wrong answers found before | 3 | 0 |
+
+`esg5` stays at 1.000 and `targets5` at 0.936. Questions over one report are searched as before.
+
+**One part of the rule failed.** Two of the three wrong statements left were there before. The third is new: asked over 15 reports to compare the volunteering programs, the answer says that AMD gives no hours, while page 76 of its FY2021 report says "over 2,800 AMDers logged more than 9,000 hours". Before, two of AMD's passages with figures fitted the budget; now one does, without figures. It came back without them in all three repeats.
+
+**Decision (D160).** The header and one passage of each company are used all the same: a whole company missing is a worse error than a missing detail, and it became much rarer. Two passages of each were not chosen to repair that one question, since they score lower on the set.
+
+**Limitations.** `esg25_text` has 14 questions, so one question moves it by up to 0.07, and the best of eight orders is likely to look a little better than it is. The answers were checked against the reports' text by reading, not by the jury, and most questions were asked once.
+
+```bash
+uv run python -m esg.eval.search --set esg25_text --rerank app
+uv run python -m esg.eval.search --set reports25 --rerank app --across --check
+```

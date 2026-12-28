@@ -13,7 +13,7 @@ back to its page and table cell.
 
 The central design choice is a division of labour: the language model names, phrases and cites,
 and code reads, converts, computes and checks every number. Each method, model and prompt was
-chosen by an experiment against measured alternatives (E1–E40). The scoring used hand-checked gold
+chosen by an experiment against measured alternatives (E1–E41). The scoring used hand-checked gold
 sets, held-out test sets scored once, and reference sets that a jury of three model families
 confirmed.
 
@@ -256,7 +256,8 @@ becomes a chunk of its own, written as a sentence with its group and years: "GHG
 **Search.** Voyage 4 large embeddings (through OpenRouter, stored in ChromaDB) and BM25 are fused by
 reciprocal rank fusion, with BM25 at a tenth of the weight (E13b). At equal weight, word matches
 pulled the wrong chunks up for questions asked in a user's own words. Voyage's rerank-3 then reorders
-the first 30 candidates (E28).
+the first 30 candidates (E28). Over several reports it also reads whose passage it is, and the best
+passage of each company goes in front, so none is pushed out of what the model reads (E41).
 
 | Experiment | Choice | Evidence |
 | --- | --- | --- |
@@ -266,6 +267,7 @@ the first 30 candidates (E28).
 | E28 | Voyage rerank-3 | 68 jury-checked questions over all 25 reports: MRR 0.805 → 0.931, reworded 0.648 → 0.846, no question lost; +0.5 s and $0.0003 a question |
 | E29 | Keep 380-word sections | With the reranker, 200-, 380- and 600-word sections and small-to-big stay within one question of each other |
 | E30 | Keep ChromaDB | On the 11,434 vectors, ChromaDB, LanceDB and Qdrant match an exact search in 15–20 ms |
+| E41 | Each company's best passage in front after reranking | 14 questions across reports: evidence within the budget 0.726 → 0.815; without a named company or year 6 → 0 |
 
 ### 4.4 Question answering
 
@@ -500,6 +502,8 @@ it was compared with and ask the same 37 questions again, 185 of 199. Summaries:
 - **New companies.** KPI values in tables that name their years are mostly read, 23 of 26 in a blind
   test. Those that stand only in a chart with lines or backgrounds, or in a table without years, are
   not (0 of 13); they stay empty (E40).
+- **"Not in the reports".** Over many reports the model reads 1,500 words, so an answer can still say
+  that something is not reported when it is: 3 of 20 test answers did, against 8 before E41.
 - **Calculated numbers.** For a value outside the seven KPIs, such as water use, an answer
   over one report may calculate a change itself; the check cannot tell a correct calculation from an
   invented number and shows it with a warning. A proposed fix
