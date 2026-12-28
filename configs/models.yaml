@@ -51,6 +51,7 @@ retrieval_rerank:  # reorders a search's first candidates (esg.indexing.rerank, 
   # E28: Voyage's rerank-3 gained evidence on every set and lost none (+0.5 s, $0.0003 a question)
   model: openrouter:mongodb/rerank-3  # openrouter:<id>, local:<Hugging Face id> or none
   pool: 30  # candidates the reranker reads
+  per_company: 1  # E41: over several reports, each company's best passage goes in front; 0 for none
 # Someone waits for these roles: an attempt is given up after `timeout` seconds and tried once
 # more (`retries`), where a build stage may wait minutes. Raise them for a slow server of your own;
 # a model run by Ollama has no limit.

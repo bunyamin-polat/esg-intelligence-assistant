@@ -75,3 +75,77 @@ def test_reranker_names() -> None:
     assert rerank.make_reranker("openrouter:mongodb/rerank-3").name == "openrouter:mongodb/rerank-3"
     with pytest.raises(ValueError, match="unknown reranker"):
         rerank.make_reranker("cohere")
+
+
+def of(doc_id: str, n: int, text: str) -> Chunk:
+    return Chunk(f"{doc_id}:section:{n}", doc_id, "section", text, (n,), (f"#/texts/{n}",), ())
+
+
+class Listed:
+    """A first stage that gives the chunks as listed."""
+
+    def __init__(self, chunks: list[Chunk]) -> None:
+        self.chunks = chunks
+
+    def search(self, question: str, k: int) -> list[str]:
+        return [c.chunk_id for c in self.chunks][:k]
+
+
+class ByNumber:
+    """Scores a passage by the number it ends with, and keeps what it was given to read."""
+
+    name = "fake"
+
+    def scores(self, question: str, texts: list[str]) -> list[float]:
+        self.read = texts
+        return [float(t.split()[-1]) for t in texts]
+
+
+AMD, NVIDIA, NVIDIA_OLD = "amd_fy2025_crr", "nvidia_fy2025_sr", "nvidia_fy2023_crr"
+
+
+def test_a_company_the_reranker_scores_low_keeps_its_best_passage_in_front() -> None:
+    chunks = [of(AMD, 1, "audits 9"), of(AMD, 2, "audits 8"), of(AMD, 3, "audits 7"),
+              of(NVIDIA, 1, "audits 1"), of(NVIDIA, 2, "audits 2")]  # fmt: skip
+    searched = rerank.Reranked(Listed(chunks), ByNumber(), chunks, per_company=1)
+    assert searched.search("Compare the audits of AMD and NVIDIA", 5) == [
+        f"{AMD}:section:1",  # the best of each company, the higher score first
+        f"{NVIDIA}:section:2",
+        f"{AMD}:section:2",  # then the rest by score
+        f"{AMD}:section:3",
+        f"{NVIDIA}:section:1",
+    ]
+
+
+def test_each_year_a_question_names_keeps_its_best_passage_in_front() -> None:
+    chunks = [of(NVIDIA, 1, "audits 9"), of(NVIDIA, 2, "audits 8"), of(NVIDIA_OLD, 1, "audits 1")]
+    searched = rerank.Reranked(Listed(chunks), ByNumber(), chunks, per_company=1)
+    named = searched.search("How did NVIDIA's audits change from FY2023 to FY2025?", 2)
+    assert named == [f"{NVIDIA}:section:1", f"{NVIDIA_OLD}:section:1"]
+    unnamed = searched.search("How does NVIDIA audit its suppliers?", 2)
+    assert unnamed == [f"{NVIDIA}:section:1", f"{NVIDIA}:section:2"]  # one company: by score
+
+
+def test_none_kept_per_company_is_the_rerankers_own_order() -> None:
+    chunks = [of(AMD, 1, "audits 9"), of(AMD, 2, "audits 8"), of(NVIDIA, 1, "audits 1")]
+    searched = rerank.Reranked(Listed(chunks), ByNumber(), chunks, per_company=0)
+    assert searched.search("audits", 2) == [f"{AMD}:section:1", f"{AMD}:section:2"]
+
+
+def test_over_several_reports_the_reranker_reads_whose_passage_it_is() -> None:
+    chunks = [of(AMD, 1, "audits 9"), of(NVIDIA, 1, "audits 1")]
+    reader = ByNumber()
+    rerank.Reranked(Listed(chunks), reader, chunks).search("audits", 2)
+    assert reader.read == ["AMD FY2025\naudits 9", "NVIDIA FY2025\naudits 1"]
+    alone = [of(AMD, 1, "audits 9"), of(AMD, 2, "audits 1")]
+    rerank.Reranked(Listed(alone), reader, alone).search("audits", 2)
+    assert reader.read == ["audits 9", "audits 1"]  # one report: its text alone
+
+
+def test_a_companys_name_is_read_once_a_report_not_once_a_passage(monkeypatch) -> None:
+    """The name comes from a YAML file: read for each of 9,353 passages, it took 25 seconds."""
+    asked = []
+    monkeypatch.setattr(rerank, "display_name", lambda company: asked.append(company) or company)
+    chunks = [of(doc_id, n, f"audits {n}") for doc_id in (AMD, NVIDIA) for n in range(50)]
+    rerank.Reranked(Listed(chunks), ByNumber(), chunks).search("audits", 5)
+    assert sorted(asked) == ["amd", "nvidia"]

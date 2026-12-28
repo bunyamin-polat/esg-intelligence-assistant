@@ -242,7 +242,7 @@ def load_retriever(
     reranker = rerank.make_reranker(rerank_with or rerank.SETTINGS.get("model"))
     if reranker is None:
         return base
-    return rerank.Reranked(base, reranker, found, rerank.SETTINGS.get("pool", rerank.POOL))
+    return rerank.Reranked(base, reranker, found)
 
 
 def main(
