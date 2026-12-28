@@ -21,8 +21,9 @@ Report, p. 46)"), the prompt lists every report with its period, and the prompt 
 
 from __future__ import annotations
 
+import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -160,6 +161,30 @@ def build_prompt(
     return llm.fill(prompt_file, report=header, context=context_text, question=question)
 
 
+BRACKETS = re.compile(r"\s*([(\[])([^()\[\]]*)([)\]])")
+BETWEEN_LABELS = re.compile(r"\band\b|[\s&]+")
+
+
+def without_labels(text: str, labels: Collection[str]) -> str:
+    """An answer without the ids of its passages and facts, which the model at times writes into
+    the text too: "audits them (C2)." and "(FY2025, C1)". They mean nothing to a reader, who gets
+    the sources beside the answer. Only ids this answer was given, in brackets, are left out."""
+
+    def only_labels(part: str) -> bool:
+        words = BETWEEN_LABELS.sub(" ", part).split()
+        return bool(words) and all(w in labels for w in words)
+
+    def cleaned(match: re.Match[str]) -> str:
+        parts = re.split(r"[,;]", match[2])
+        kept = [p for p in parts if not only_labels(p)]
+        if len(kept) == len(parts):
+            return match[0]
+        inside = ",".join(kept).strip()
+        return f" {match[1]}{inside}{match[3]}" if inside else ""
+
+    return BRACKETS.sub(cleaned, text)
+
+
 SENTENCE_END = ".!?。\"')]”’»"
 
 
@@ -221,7 +246,7 @@ def answer_from_context(
     missing = unsupported(out.answer, source, question) if out.found else []
     return Answer(
         question=question,
-        answer=out.answer,
+        answer=without_labels(out.answer, labels),
         found=out.found,
         value=out.value,
         unit=out.unit,

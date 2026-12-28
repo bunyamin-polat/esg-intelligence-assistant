@@ -244,6 +244,7 @@ def test_an_unverified_number_gets_one_retry(db: Path) -> None:
     assert out.citations == ("fact:amazon_fy2025_sr:scope1:2025",
                              "fact:nvidia_fy2025_sr:scope1:2025", CHUNKS[0].chunk_id)  # fmt: skip
     assert out.route["intent"] == "compare" and "[C1] (NVIDIA, FY25" in model.prompts[0]
+    assert out.answer == "Amazon: 15.37 MMT CO2e, NVIDIA 12,952 MT CO2e."  # no "(F5)"
 
 
 def test_values_of_the_text_are_ranked_again_in_one_unit(db: Path) -> None:

@@ -597,7 +597,7 @@ def package(
     missing = unsupported(draft.answer, source, question) if draft.found else []
     return GraphAnswer(
         question=question,
-        answer=draft.answer,
+        answer=chain.without_labels(draft.answer, labels),
         found=draft.found,
         value=draft.value,
         unit=draft.unit,

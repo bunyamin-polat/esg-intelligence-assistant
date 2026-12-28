@@ -188,3 +188,25 @@ def test_an_answer_with_no_claim_or_no_check_is_not_shown_as_checked(monkeypatch
     a = qa.answer_question("q", "r", CHUNKS, FakeRetriever(["r:section:2"]), mode="retrieved")
     assert not a.verified  # the output did not parse
     assert not qa.Answer("q", "a", True, None, None, (), (), "", 0.0).verified  # built elsewhere
+
+
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        ("Micron audits its suppliers (C2).", "Micron audits its suppliers."),
+        ("AMD does too [C1, F2]. NVIDIA (F1) as well.", "AMD does too. NVIDIA as well."),
+        ("AMD reports on it (FY2025, C1).", "AMD reports on it (FY2025)."),
+        ("It covers all sites (C1 and C2; F1).", "It covers all sites."),
+        ("Emissions fell (Scope 1, 2 and 3).", "Emissions fell (Scope 1, 2 and 3)."),
+        ("Its C9 class (C9) is new.", "Its C9 class (C9) is new."),  # no passage of this answer
+    ],
+)
+def test_the_labels_of_passages_and_facts_are_not_shown(written: str, shown: str) -> None:
+    assert qa.without_labels(written, {"C1", "C2", "F1", "F2"}) == shown
+
+
+def test_an_answer_from_passages_shows_no_label_and_keeps_its_citation(monkeypatch) -> None:
+    said = {"answer": "It audits them (C1).", "found": True, "citations": ["C1"]}
+    monkeypatch.setattr(qa.llm, "ask", fake_ask({}, said))
+    out = qa.answer_from_context("How?", ["d"], [chunk(1, "audits", "#/texts/1")])
+    assert out.answer == "It audits them." and len(out.citations) == 1
