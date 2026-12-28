@@ -14,7 +14,6 @@ from esg.storage.queries import (
     FLAG_TEXT,
     connect,
     observations,
-    warnings,
 )
 
 
@@ -55,12 +54,15 @@ def test_reads_a_reports_observations(tmp_path: Path) -> None:
     assert observations(db, "apple_fy2025_epr") == []
 
 
-def test_a_value_reported_together_with_other_metrics_gets_a_warning() -> None:
-    names = {"scope3_cat11": "Scope 3 category 11: Use of sold products"}
-    assert warnings([], ["scope3_cat11"], names) == [
-        "Reported together with Scope 3 category 11: Use of sold products, as one value"
-    ]
-    assert warnings(["large_change"], [], names) == [FLAG_TEXT["large_change"]]
+def test_what_the_mapper_says_a_value_is_combined_with_is_no_warning(tmp_path: Path) -> None:
+    """No rule of the prompt says when to fill it: for Micron's share of women the model listed
+    every other metric, and the page said the share was reported together with Scope 1."""
+    (tmp_path / "kpi").mkdir()
+    found = replace(observation(2025, 12952, 3), combined_with=("scope2_market", "scope3"))
+    line = json.dumps(asdict(found)) + "\n"
+    (tmp_path / "kpi" / "nvidia_fy2025_sr.jsonl").write_text(line, encoding="utf-8")
+    build(tmp_path / "esg.db", tmp_path / "kpi")
+    assert observations(tmp_path / "esg.db", "nvidia_fy2025_sr")[0]["warnings"] == []
 
 
 def test_every_check_flag_has_a_text_for_people() -> None:
